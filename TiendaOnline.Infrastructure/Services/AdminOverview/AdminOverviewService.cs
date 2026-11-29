@@ -80,18 +80,25 @@ namespace TiendaOnline.Infrastructure.Services.AdminOverview
 
                 var movimientos = await _context.MovimientosStock
                     .AsNoTracking()
-                    .Include(m => m.Producto)
                     .OrderByDescending(m => m.Fecha)
                     .Take(10)
+                    .Select(m => new
+                    {
+                        ProductoNombre = m.Producto.Nombre,
+                        m.Cantidad,
+                        m.Tipo,
+                        m.Fecha,
+                        Observaciones = m.Observaciones ?? string.Empty
+                    })
                     .ToListAsync(ct);
 
                 dto.UltimosMovimientosStock = movimientos.Select(m => new MovimientoStockDto
                 {
-                    ProductoNombre = m.Producto.Nombre,
+                    ProductoNombre = m.ProductoNombre,
                     Cantidad = m.Cantidad,
                     TipoMovimientoId = (int)m.Tipo,
                     Fecha = m.Fecha,
-                    Observaciones = m.Observaciones ?? string.Empty
+                    Observaciones = m.Observaciones
                 }).ToList();
 
                 // Resumen Diario (hoy vs ayer): la plata es la cobrada, subtotal +
@@ -161,20 +168,26 @@ namespace TiendaOnline.Infrastructure.Services.AdminOverview
 
                 dto.ProductosBajoStock = bajoStock.Take(5).ToList();
 
-                var pedidosRecientesQuery = await _context.Pedidos
+                var pedidosRecientes = await _context.Pedidos
                     .AsNoTracking()
-                    .Include(p => p.Usuario)
-                    .Include(p => p.DetallesPedido)
                     .OrderByDescending(p => p.FechaPedido)
                     .Take(10)
+                    .Select(p => new
+                    {
+                        p.PedidoId,
+                        p.FechaPedido,
+                        Cliente = p.Usuario.Nombre + " " + p.Usuario.Apellido,
+                        Total = p.DetallesPedido.Sum(d => d.Cantidad * d.PrecioUnitario) + p.CostoEnvio,
+                        p.Estado
+                    })
                     .ToListAsync(ct);
 
-                dto.PedidosRecientes = pedidosRecientesQuery.Select(p => new PedidoRecienteDto
+                dto.PedidosRecientes = pedidosRecientes.Select(p => new PedidoRecienteDto
                 {
                     PedidoId = p.PedidoId,
                     FechaPedido = p.FechaPedido,
-                    Cliente = p.Usuario.Nombre + " " + p.Usuario.Apellido,
-                    Total = p.DetallesPedido.Sum(d => d.Cantidad * d.PrecioUnitario) + p.CostoEnvio,
+                    Cliente = p.Cliente,
+                    Total = p.Total,
                     EstadoPedido = p.Estado.ToString(),
                     EstadoPedidoId = (int)p.Estado
                 }).ToList();

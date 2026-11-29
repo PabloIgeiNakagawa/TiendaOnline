@@ -265,7 +265,7 @@ namespace TiendaOnline.Features.Pedidos
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Cancelar(int id)
         {
-            var pedido = await _pedidoQueryService.ObtenerPedidoConDetallesAsync(id, HttpContext.RequestAborted);
+            var pedido = await _pedidoQueryService.ObtenerEstadoPedidoAsync(id, HttpContext.RequestAborted);
             if (pedido == null)
                 return NotFound();
 

@@ -104,6 +104,17 @@ namespace TiendaOnline.Infrastructure.Services.Carritos
         public async Task<Result<ValidacionStockDto>> ValidarStockAsync(CancellationToken ct = default)
         {
             var carrito = await _storage.ObtenerAsync();
+
+            // Carrito vacío: no hay nada que refrescar ni guardar.
+            if (carrito.Count == 0)
+            {
+                return Result<ValidacionStockDto>.Success(new ValidacionStockDto
+                {
+                    TodoOK = true,
+                    Items = carrito
+                });
+            }
+
             var itemsSinStock = new List<StockInsuficienteDto>();
             var ids = carrito.Select(x => x.ProductoId);
 
@@ -152,7 +163,8 @@ namespace TiendaOnline.Infrastructure.Services.Carritos
             var resultado = new ValidacionStockDto
             {
                 TodoOK = !itemsSinStock.Any(),
-                ItemsSinStock = itemsSinStock
+                ItemsSinStock = itemsSinStock,
+                Items = carrito
             };
 
             return Result<ValidacionStockDto>.Success(resultado);

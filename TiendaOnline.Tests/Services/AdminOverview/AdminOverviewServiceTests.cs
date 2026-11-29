@@ -108,6 +108,16 @@ namespace TiendaOnline.Tests.Services.AdminOverview
                 {
                     TestDatabase.SeedProducto(seed, stock: 2); // 7 productos bajo stock
                 }
+
+                seed.MovimientosStock.Add(new MovimientoStock
+                {
+                    ProductoId = producto.ProductoId,
+                    Cantidad = 2,
+                    Tipo = TipoMovimiento.EntradaStock,
+                    Fecha = DateTime.Now,
+                    Observaciones = "Alta inicial"
+                });
+                seed.SaveChanges();
             }
 
             using var context = _db.CreateContext();
@@ -122,6 +132,19 @@ namespace TiendaOnline.Tests.Services.AdminOverview
             // Número del resumen y listado salen de la MISMA fila de datos.
             Assert.Equal(7, resultado.ResumenDiario.StockBajo);
             Assert.Equal(5, resultado.ProductosBajoStock.Count);
+
+            // Los widgets de recientes proyectan las mismas columnas que mostraban
+            // las entidades completas.
+            Assert.Equal(4, resultado.PedidosRecientes.Count);
+            var pendiente = Assert.Single(resultado.PedidosRecientes,
+                p => p.EstadoPedidoId == (int)EstadoPedido.Nuevo);
+            Assert.Equal("Nuevo", pendiente.EstadoPedido);
+            Assert.Equal(250m, pendiente.Total); // 5 × 50 + envío 0
+
+            var movimiento = Assert.Single(resultado.UltimosMovimientosStock);
+            Assert.Equal(2, movimiento.Cantidad);
+            Assert.Equal((int)TipoMovimiento.EntradaStock, movimiento.TipoMovimientoId);
+            Assert.Equal("Alta inicial", movimiento.Observaciones);
         }
 
         [Fact]

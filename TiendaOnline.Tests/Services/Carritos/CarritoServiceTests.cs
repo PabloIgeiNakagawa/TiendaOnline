@@ -319,6 +319,23 @@ namespace TiendaOnline.Tests.Services.Carritos
             var item = Assert.Single(guardado);
             Assert.Equal(89.9m, item.Precio); // 100 stale → 89.9 vigente en BD
             Assert.Equal(2, item.Cantidad);   // el refresco no toca la cantidad elegida
+
+            // El checkout reutiliza esta lista: es el mismo carrito ya refrescado.
+            Assert.Same(enCarrito, Assert.Single(resultado.Value.Items!));
+        }
+
+        [Fact]
+        public async Task ValidarStock_CarritoVacio_NoGuardaYDevuelveItemsVacios()
+        {
+            var storage = MockStorage();
+            var sut = new CarritoService(storage.Object, Mock.Of<IProductoQueryService>(), Mock.Of<IOfertaQueryService>());
+
+            var resultado = await sut.ValidarStockAsync();
+
+            Assert.True(resultado.Value.TodoOK);
+            Assert.NotNull(resultado.Value.Items);
+            Assert.Empty(resultado.Value.Items!);
+            storage.Verify(x => x.GuardarAsync(It.IsAny<List<ItemCarrito>>()), Times.Never);
         }
 
         [Fact]

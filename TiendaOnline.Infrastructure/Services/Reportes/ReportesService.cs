@@ -65,84 +65,78 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             // Regla de la venta: solo pagos aprobados, y la venta es la plata REAL
             // cobrada = subtotal de ítems + costo de envío (MercadoPago cobra ambos
             // en el mismo pago; sumar solo ítems desentendería el total).
-            var ventasSubtotales = await _context.DetallesPedido
+            //
+            // Los agregados condicionales resuelven en una consulta lo que antes
+            // eran seis: total, mes actual y mes anterior de los mismos datos.
+            var ventas = await _context.DetallesPedido
                 .AsNoTracking()
-                .Where(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado)
-                .SumAsync(dp => dp.Cantidad * dp.PrecioUnitario, ct);
+                .GroupBy(dp => 1)
+                .Select(g => new
+                {
+                    Total = g.Sum(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado
+                        ? dp.Cantidad * dp.PrecioUnitario
+                        : 0m),
+                    MesActual = g.Sum(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado
+                        && dp.Pedido.FechaPedido >= inicioMesActual
+                        && dp.Pedido.FechaPedido < inicioMesSiguiente
+                        ? dp.Cantidad * dp.PrecioUnitario
+                        : 0m),
+                    MesAnterior = g.Sum(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado
+                        && dp.Pedido.FechaPedido >= inicioMesAnterior
+                        && dp.Pedido.FechaPedido < inicioMesActual
+                        ? dp.Cantidad * dp.PrecioUnitario
+                        : 0m)
+                })
+                .FirstOrDefaultAsync(ct);
 
-            var envioTotales = await _context.Pedidos
+            var pedidos = await _context.Pedidos
                 .AsNoTracking()
-                .Where(p => p.EstadoPago == EstadoPago.Aprobado)
-                .SumAsync(p => (decimal?)p.CostoEnvio, ct) ?? 0m;
-            var ventasTotales = ventasSubtotales + envioTotales;
+                .GroupBy(p => 1)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    MesActual = g.Count(p => p.FechaPedido >= inicioMesActual && p.FechaPedido < inicioMesSiguiente),
+                    MesAnterior = g.Count(p => p.FechaPedido >= inicioMesAnterior && p.FechaPedido < inicioMesActual),
+                    Cobrados = g.Count(p => p.EstadoPago == EstadoPago.Aprobado),
+                    EnvioTotal = g.Sum(p => p.EstadoPago == EstadoPago.Aprobado ? p.CostoEnvio : 0m),
+                    EnvioMesActual = g.Sum(p => p.EstadoPago == EstadoPago.Aprobado
+                        && p.FechaPedido >= inicioMesActual
+                        && p.FechaPedido < inicioMesSiguiente
+                        ? p.CostoEnvio
+                        : 0m),
+                    EnvioMesAnterior = g.Sum(p => p.EstadoPago == EstadoPago.Aprobado
+                        && p.FechaPedido >= inicioMesAnterior
+                        && p.FechaPedido < inicioMesActual
+                        ? p.CostoEnvio
+                        : 0m)
+                })
+                .FirstOrDefaultAsync(ct);
 
-            var ventasSubtotalesMesActual = await _context.DetallesPedido
+            var clientes = await _context.Usuarios
                 .AsNoTracking()
-                .Where(dp => dp.Pedido.FechaPedido >= inicioMesActual
-                          && dp.Pedido.FechaPedido < inicioMesSiguiente
-                          && dp.Pedido.EstadoPago == EstadoPago.Aprobado)
-                .SumAsync(dp => dp.Cantidad * dp.PrecioUnitario, ct);
-
-            var envioMesActual = await _context.Pedidos
-                .AsNoTracking()
-                .Where(p => p.FechaPedido >= inicioMesActual
-                         && p.FechaPedido < inicioMesSiguiente
-                         && p.EstadoPago == EstadoPago.Aprobado)
-                .SumAsync(p => (decimal?)p.CostoEnvio, ct) ?? 0m;
-            var ventasMesActual = ventasSubtotalesMesActual + envioMesActual;
-
-            var ventasSubtotalesMesAnterior = await _context.DetallesPedido
-                .AsNoTracking()
-                .Where(dp => dp.Pedido.FechaPedido >= inicioMesAnterior
-                          && dp.Pedido.FechaPedido < inicioMesActual
-                          && dp.Pedido.EstadoPago == EstadoPago.Aprobado)
-                .SumAsync(dp => dp.Cantidad * dp.PrecioUnitario, ct);
-
-            var envioMesAnterior = await _context.Pedidos
-                .AsNoTracking()
-                .Where(p => p.FechaPedido >= inicioMesAnterior
-                         && p.FechaPedido < inicioMesActual
-                         && p.EstadoPago == EstadoPago.Aprobado)
-                .SumAsync(p => (decimal?)p.CostoEnvio, ct) ?? 0m;
-            var ventasMesAnterior = ventasSubtotalesMesAnterior + envioMesAnterior;
-
-            var totalPedidos = await _context.Pedidos.CountAsync(ct);
-            var pedidosMesActual = await _context.Pedidos
-                .AsNoTracking()
-                .Where(p => p.FechaPedido >= inicioMesActual && p.FechaPedido < inicioMesSiguiente)
-                .CountAsync(ct);
-            var pedidosMesAnterior = await _context.Pedidos
-                .AsNoTracking()
-                .Where(p => p.FechaPedido >= inicioMesAnterior && p.FechaPedido < inicioMesActual)
-                .CountAsync(ct);
-
-            var totalClientes = await _context.Usuarios.Where(u => u.Rol == Rol.Usuario && u.Activo).CountAsync(ct);
-            var clientesMesActual = await _context.Usuarios
-                .AsNoTracking()
-                .Where(u => u.Rol == Rol.Usuario && u.Activo
-                         && u.FechaCreacion >= inicioMesActual
-                         && u.FechaCreacion < inicioMesSiguiente)
-                .CountAsync(ct);
-            var clientesMesAnterior = await _context.Usuarios
-                .AsNoTracking()
-                .Where(u => u.Rol == Rol.Usuario && u.Activo
-                         && u.FechaCreacion >= inicioMesAnterior
-                         && u.FechaCreacion < inicioMesActual)
-                .CountAsync(ct);
+                .Where(u => u.Rol == Rol.Usuario && u.Activo)
+                .GroupBy(u => 1)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    MesActual = g.Count(u => u.FechaCreacion >= inicioMesActual && u.FechaCreacion < inicioMesSiguiente),
+                    MesAnterior = g.Count(u => u.FechaCreacion >= inicioMesAnterior && u.FechaCreacion < inicioMesActual)
+                })
+                .FirstOrDefaultAsync(ct);
 
             var productosBajoStock = await _context.Productos
                 .AsNoTracking()
                 .Where(p => p.Stock < 10 && p.Activo)
                 .CountAsync(ct);
 
+            var ventasTotales = (ventas?.Total ?? 0m) + (pedidos?.EnvioTotal ?? 0m);
+            var ventasMesActual = (ventas?.MesActual ?? 0m) + (pedidos?.EnvioMesActual ?? 0m);
+            var ventasMesAnterior = (ventas?.MesAnterior ?? 0m) + (pedidos?.EnvioMesAnterior ?? 0m);
+
             // El ticket promedio reparte la plata cobrada entre los pedidos QUE
             // PAGARON: incluir pendientes/rechazados en el divisor hundía el
             // número sin motivo.
-            var pedidosCobrados = await _context.Pedidos
-                .AsNoTracking()
-                .Where(p => p.EstadoPago == EstadoPago.Aprobado)
-                .CountAsync(ct);
-
+            var pedidosCobrados = pedidos?.Cobrados ?? 0;
             var promedioVentaPorPedido = pedidosCobrados > 0 ? ventasTotales / pedidosCobrados : 0;
 
             var tiempoPromedioPreparacionHoras = await CalcularTiempoPromedioPreparacionAsync(ct);
@@ -151,16 +145,16 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             {
                 VentasTotales = ventasTotales,
                 VentasMesActual = ventasMesActual,
-                TotalPedidos = totalPedidos,
-                PedidosMesActual = pedidosMesActual,
-                TotalClientes = totalClientes,
-                ClientesMesActual = clientesMesActual,
+                TotalPedidos = pedidos?.Total ?? 0,
+                PedidosMesActual = pedidos?.MesActual ?? 0,
+                TotalClientes = clientes?.Total ?? 0,
+                ClientesMesActual = clientes?.MesActual ?? 0,
                 ProductosBajoStock = productosBajoStock,
                 PromedioVentaPorPedido = promedioVentaPorPedido,
                 TiempoPromedioPreparacionHoras = tiempoPromedioPreparacionHoras,
                 PorcentajeCambioVentas = CalcularPorcentajeCambio(ventasMesAnterior, ventasMesActual),
-                PorcentajeCambioPedidos = CalcularPorcentajeCambio(pedidosMesAnterior, pedidosMesActual),
-                PorcentajeCambioClientes = CalcularPorcentajeCambio(clientesMesAnterior, clientesMesActual)
+                PorcentajeCambioPedidos = CalcularPorcentajeCambio(pedidos?.MesAnterior ?? 0, pedidos?.MesActual ?? 0),
+                PorcentajeCambioClientes = CalcularPorcentajeCambio(clientes?.MesAnterior ?? 0, clientes?.MesActual ?? 0)
             };
         }
 
@@ -258,36 +252,44 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
         {
             var fechaLimite = DateTime.Now.AddDays(-90);
 
-            // El armado es in-memory: si el fetch no trae la categoría, p.Categoria
-            // queda NULL en el contexto fresco del request y el Nombre explota.
+            // Producto + categoría se proyectan juntos: no hace falta materializar
+            // la entidad completa para mostrar la tabla.
             var productosConStock = await _context.Productos
                 .AsNoTracking()
-                .Include(p => p.Categoria)
                 .Where(p => p.Stock > 0 && p.Activo)
+                .Select(p => new
+                {
+                    p.ProductoId,
+                    p.Nombre,
+                    Categoria = p.Categoria.Nombre,
+                    p.Stock,
+                    p.Precio,
+                    p.ImagenUrl
+                })
                 .ToListAsync(ct);
 
-            var productosVendidosRecientemente = await _context.DetallesPedido
-                .AsNoTracking()
-                .Where(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado
-                          && dp.Pedido.FechaPedido >= fechaLimite)
-                .Select(dp => dp.ProductoId)
-                .Distinct()
-                .ToListAsync(ct);
-
-            var ultimaVentaTodos = await _context.DetallesPedido
+            // Una sola pasada por las ventas aprobadas: la última fecha y si hubo
+            // movimiento en la ventana de 90 días salen de la misma agrupación.
+            var ventasPorProducto = await _context.DetallesPedido
                 .AsNoTracking()
                 .Where(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado)
                 .GroupBy(dp => dp.ProductoId)
-                .Select(g => new { ProductoId = g.Key, UltimaVenta = g.Max(dp => dp.Pedido.FechaPedido) })
+                .Select(g => new
+                {
+                    ProductoId = g.Key,
+                    UltimaVenta = g.Max(dp => dp.Pedido.FechaPedido),
+                    VendidoRecientemente = g.Any(dp => dp.Pedido.FechaPedido >= fechaLimite)
+                })
                 .ToListAsync(ct);
 
-            var ultimaVentaMap = ultimaVentaTodos.ToDictionary(p => p.ProductoId, p => p.UltimaVenta);
+            var ventasMap = ventasPorProducto.ToDictionary(v => v.ProductoId);
 
             var stockInmovilizado = productosConStock
-                .Where(p => !productosVendidosRecientemente.Contains(p.ProductoId))
+                .Where(p => !ventasMap.TryGetValue(p.ProductoId, out var venta) || !venta.VendidoRecientemente)
                 .Select(p =>
                 {
-                    var ultimaVenta = ultimaVentaMap.ContainsKey(p.ProductoId) ? ultimaVentaMap[p.ProductoId] : (DateTime?)null;
+                    ventasMap.TryGetValue(p.ProductoId, out var venta);
+                    var ultimaVenta = venta?.UltimaVenta;
                     // Sin ventas = null: la vista muestra el badge "Nunca", no
                     // un mentiroso "90 días" heredado del viejo default.
                     var diasSinVenta = ultimaVenta.HasValue
@@ -298,7 +300,7 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
                     {
                         ProductoId = p.ProductoId,
                         Nombre = p.Nombre,
-                        Categoria = p.Categoria.Nombre,
+                        Categoria = p.Categoria,
                         Stock = p.Stock,
                         Precio = p.Precio,
                         ValorInvertido = p.Stock * p.Precio,

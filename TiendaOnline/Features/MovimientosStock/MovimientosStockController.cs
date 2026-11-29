@@ -57,14 +57,6 @@ namespace TiendaOnline.Features.MovimientosStock
             return View(model);
         }
 
-        [HttpGet("[action]")]
-        public async Task<IActionResult> Historial(int id)
-        {
-            ViewData[ViewDataKeys.Title] = "Historial";
-            var historial = await _movimientoStockQueryService.ObtenerHistorialPorProductoAsync(id, HttpContext.RequestAborted);
-            return View(historial);
-        }
-
         [HttpPost("[action]")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RegistrarEntrada(RegistroStockDto dto)

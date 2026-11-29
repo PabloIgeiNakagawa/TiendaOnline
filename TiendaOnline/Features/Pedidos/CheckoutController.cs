@@ -67,7 +67,7 @@ namespace TiendaOnline.Features.Pedidos
                 return RedirectToAction("Index", "Carritos");
             }
 
-            var items = await _carritoService.ObtenerAsync();
+            var items = validacion.Value.Items ?? await _carritoService.ObtenerAsync();
 
             if (items == null || items.Count == 0)
             {
@@ -99,13 +99,6 @@ namespace TiendaOnline.Features.Pedidos
         {
             var usuarioId = ObtenerUsuarioId();
 
-            var carritoItems = await _carritoService.ObtenerAsync();
-            if (carritoItems == null || carritoItems.Count == 0)
-            {
-                TempData.SetMensajeError("Tu carrito está vacío.");
-                return RedirectToAction("Index", "Carritos");
-            }
-
             // Última barrera antes de cobrar: stock y precio recién refrescados contra BD
             // (el POST no confía en lo que le llegó). Si algo no aguanta, al carrito.
             var validacion = await _carritoService.ValidarStockAsync(HttpContext.RequestAborted);
@@ -121,7 +114,13 @@ namespace TiendaOnline.Features.Pedidos
                 return RedirectToAction("Index", "Carritos");
             }
 
-            carritoItems = await _carritoService.ObtenerAsync();
+            // El carrito validado ya viene refrescado: es la única lectura del POST.
+            var carritoItems = validacion.Value.Items ?? await _carritoService.ObtenerAsync();
+            if (carritoItems == null || carritoItems.Count == 0)
+            {
+                TempData.SetMensajeError("Tu carrito está vacío.");
+                return RedirectToAction("Index", "Carritos");
+            }
 
             // Retiro en local no exige dirección; envío a domicilio exige una guardada
             // o una nueva con datos (los campos de la otra rama salen del ModelState).
@@ -151,7 +150,7 @@ namespace TiendaOnline.Features.Pedidos
             if (!ModelState.IsValid)
             {
                 // Items y direcciones no viajan en el POST: se recargan para re-renderizar.
-                return await VistaConDatosRecargadosAsync(model);
+                return await VistaConDatosRecargadosAsync(model, carritoItems);
             }
 
             // Dirección de entrega: guardada → leída del usuario en la BD (ownership
@@ -307,13 +306,12 @@ namespace TiendaOnline.Features.Pedidos
             }
         }
 
-        // Re-render del wizard con errores de ModelState: items del carrito y
-        // direcciones del perfil se recargan (el POST no los trae).
-        private async Task<IActionResult> VistaConDatosRecargadosAsync(CheckOutViewModel model)
+        // Re-render del wizard con errores de ModelState: el carrito ya validado y
+        // las direcciones del perfil se reinyectan (el POST no los trae).
+        private async Task<IActionResult> VistaConDatosRecargadosAsync(CheckOutViewModel model, List<ItemCarrito> carritoItems)
         {
-            var items = await _carritoService.ObtenerAsync() ?? new List<ItemCarrito>();
-            model.Items = MapearItems(items);
-            model.SubTotal = items.Sum(i => i.Precio * i.Cantidad);
+            model.Items = MapearItems(carritoItems);
+            model.SubTotal = carritoItems.Sum(i => i.Precio * i.Cantidad);
             model.CostoEnvio = 0; // display: sin re-cotización en el re-render
 
             model.DireccionesGuardadas = MapearDireccionesGuardadas(

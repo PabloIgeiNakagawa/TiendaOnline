@@ -17,6 +17,12 @@ namespace TiendaOnline.Application.Carritos
     {
         public bool TodoOK { get; set; }
         public List<StockInsuficienteDto> ItemsSinStock { get; set; } = new();
+
+        /// <summary>
+        /// Carrito ya refrescado con stock y precio vigentes. El checkout lo
+        /// reutiliza para no volver a leer el storage.
+        /// </summary>
+        public List<ItemCarrito>? Items { get; set; }
     }
 
     public class StockInsuficienteDto

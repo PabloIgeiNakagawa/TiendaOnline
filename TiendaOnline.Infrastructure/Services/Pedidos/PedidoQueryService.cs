@@ -16,16 +16,23 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
             _context = context;
         }
 
-        private static string? FormatearDireccionEnvio(TiendaOnline.Domain.Entities.Pedido p)
+        private static string? FormatearDireccionEnvio(
+            bool esEnvioADomicilio,
+            string? calle,
+            string? numero,
+            string? piso,
+            string? departamento,
+            string? localidad,
+            string? provincia)
         {
-            if (p.EsEnvioADomicilio == false) return null;
+            if (!esEnvioADomicilio) return null;
 
             // Sin ruido: solo se muestran las partes que el cliente cargó.
-            var calle = $"{p.EnvioCalle ?? ""} {p.EnvioNumero ?? ""}".Trim();
-            var pisoDepto = $"{p.EnvioPiso} {p.EnvioDepartamento}".Trim();
-            var ciudad = $"{p.EnvioLocalidad ?? ""}, {p.EnvioProvincia ?? ""}".Trim(new[] { ' ', ',' });
+            var calleYNumero = $"{calle ?? ""} {numero ?? ""}".Trim();
+            var pisoDepto = $"{piso} {departamento}".Trim();
+            var ciudad = $"{localidad ?? ""}, {provincia ?? ""}".Trim(new[] { ' ', ',' });
 
-            var partes = new[] { calle, pisoDepto, ciudad }.Where(x => !string.IsNullOrWhiteSpace(x));
+            var partes = new[] { calleYNumero, pisoDepto, ciudad }.Where(x => !string.IsNullOrWhiteSpace(x));
             return string.Join(", ", partes);
         }
 
@@ -97,7 +104,13 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                     UsuarioEmail = p.Usuario.Email,
                     UsuarioTelefono = p.Usuario.Telefono,
 
-                    DireccionCompleta = FormatearDireccionEnvio(p),
+                    p.EsEnvioADomicilio,
+                    p.EnvioCalle,
+                    p.EnvioNumero,
+                    p.EnvioPiso,
+                    p.EnvioDepartamento,
+                    p.EnvioLocalidad,
+                    p.EnvioProvincia,
                     Observaciones = p.EnvioObservaciones,
 
 
@@ -141,7 +154,14 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 UsuarioEmail = pedido.UsuarioEmail,
                 UsuarioTelefono = pedido.UsuarioTelefono,
 
-                DireccionCompleta = pedido.DireccionCompleta,
+                DireccionCompleta = FormatearDireccionEnvio(
+                    pedido.EsEnvioADomicilio,
+                    pedido.EnvioCalle,
+                    pedido.EnvioNumero,
+                    pedido.EnvioPiso,
+                    pedido.EnvioDepartamento,
+                    pedido.EnvioLocalidad,
+                    pedido.EnvioProvincia),
                 Observaciones = pedido.Observaciones,
 
                 RepartidorId = pedido.RepartidorId,
@@ -162,6 +182,21 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
             };
         }
 
+        public async Task<PedidoEstadoDto?> ObtenerEstadoPedidoAsync(int pedidoId, CancellationToken ct)
+        {
+            // Los enums viajan como texto: la proyección los lee y el cast al int
+            // ocurre en memoria, después del fetch.
+            var fila = await _context.Pedidos
+                .AsNoTracking()
+                .Where(p => p.PedidoId == pedidoId)
+                .Select(p => new { p.Estado, p.EstadoPago })
+                .FirstOrDefaultAsync(ct);
+
+            return fila == null
+                ? null
+                : new PedidoEstadoDto((int)fila.Estado, (int)fila.EstadoPago);
+        }
+
         public async Task<ComprobantePedidoDto?> ObtenerComprobanteDtoAsync(int pedidoId, CancellationToken ct)
         {
             var pedido = await _context.Pedidos
@@ -175,7 +210,13 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                     UsuarioNombre = p.Usuario.Nombre + " " + p.Usuario.Apellido,
                     UsuarioEmail = p.Usuario.Email,
                     UsuarioTelefono = p.Usuario.Telefono,
-                    DireccionCompleta = FormatearDireccionEnvio(p),
+                    p.EsEnvioADomicilio,
+                    p.EnvioCalle,
+                    p.EnvioNumero,
+                    p.EnvioPiso,
+                    p.EnvioDepartamento,
+                    p.EnvioLocalidad,
+                    p.EnvioProvincia,
                     MetodoPago = p.MetodoPago,
                     EstadoPago = p.EstadoPago,
                     p.TransaccionPagoId,
@@ -202,7 +243,14 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 pedido.UsuarioNombre,
                 pedido.UsuarioEmail,
                 pedido.UsuarioTelefono ?? "N/A",
-                pedido.DireccionCompleta,
+                FormatearDireccionEnvio(
+                    pedido.EsEnvioADomicilio,
+                    pedido.EnvioCalle,
+                    pedido.EnvioNumero,
+                    pedido.EnvioPiso,
+                    pedido.EnvioDepartamento,
+                    pedido.EnvioLocalidad,
+                    pedido.EnvioProvincia),
                 MetodoPagoLegible.Nombre(pedido.MetodoPago),
                 (int)pedido.EstadoPago,
                 pedido.TransaccionPagoId,
@@ -345,7 +393,8 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 .Where(p => p.Estado == Domain.Entities.EstadoPedido.Enviado)
                 .OrderBy(p => p.FechaPedido); // los más viejos primero: primera salida de la cola
 
-            return await FilaDeReparto(pedidos).ToListAsync(ct);
+            var filas = await FilaDeReparto(pedidos).ToListAsync(ct);
+            return filas.Select(MapearReparto).ToList();
         }
 
         public async Task<List<PedidoRepartoDto>> ObtenerPedidosEntregadosUltimoDiaAsync(CancellationToken ct)
@@ -357,12 +406,37 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 .Where(p => p.Estado == Domain.Entities.EstadoPedido.Entregado && p.FechaEntrega >= desde)
                 .OrderByDescending(p => p.FechaEntrega);
 
-            return await FilaDeReparto(pedidos).ToListAsync(ct);
+            var filas = await FilaDeReparto(pedidos).ToListAsync(ct);
+            return filas.Select(MapearReparto).ToList();
         }
 
-        private IQueryable<PedidoRepartoDto> FilaDeReparto(IQueryable<Domain.Entities.Pedido> pedidos)
+        // Proyección intermedia: las columnas de la entrega sin materializar el
+        // pedido completo. La dirección se arma en memoria con esas columnas.
+        private sealed class FilaDeRepartoProyectada
         {
-            return pedidos.Select(p => new PedidoRepartoDto
+            public int PedidoId { get; set; }
+            public DateTime FechaPedido { get; set; }
+            public DateTime? FechaEnvio { get; set; }
+            public DateTime? FechaEntrega { get; set; }
+            public string NombreCliente { get; set; } = string.Empty;
+            public string? Telefono { get; set; }
+            public bool EsEnvioADomicilio { get; set; }
+            public string? EnvioCalle { get; set; }
+            public string? EnvioNumero { get; set; }
+            public string? EnvioPiso { get; set; }
+            public string? EnvioDepartamento { get; set; }
+            public string? EnvioLocalidad { get; set; }
+            public string? EnvioProvincia { get; set; }
+            public string? Observaciones { get; set; }
+            public int CantidadItems { get; set; }
+            public int? RepartidorId { get; set; }
+            public string? RepartidorNombre { get; set; }
+            public List<PedidoProductoListadoDto> Productos { get; set; } = new();
+        }
+
+        private IQueryable<FilaDeRepartoProyectada> FilaDeReparto(IQueryable<Domain.Entities.Pedido> pedidos)
+        {
+            return pedidos.Select(p => new FilaDeRepartoProyectada
             {
                 PedidoId = p.PedidoId,
                 FechaPedido = p.FechaPedido,
@@ -371,7 +445,12 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 NombreCliente = p.Usuario.Nombre + " " + p.Usuario.Apellido,
                 Telefono = p.Usuario.Telefono,
                 EsEnvioADomicilio = p.EsEnvioADomicilio,
-                DireccionCompleta = FormatearDireccionEnvio(p),
+                EnvioCalle = p.EnvioCalle,
+                EnvioNumero = p.EnvioNumero,
+                EnvioPiso = p.EnvioPiso,
+                EnvioDepartamento = p.EnvioDepartamento,
+                EnvioLocalidad = p.EnvioLocalidad,
+                EnvioProvincia = p.EnvioProvincia,
                 Observaciones = p.EnvioObservaciones,
                 CantidadItems = p.DetallesPedido.Sum(d => d.Cantidad),
                 RepartidorId = p.RepartidorId,
@@ -385,36 +464,63 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
             });
         }
 
+        private static PedidoRepartoDto MapearReparto(FilaDeRepartoProyectada f)
+        {
+            return new PedidoRepartoDto
+            {
+                PedidoId = f.PedidoId,
+                FechaPedido = f.FechaPedido,
+                FechaEnvio = f.FechaEnvio,
+                FechaEntrega = f.FechaEntrega,
+                NombreCliente = f.NombreCliente,
+                Telefono = f.Telefono,
+                EsEnvioADomicilio = f.EsEnvioADomicilio,
+                DireccionCompleta = FormatearDireccionEnvio(
+                    f.EsEnvioADomicilio,
+                    f.EnvioCalle,
+                    f.EnvioNumero,
+                    f.EnvioPiso,
+                    f.EnvioDepartamento,
+                    f.EnvioLocalidad,
+                    f.EnvioProvincia),
+                Observaciones = f.Observaciones,
+                CantidadItems = f.CantidadItems,
+                RepartidorId = f.RepartidorId,
+                RepartidorNombre = f.RepartidorNombre,
+                Productos = f.Productos
+            };
+        }
+
         public async Task<UbicacionRepartidorDto?> ObtenerUbicacionRepartidorAsync(int pedidoId, CancellationToken ct)
         {
             // Solo se comparte la posición mientras el pedido está en camino: un
             // pedido entregado o cancelado ya no necesita el punto del repartidor.
-            var pedido = await _context.Pedidos
-                .AsNoTracking()
-                .Where(p => p.PedidoId == pedidoId && p.Estado == Domain.Entities.EstadoPedido.Enviado)
-                .Select(p => new
-                {
-                    p.RepartidorId,
-                    RepartidorNombre = p.Repartidor != null
-                        ? p.Repartidor.Nombre + " " + p.Repartidor.Apellido
-                        : null
-                })
+            // Pedido y última posición se resuelven en una sola consulta: el detalle
+            // la pollea cada 30 s mientras el envío está en la calle.
+            var fila = await (from p in _context.Pedidos.AsNoTracking()
+                              join u in _context.UbicacionesRepartidor.AsNoTracking()
+                                  on p.RepartidorId equals u.UsuarioId
+                              where p.PedidoId == pedidoId && p.Estado == Domain.Entities.EstadoPedido.Enviado
+                              select new
+                              {
+                                  RepartidorNombre = p.Repartidor != null
+                                      ? p.Repartidor.Nombre + " " + p.Repartidor.Apellido
+                                      : null,
+                                  u.Latitud,
+                                  u.Longitud,
+                                  u.PrecisionMetros,
+                                  u.ActualizadoEn
+                              })
                 .FirstOrDefaultAsync(ct);
 
-            if (pedido?.RepartidorId == null) return null;
-
-            var ubicacion = await _context.UbicacionesRepartidor
-                .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.UsuarioId == pedido.RepartidorId.Value, ct);
-
-            if (ubicacion == null) return null;
+            if (fila == null) return null;
 
             return new UbicacionRepartidorDto(
-                pedido.RepartidorNombre ?? string.Empty,
-                ubicacion.Latitud,
-                ubicacion.Longitud,
-                ubicacion.PrecisionMetros,
-                Math.Max(0, (int)(DateTime.Now - ubicacion.ActualizadoEn).TotalSeconds));
+                fila.RepartidorNombre ?? string.Empty,
+                fila.Latitud,
+                fila.Longitud,
+                fila.PrecisionMetros,
+                Math.Max(0, (int)(DateTime.Now - fila.ActualizadoEn).TotalSeconds));
         }
 
         public async Task<InstruccionesTransferenciaDto?> ObtenerInstruccionesTransferenciaAsync(int pedidoId, CancellationToken ct)

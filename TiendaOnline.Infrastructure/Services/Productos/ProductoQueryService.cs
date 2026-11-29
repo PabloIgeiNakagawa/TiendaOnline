@@ -65,7 +65,6 @@ namespace TiendaOnline.Infrastructure.Services.Productos
 
             var query = _context.Productos
                 .AsNoTracking()
-                .Include(p => p.Categoria)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(request.Busqueda))

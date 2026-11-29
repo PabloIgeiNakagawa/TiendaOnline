@@ -55,24 +55,26 @@ namespace TiendaOnline.Tests.Integration
 
         private void SetupCarritoValido(int productoId = 5, decimal precio = 100m, int cantidad = 2)
         {
-            _app.Carrito.Setup(x => x.ValidarStockAsync(It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result<ValidacionStockDto>.Success(new ValidacionStockDto { TodoOK = true }));
-
-            // FinalizarCompra lee el carrito dos veces (antes y después de validar):
-            // misma lista en ambas lecturas.
-            _app.Carrito.Setup(x => x.ObtenerAsync())
-                .ReturnsAsync(new List<ItemCarrito>
+            var items = new List<ItemCarrito>
+            {
+                new ItemCarrito
                 {
-                    new ItemCarrito
-                    {
-                        ProductoId = productoId,
-                        Nombre = "Producto Test",
-                        Precio = precio,
-                        PrecioLista = precio,
-                        Cantidad = cantidad,
-                        ImagenUrl = "producto.png"
-                    }
-                });
+                    ProductoId = productoId,
+                    Nombre = "Producto Test",
+                    Precio = precio,
+                    PrecioLista = precio,
+                    Cantidad = cantidad,
+                    ImagenUrl = "producto.png"
+                }
+            };
+
+            // El carrito validado viaja en el resultado: el checkout no relee el storage.
+            _app.Carrito.Setup(x => x.ValidarStockAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<ValidacionStockDto>.Success(new ValidacionStockDto
+                {
+                    TodoOK = true,
+                    Items = items
+                }));
         }
 
         private CrearPedidoDto? _dtoCapturado;

@@ -20,7 +20,9 @@ namespace TiendaOnline.Infrastructure.Services.Auth
 
         public async Task<UsuarioDto?> ValidarCredencialesAsync(string email, string password, CancellationToken ct = default)
         {
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email == email && u.Activo, ct);
+            var usuario = await _context.Usuarios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Email == email && u.Activo, ct);
             if (usuario == null) return null;
 
             var resultado = _passwordHasher.VerifyHashedPassword(usuario, usuario.Contrasena, password);
@@ -66,7 +68,9 @@ namespace TiendaOnline.Infrastructure.Services.Auth
 
         public async Task<UsuarioDto?> ObtenerUsuarioPorEmailAsync(string email, CancellationToken ct = default)
         {
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email == email, ct);
+            var usuario = await _context.Usuarios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Email == email, ct);
             if (usuario == null) return null;
 
             return new UsuarioDto

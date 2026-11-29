@@ -89,23 +89,19 @@ namespace TiendaOnline.Infrastructure.Services.Categorias
 
         public async Task<bool> EsCategoriaHojaAsync(int id, CancellationToken ct = default)
         {
-            var categoria = await _context.Categorias
-                .Include(c => c.Subcategorias)
-                .FirstOrDefaultAsync(c => c.CategoriaId == id, ct);
-
-            if (categoria == null) return false;
-
-            // CONDICIÓN: Tiene que tener un padre Y NO tener hijos
-            return categoria.CategoriaPadreId != null && categoria.Subcategorias.Count == 0;
+            // CONDICIÓN: Tiene que tener un padre Y NO tener hijos.
+            // La base resuelve la existencia de hijos; no hace falta bajar la lista.
+            return await _context.Categorias
+                .AsNoTracking()
+                .AnyAsync(c => c.CategoriaId == id
+                            && c.CategoriaPadreId != null
+                            && !c.Subcategorias.Any(), ct);
         }
 
         public async Task<PagedResult<CategoriaListadoDto>> ObtenerCategoriasPaginadasAsync(int pagina, int cantidad, string? buscar, string? nivel, CancellationToken ct = default)
         {
             var query = _context.Categorias
                 .AsNoTracking()
-                .Include(c => c.CategoriaPadre)
-                .Include(c => c.Productos)
-                .Include(c => c.Subcategorias)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(buscar))

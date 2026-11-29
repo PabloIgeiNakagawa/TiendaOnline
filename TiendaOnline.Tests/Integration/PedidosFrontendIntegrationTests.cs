@@ -70,7 +70,11 @@ namespace TiendaOnline.Tests.Integration
             // Arrange: usuario logueado con carrito vacío (default del mock de TestApp tras el reset).
             _app.ResetMocks();
             _app.Carrito.Setup(x => x.ValidarStockAsync(It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result<ValidacionStockDto>.Success(new ValidacionStockDto { TodoOK = true }));
+                .ReturnsAsync(Result<ValidacionStockDto>.Success(new ValidacionStockDto
+                {
+                    TodoOK = true,
+                    Items = new List<ItemCarrito>()
+                }));
             var usuarioId = _app.WithDb(ctx => TestDatabase.SeedUsuario(ctx, "checkout-vacio@test.local").UsuarioId);
             var client = _app.CreateClientAs(usuarioId);
 

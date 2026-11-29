@@ -19,8 +19,6 @@ namespace TiendaOnline.Infrastructure.Services.MovimientosStock
         {
             var query = _context.MovimientosStock
                 .AsNoTracking()
-                .Include(m => m.Producto)
-                .Include(m => m.Pedido)
                 .AsQueryable();
 
             if (!string.IsNullOrEmpty(filtros.Busqueda))
@@ -55,15 +53,26 @@ namespace TiendaOnline.Infrastructure.Services.MovimientosStock
                 .OrderByDescending(m => m.Fecha)
                 .Skip((filtros.Pagina - 1) * filtros.RegistrosPorPagina)
                 .Take(filtros.RegistrosPorPagina)
+                .Select(m => new
+                {
+                    m.MovimientoStockId,
+                    ProductoNombre = m.Producto.Nombre,
+                    m.Producto.ImagenUrl,
+                    m.Cantidad,
+                    m.Tipo,
+                    m.Fecha,
+                    m.Observaciones,
+                    m.PedidoId
+                })
                 .ToListAsync(ct);
 
             var resultado = items.Select(m => new MovimientosDto
             {
                 MovimientoId = m.MovimientoStockId,
-                ProductoNombre = m.Producto.Nombre,
-                ImagenUrl = m.Producto.ImagenUrl,
+                ProductoNombre = m.ProductoNombre,
+                ImagenUrl = m.ImagenUrl,
                 Cantidad = m.Cantidad,
-                TipoMovimientoId = (int)Enum.Parse(typeof(Domain.Entities.TipoMovimiento), m.Tipo.ToString()),
+                TipoMovimientoId = (int)m.Tipo,
                 Fecha = m.Fecha,
                 Observaciones = m.Observaciones,
                 PedidoId = m.PedidoId
@@ -84,30 +93,6 @@ namespace TiendaOnline.Infrastructure.Services.MovimientosStock
                             .ToList();
 
             return await Task.FromResult(tipos);
-        }
-
-        public async Task<List<MovimientosDto>> ObtenerHistorialPorProductoAsync(int productoId, CancellationToken ct = default)
-        {
-            var movimientos = await _context.MovimientosStock
-                .AsNoTracking()
-                .Include(m => m.Pedido)
-                .Where(m => m.ProductoId == productoId)
-                .OrderByDescending(m => m.Fecha)
-                .ToListAsync(ct);
-
-            return movimientos
-                .Select(m => new MovimientosDto
-                {
-                    MovimientoId = m.MovimientoStockId,
-                    ProductoNombre = m.Producto?.Nombre,
-                    ImagenUrl = m.Producto?.ImagenUrl,
-                    Cantidad = m.Cantidad,
-                    TipoMovimientoId = (int)Enum.Parse(typeof(Domain.Entities.TipoMovimiento), m.Tipo.ToString()),
-                    Fecha = m.Fecha,
-                    Observaciones = m.Observaciones,
-                    PedidoId = m.PedidoId
-                })
-                .ToList();
         }
 
         // DATOS PARA EL FORM DE DEVOLUCIÓN DEL PANEL: los productos del pedido con
