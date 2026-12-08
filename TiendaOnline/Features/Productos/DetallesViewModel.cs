@@ -1,4 +1,6 @@
-﻿namespace TiendaOnline.Features.Productos
+﻿using TiendaOnline.Application.Productos.Queries;
+
+namespace TiendaOnline.Features.Productos
 {
     public class DetallesViewModel
     {
@@ -13,5 +15,6 @@
         public List<string>? Imagenes { get; set; } // extras de la galería (la principal vive en ImagenUrl)
         public string CategoriaNombre { get; set; }
         public int CategoriaId { get; set; }
+        public List<CaracteristicaFichaDto> Caracteristicas { get; set; } = new();
     }
 }

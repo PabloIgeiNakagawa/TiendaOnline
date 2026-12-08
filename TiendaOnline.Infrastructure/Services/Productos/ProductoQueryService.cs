@@ -36,6 +36,20 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             // si hay oferta vigente, el front muestra el tachado + "vigente hasta".
             var oferta = await _ofertaQueryService.ObtenerOfertaVigenteAsync(producto.ProductoId, ct);
 
+            // Ficha técnica: solo los campos de la categoría actual con valor
+            // cargado, en el orden configurado en admin/caracteristicas.
+            var caracteristicas = await _context.CaracteristicasProducto
+                .AsNoTracking()
+                .Where(c => c.ProductoId == producto.ProductoId
+                    && c.CaracteristicaCategoria.CategoriaId == producto.CategoriaId
+                    && c.Valor != string.Empty)
+                .OrderBy(c => c.CaracteristicaCategoria.Orden)
+                .ThenBy(c => c.CaracteristicaCategoria.Nombre)
+                .Select(c => new CaracteristicaFichaDto(
+                    c.CaracteristicaCategoria.Nombre,
+                    c.Valor))
+                .ToListAsync(ct);
+
             return new ProductoDto
             {
                 ProductoId = producto.ProductoId,
@@ -51,7 +65,8 @@ namespace TiendaOnline.Infrastructure.Services.Productos
                     .Select(i => new ProductoImagenDto(i.ProductoImagenId, i.Url))
                     .ToList(),
                 CategoriaId = producto.CategoriaId,
-                CategoriaNombre = producto.Categoria.Nombre
+                CategoriaNombre = producto.Categoria.Nombre,
+                Caracteristicas = caracteristicas
             };
         }
 

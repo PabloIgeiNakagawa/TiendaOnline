@@ -21,5 +21,6 @@ namespace TiendaOnline.Domain.Entities
 
         public virtual ICollection<Categoria> Subcategorias { get; set; } = new List<Categoria>();
         public virtual ICollection<Producto> Productos { get; set; } = new List<Producto>();
+        public virtual ICollection<CaracteristicaCategoria> Caracteristicas { get; set; } = new List<CaracteristicaCategoria>();
     }
 }

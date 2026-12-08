@@ -204,6 +204,37 @@
             </div>
         </div>
     </div>
+
+    <!-- Ficha técnica: campos definidos por la categoría del producto, solo los que tienen valor -->
+    @if (Model.Caracteristicas.Count > 0)
+    {
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card rounded-4 border-0 shadow-sm">
+                    <div class="card-header bg-body-tertiary border-0 py-3">
+                        <h5 class="mb-0 fw-bold">
+                            <i class="bi bi-list-columns text-primary me-2"></i>Especificaciones técnicas
+                        </h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover align-middle mb-0">
+                                <tbody>
+                                    @foreach (var caracteristica in Model.Caracteristicas)
+                                    {
+                                        <tr>
+                                            <th scope="row" class="w-50 text-body-secondary fw-semibold">@caracteristica.Nombre</th>
+                                            <td>@caracteristica.Valor</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @section Scripts {

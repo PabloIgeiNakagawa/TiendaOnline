@@ -102,6 +102,13 @@ namespace TiendaOnline.Features.Productos.Admin
                 ImagenesAdicionales = (model.ImagenesAdicionales ?? new List<IFormFile>())
                     .Where(f => f is { Length: > 0 })
                     .Select(f => new ArchivoImagenDto { Stream = f.OpenReadStream(), NombreArchivo = f.FileName })
+                    .ToList(),
+                Caracteristicas = model.Caracteristicas
+                    .Select(c => new CaracteristicaValorDto
+                    {
+                        CaracteristicaCategoriaId = c.CaracteristicaCategoriaId,
+                        Valor = c.Valor
+                    })
                     .ToList()
             };
 
@@ -160,7 +167,15 @@ namespace TiendaOnline.Features.Productos.Admin
                 ImagenesAdicionalesNuevas = (model.ImagenesAdicionales ?? new List<IFormFile>())
                     .Where(f => f is { Length: > 0 })
                     .Select(f => new ArchivoImagenDto { Stream = f.OpenReadStream(), NombreArchivo = f.FileName })
-                    .ToList()
+                    .ToList(),
+                Caracteristicas = model.Caracteristicas
+                    .Select(c => new CaracteristicaValorDto
+                    {
+                        CaracteristicaCategoriaId = c.CaracteristicaCategoriaId,
+                        Valor = c.Valor
+                    })
+                    .ToList(),
+                SincronizarCaracteristicas = model.CaracteristicasCargadas
             };
 
             await _productoCommandService.EditarProductoAsync(dto, HttpContext.RequestAborted);

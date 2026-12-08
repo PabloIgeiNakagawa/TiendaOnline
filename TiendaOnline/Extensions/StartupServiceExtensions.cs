@@ -7,6 +7,8 @@ using TiendaOnline.Application.AppSettings;
 using TiendaOnline.Application.Auditoria;
 using TiendaOnline.Application.Auth;
 using TiendaOnline.Application.Carritos;
+using TiendaOnline.Application.Caracteristicas.Commands;
+using TiendaOnline.Application.Caracteristicas.Queries;
 using TiendaOnline.Application.Categorias.Commands;
 using TiendaOnline.Application.Categorias.Queries;
 using TiendaOnline.Application.Common.Interfaces;
@@ -31,6 +33,7 @@ using TiendaOnline.Infrastructure.Services.AppSettings;
 using TiendaOnline.Infrastructure.Services.Auditoria;
 using TiendaOnline.Infrastructure.Services.Auth;
 using TiendaOnline.Infrastructure.Services.Carritos;
+using TiendaOnline.Infrastructure.Services.Caracteristicas;
 using TiendaOnline.Infrastructure.Services.Categorias;
 using TiendaOnline.Infrastructure.Services.ComprobantePdf;
 using TiendaOnline.Infrastructure.Services.Direcciones;
@@ -83,6 +86,8 @@ namespace TiendaOnline.Extensions
             services.AddScoped<IProductoCommandService, ProductoCommandService>();
             services.AddScoped<ICategoriaQueryService, CategoriaQueryService>();
             services.AddScoped<ICategoriaCommandService, CategoriaCommandService>();
+            services.AddScoped<ICaracteristicaQueryService, CaracteristicaQueryService>();
+            services.AddScoped<ICaracteristicaCommandService, CaracteristicaCommandService>();
             services.AddScoped<IOfertaQueryService, OfertaQueryService>();
             services.AddScoped<IOfertaCommandService, OfertaCommandService>();
             // El carrito reside según quién mira: logueado → BD (sobrevive la sesión),

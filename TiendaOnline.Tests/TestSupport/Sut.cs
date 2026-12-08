@@ -96,5 +96,11 @@ namespace TiendaOnline.Tests.TestSupport
 
         public static Infrastructure.Services.Categorias.CategoriaCommandService CategoriaCommand(TiendaContext ctx)
             => new(ctx);
+
+        public static Infrastructure.Services.Caracteristicas.CaracteristicaCommandService CaracteristicaCommand(TiendaContext ctx)
+            => new(ctx, NullLogger<Infrastructure.Services.Caracteristicas.CaracteristicaCommandService>.Instance);
+
+        public static Infrastructure.Services.Caracteristicas.CaracteristicaQueryService CaracteristicaQuery(TiendaContext ctx)
+            => new(ctx);
     }
 }

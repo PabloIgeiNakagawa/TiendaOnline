@@ -29,13 +29,6 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             if (extras.Count + 1 > MaxImagenesPorProducto)
                 throw new ImagenNoValidaException($"El producto admite hasta {MaxImagenesPorProducto} imágenes (principal + adicionales).");
 
-            string urlImagen = "/img/no-image.png";
-
-            if (dto.ImagenStream != null)
-            {
-                urlImagen = await _imagenService.SubirImagenAsync(dto.ImagenStream, dto.NombreArchivo, "Productos", 800, 800, ct);
-            }
-
             var nuevoProducto = new Producto
             {
                 Nombre = dto.Nombre,
@@ -43,9 +36,20 @@ namespace TiendaOnline.Infrastructure.Services.Productos
                 Precio = dto.Precio,
                 Stock = dto.Stock,
                 CategoriaId = dto.CategoriaId,
-                ImagenUrl = urlImagen,
+                ImagenUrl = "/img/no-image.png",
                 Activo = true
             };
+
+            // Los valores de ficha técnica (opcionales) se validan antes de subir
+            // archivos: cualquier id ajeno a la categoría corta el alta sin dejar
+            // imágenes huérfanas en Cloudinary.
+            await SincronizarCaracteristicasAsync(nuevoProducto, dto.CategoriaId, dto.Caracteristicas,
+                reemplazar: true, ct);
+
+            if (dto.ImagenStream != null)
+            {
+                nuevoProducto.ImagenUrl = await _imagenService.SubirImagenAsync(dto.ImagenStream, dto.NombreArchivo, "Productos", 800, 800, ct);
+            }
 
             // Extras en el orden de subida (Orden 1..n; la principal no vive en la
             // tabla). Si una subida explota, el producto nunca se guarda: quedan
@@ -69,8 +73,23 @@ namespace TiendaOnline.Infrastructure.Services.Productos
         {
             var producto = await _context.Productos
                 .Include(p => p.Imagenes)
+                .Include(p => p.Caracteristicas)
                 .FirstOrDefaultAsync(p => p.ProductoId == dto.ProductoId, ct);
             if (producto == null) throw new KeyNotFoundException("Producto no encontrado.");
+
+            // El tope de imágenes se valida antes de tocar Cloudinary: sumar una
+            // extra de más no puede borrar la principal vigente.
+            var extrasNuevas = dto.ImagenesAdicionalesNuevas ?? new List<ArchivoImagenDto>();
+            if (extrasNuevas.Count + producto.Imagenes.Count + 1 > MaxImagenesPorProducto)
+                throw new ImagenNoValidaException($"El producto admite hasta {MaxImagenesPorProducto} imágenes (principal + adicionales).");
+
+            // Un cambio de categoría descarta los valores de la categoría vieja
+            // aunque el cliente no haya renderizado la sección; con la señal del
+            // cliente se reemplaza el set completo de la categoría nueva. Se
+            // valida antes de tocar imágenes: un campo inválido no debe borrar la
+            // imagen vigente ni subir archivos que después no se guardan.
+            await SincronizarCaracteristicasAsync(producto, dto.CategoriaId, dto.Caracteristicas,
+                dto.SincronizarCaracteristicas, ct);
 
             if (dto.ImagenStream != null)
             {
@@ -84,10 +103,6 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             }
 
             // Extras nuevas: se suman a la galería sin tocar las existentes.
-            var extrasNuevas = dto.ImagenesAdicionalesNuevas ?? new List<ArchivoImagenDto>();
-            if (extrasNuevas.Count + producto.Imagenes.Count + 1 > MaxImagenesPorProducto)
-                throw new ImagenNoValidaException($"El producto admite hasta {MaxImagenesPorProducto} imágenes (principal + adicionales).");
-
             var orden = producto.Imagenes.Count;
             foreach (var extra in extrasNuevas)
             {
@@ -105,6 +120,85 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             producto.CategoriaId = dto.CategoriaId;
 
             await _context.SaveChangesAsync(ct);
+        }
+
+        /// <summary>
+        /// Sincroniza los valores de ficha técnica del producto con la categoría
+        /// elegida. Las filas de otra categoría se descartan siempre (bajo la
+        /// categoría nueva no significan nada); con reemplazar = true se aplica
+        /// el set completo del formulario, que puede traer valores vacíos.
+        /// </summary>
+        private async Task SincronizarCaracteristicasAsync(
+            Producto producto,
+            int categoriaId,
+            List<CaracteristicaValorDto>? valores,
+            bool reemplazar,
+            CancellationToken ct)
+        {
+            var existentes = producto.Caracteristicas
+                .ToDictionary(c => c.CaracteristicaCategoriaId);
+
+            var idsDeLaCategoria = await _context.CaracteristicasCategoria
+                .Where(c => c.CategoriaId == categoriaId)
+                .Select(c => c.CaracteristicaCategoriaId)
+                .ToListAsync(ct);
+
+            var idsValidos = idsDeLaCategoria.ToHashSet();
+
+            foreach (var ajena in existentes.Values
+                .Where(v => !idsValidos.Contains(v.CaracteristicaCategoriaId))
+                .ToList())
+            {
+                _context.CaracteristicasProducto.Remove(ajena);
+                existentes.Remove(ajena.CaracteristicaCategoriaId);
+            }
+
+            if (!reemplazar)
+                return;
+
+            var normalizados = new Dictionary<int, string>();
+
+            foreach (var valor in valores ?? new List<CaracteristicaValorDto>())
+            {
+                if (!idsValidos.Contains(valor.CaracteristicaCategoriaId))
+                    throw new CaracteristicaNoValidaException("Una de las características no pertenece a la categoría del producto.");
+
+                var limpio = (valor.Valor ?? string.Empty).Trim();
+                if (limpio.Length == 0)
+                    continue;
+
+                if (limpio.Length > 200)
+                    throw new CaracteristicaNoValidaException("El valor de una característica no puede superar los 200 caracteres.");
+
+                if (!normalizados.TryAdd(valor.CaracteristicaCategoriaId, limpio))
+                    throw new CaracteristicaNoValidaException("Hay una característica repetida en el formulario.");
+            }
+
+            // Un valor vacío en el form equivale a borrar la fila: la ficha no
+            // muestra campos sin valor.
+            foreach (var sinValor in existentes.Values
+                .Where(v => !normalizados.ContainsKey(v.CaracteristicaCategoriaId))
+                .ToList())
+            {
+                _context.CaracteristicasProducto.Remove(sinValor);
+                existentes.Remove(sinValor.CaracteristicaCategoriaId);
+            }
+
+            foreach (var (caracteristicaCategoriaId, valor) in normalizados)
+            {
+                if (existentes.TryGetValue(caracteristicaCategoriaId, out var fila))
+                {
+                    fila.Valor = valor;
+                }
+                else
+                {
+                    producto.Caracteristicas.Add(new CaracteristicaProducto
+                    {
+                        CaracteristicaCategoriaId = caracteristicaCategoriaId,
+                        Valor = valor
+                    });
+                }
+            }
         }
 
         public async Task EliminarImagenAsync(int productoId, int imagenId, CancellationToken ct = default)

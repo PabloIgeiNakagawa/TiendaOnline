@@ -10,5 +10,6 @@
         public Stream ImagenStream { get; set; }
         public string NombreArchivo { get; set; }
         public List<ArchivoImagenDto>? ImagenesAdicionales { get; set; }
+        public List<CaracteristicaValorDto>? Caracteristicas { get; set; }
     }
 }

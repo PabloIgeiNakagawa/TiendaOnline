@@ -1,0 +1,155 @@
+@using TiendaOnline.Features.Caracteristicas
+@model CaracteristicaListadoViewModel
+@{
+    ViewData[ViewDataKeys.Title] = "Características de productos";
+}
+
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <partial name="_TituloSeccion" model='("Características de productos", "Definí los campos de la ficha técnica por categoría. Después cargás el valor en cada producto.")' />
+        </div>
+    </div>
+
+    @if (Model.Categorias.Count == 0)
+    {
+        <div class="alert alert-info d-flex align-items-center gap-2">
+            <i class="bi bi-info-circle"></i>
+            <span>Primero creá una categoría: los campos de la ficha técnica se definen por categoría.</span>
+            <a asp-controller="Categorias" asp-action="AgregarCategoria" class="btn btn-sm btn-primary ms-auto">Crear categoría</a>
+        </div>
+    }
+    else
+    {
+        <div class="card rounded-3 border border-1 mb-4">
+            <div class="card-body">
+                <form method="get" asp-action="Index" class="row g-3 align-items-end">
+                    <div class="col-md-6 col-lg-4">
+                        <label for="categoriaId" class="form-label fw-semibold">
+                            <i class="bi bi-tags me-1"></i>Categoría
+                        </label>
+                        <select id="categoriaId" name="categoriaId" class="form-select">
+                            @foreach (var categoria in Model.Categorias)
+                            {
+                                <option value="@categoria.CategoriaId" selected="@(categoria.CategoriaId == Model.CategoriaId ? "selected" : null)">@categoria.Nombre</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <button type="submit" class="btn btn-outline-primary w-100">
+                            <i class="bi bi-eye me-1"></i>Ver campos
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card rounded-3 border border-1 mb-4">
+            <div class="card-header bg-transparent fw-semibold">
+                <i class="bi bi-plus-circle me-2 text-primary"></i>Agregar campo a @Model.CategoriaNombre
+            </div>
+            <div class="card-body">
+                <form asp-action="Crear" method="post" class="row g-3 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="CategoriaId" value="@Model.CategoriaId" />
+                    <div class="col-md-6 col-lg-5">
+                        <label for="nombreNuevo" class="form-label">Nombre del campo</label>
+                        <input id="nombreNuevo" name="Nombre" class="form-control" maxlength="100"
+                               placeholder="Ej.: Socket, Memoria, Formato" required />
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <label for="ordenNuevo" class="form-label">Orden</label>
+                        <input id="ordenNuevo" name="Orden" type="number" class="form-control" min="0" max="9999" value="0" />
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-plus-lg me-1"></i>Agregar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card rounded-3 border border-1">
+            <div class="card-header bg-transparent fw-semibold">
+                <i class="bi bi-list-columns me-2 text-primary"></i>Campos de @Model.CategoriaNombre
+            </div>
+            <div class="card-body">
+                @if (Model.Caracteristicas.Count == 0)
+                {
+                    <p class="text-muted mb-0">Esta categoría todavía no tiene campos. Agregá el primero arriba.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 120px;">Orden</th>
+                                    <th>Campo</th>
+                                    <th class="text-end">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var caracteristica in Model.Caracteristicas)
+                                {
+                                    <tr>
+                                        <td colspan="2">
+                                            <form asp-action="Editar" method="post" id="form-caracteristica-@caracteristica.CaracteristicaCategoriaId" class="row g-2 align-items-center">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="CaracteristicaCategoriaId" value="@caracteristica.CaracteristicaCategoriaId" />
+                                                <input type="hidden" name="CategoriaId" value="@Model.CategoriaId" />
+                                                <div class="col-3 col-md-2">
+                                                    <input name="Orden" type="number" class="form-control form-control-sm"
+                                                           value="@caracteristica.Orden" min="0" max="9999" aria-label="Orden" />
+                                                </div>
+                                                <div class="col">
+                                                    <input name="Nombre" class="form-control form-control-sm" maxlength="100"
+                                                           value="@caracteristica.Nombre" required aria-label="Nombre del campo" />
+                                                </div>
+                                                <div class="col-auto">
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary" title="Guardar cambios">
+                                                        <i class="bi bi-check-lg"></i>
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </td>
+                                        <td class="text-end">
+                                            <button type="button" class="btn btn-sm btn-outline-danger btn-eliminar-caracteristica"
+                                                    data-id="@caracteristica.CaracteristicaCategoriaId"
+                                                    data-nombre="@caracteristica.Nombre"
+                                                    title="Eliminar">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+            <div class="card-footer bg-transparent small text-muted">
+                <i class="bi bi-info-circle me-1"></i>
+                Los valores se cargan en el alta o edición de cada producto. Si cambiás la categoría de un producto, sus valores cargados se descartan.
+            </div>
+        </div>
+
+        <partial name="_ModalCambiarEstado" />
+
+        <div style="display: none;">
+            @foreach (var caracteristica in Model.Caracteristicas)
+            {
+                <form id="eliminarCaracteristica@(caracteristica.CaracteristicaCategoriaId)" asp-action="Eliminar" method="post">
+                    <input type="hidden" name="id" value="@caracteristica.CaracteristicaCategoriaId" />
+                    <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
+                    @Html.AntiForgeryToken()
+                </form>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/Features/Caracteristicas/Admin/Index.js" asp-append-version="true"></script>
+}

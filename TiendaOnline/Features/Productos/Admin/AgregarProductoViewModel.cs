@@ -30,6 +30,9 @@ namespace TiendaOnline.Features.Productos.Admin
         [Display(Name = "Imágenes adicionales")]
         public List<IFormFile>? ImagenesAdicionales { get; set; }
 
+        public List<CaracteristicaValorViewModel> Caracteristicas { get; set; } = new();
+        public bool CaracteristicasCargadas { get; set; }
+
         public IEnumerable<SelectListItem>? Categorias { get; set; }
     }
 }

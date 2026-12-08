@@ -1,4 +1,5 @@
-﻿@using TiendaOnline.Features.Productos.Admin
+﻿@using System.Text.Json
+@using TiendaOnline.Features.Productos.Admin
 @model EditarProductoViewModel
 @{
     ViewData[ViewDataKeys.Title] = "Editar Producto - " + Model.Nombre;
@@ -71,6 +72,28 @@
                         <option value="">Seleccione una categoría</option>
                     </select>
                     <span asp-validation-for="CategoriaId" class="text-danger"></span>
+                </div>
+
+                <!-- Especificaciones: campos definidos por categoría (admin/caracteristicas) -->
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <h5 class="text-primary mb-3">
+                            <i class="bi bi-list-columns me-2"></i>
+                            Especificaciones
+                        </h5>
+                        <p class="text-muted small mb-3">
+                            Opcionales. Los campos se definen por categoría en
+                            <a asp-controller="Caracteristicas" asp-action="Index" target="_blank" class="fw-semibold">Características</a>.
+                            Si cambiás la categoría, los valores de la anterior se descartan al guardar.
+                        </p>
+                        <div id="contenedorCaracteristicas"
+                             data-url="@Url.Action("PorCategoria", "Caracteristicas")"
+                             data-producto-id="@Model.ProductoId"
+                             data-valores-iniciales="@JsonSerializer.Serialize(Model.Caracteristicas, JsonSerializerOptions.Web)">
+                            <span class="text-muted small">Cargando especificaciones…</span>
+                        </div>
+                        <input type="hidden" name="CaracteristicasCargadas" id="caracteristicasCargadas" value="false" />
+                    </div>
                 </div>
 
                 <div class="row">
@@ -213,4 +236,5 @@
 
 @section Scripts {
     <script src="~/js/Features/Productos/Admin/EditarProducto.js" asp-append-version="true"></script>
+    <script src="~/js/Features/Productos/Admin/CaracteristicasProducto.js" asp-append-version="true"></script>
 }

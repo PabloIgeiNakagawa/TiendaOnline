@@ -79,7 +79,8 @@ namespace TiendaOnline.Features.Productos
                 ImagenUrl = producto.ImagenUrl,
                 Imagenes = producto.Imagenes?.Select(i => i.Url).ToList(),
                 CategoriaNombre = producto.CategoriaNombre,
-                CategoriaId = producto.CategoriaId
+                CategoriaId = producto.CategoriaId,
+                Caracteristicas = producto.Caracteristicas
             };
             return View(vm);
         }

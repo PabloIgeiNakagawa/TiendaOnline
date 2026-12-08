@@ -13,5 +13,6 @@
         public List<ProductoImagenDto>? Imagenes { get; set; }
         public string CategoriaNombre { get; set; }
         public int CategoriaId { get; set; }
+        public List<CaracteristicaFichaDto> Caracteristicas { get; set; } = new();
     }
 }

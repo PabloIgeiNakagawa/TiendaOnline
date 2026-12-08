@@ -33,6 +33,48 @@ namespace TiendaOnline.Tests.Persistence
         }
 
         [Fact]
+        public void Caracteristicas_CascadasYFKObligatorias()
+        {
+            using var context = _db.CreateContext();
+
+            // Campo definido por la categoría: muere con ella (hijo de configuración).
+            var campo = context.Model.FindEntityType(typeof(CaracteristicaCategoria))!;
+            var fkCategoria = Assert.Single(campo.GetForeignKeys());
+            Assert.True(fkCategoria.IsRequired);
+            Assert.Equal(DeleteBehavior.Cascade, fkCategoria.DeleteBehavior);
+
+            // Valor cargado en un producto: muere con el producto o con el campo;
+            // el nombre del campo nunca se copia en la fila del valor.
+            var valor = context.Model.FindEntityType(typeof(CaracteristicaProducto))!;
+            Assert.Equal(2, valor.GetForeignKeys().Count());
+            Assert.All(valor.GetForeignKeys(), fk =>
+            {
+                Assert.True(fk.IsRequired);
+                Assert.Equal(DeleteBehavior.Cascade, fk.DeleteBehavior);
+            });
+        }
+
+        [Fact]
+        public void Caracteristicas_IndicesUnicosPorCategoriaYPorProducto()
+        {
+            using var context = _db.CreateContext();
+
+            // Un nombre de campo por categoría (match case-insensitive en SQL
+            // Server; el guard del service mantiene la regla en SQLite).
+            var campo = context.Model.FindEntityType(typeof(CaracteristicaCategoria))!;
+            var indiceCampo = Assert.Single(campo.GetIndexes(),
+                i => i.Properties.Select(p => p.Name).SequenceEqual(new[] { "CategoriaId", "Nombre" }));
+            Assert.True(indiceCampo.IsUnique);
+
+            // Una fila por (producto, campo): la ficha se arma por join y no
+            // admite valores duplicados del mismo campo.
+            var valor = context.Model.FindEntityType(typeof(CaracteristicaProducto))!;
+            var indiceValor = Assert.Single(valor.GetIndexes(),
+                i => i.Properties.Select(p => p.Name).SequenceEqual(new[] { "ProductoId", "CaracteristicaCategoriaId" }));
+            Assert.True(indiceValor.IsUnique);
+        }
+
+        [Fact]
         public void EstadosDelNegocio_GuardadosComoTexto()
         {
             // Regla única desde EstadosEnTexto: los estados del negocio se guardan

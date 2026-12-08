@@ -121,6 +121,62 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.ToTable("Auditorias");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CaracteristicaCategoria", b =>
+                {
+                    b.Property<int>("CaracteristicaCategoriaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CaracteristicaCategoriaId"));
+
+                    b.Property<int>("CategoriaId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.HasKey("CaracteristicaCategoriaId");
+
+                    b.HasIndex("CategoriaId", "Nombre")
+                        .IsUnique();
+
+                    b.ToTable("CaracteristicasCategoria", (string)null);
+                });
+
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CaracteristicaProducto", b =>
+                {
+                    b.Property<int>("CaracteristicaProductoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CaracteristicaProductoId"));
+
+                    b.Property<int>("CaracteristicaCategoriaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("CaracteristicaProductoId");
+
+                    b.HasIndex("CaracteristicaCategoriaId");
+
+                    b.HasIndex("ProductoId", "CaracteristicaCategoriaId")
+                        .IsUnique();
+
+                    b.ToTable("CaracteristicasProducto", (string)null);
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.CarritoUsuario", b =>
                 {
                     b.Property<int>("UsuarioId")
@@ -623,6 +679,36 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CaracteristicaCategoria", b =>
+                {
+                    b.HasOne("TiendaOnline.Domain.Entities.Categoria", "Categoria")
+                        .WithMany("Caracteristicas")
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
+                });
+
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CaracteristicaProducto", b =>
+                {
+                    b.HasOne("TiendaOnline.Domain.Entities.CaracteristicaCategoria", "CaracteristicaCategoria")
+                        .WithMany("Valores")
+                        .HasForeignKey("CaracteristicaCategoriaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TiendaOnline.Domain.Entities.Producto", "Producto")
+                        .WithMany("Caracteristicas")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CaracteristicaCategoria");
+
+                    b.Navigation("Producto");
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.CarritoUsuario", b =>
                 {
                     b.HasOne("TiendaOnline.Domain.Entities.Usuario", null)
@@ -752,8 +838,15 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CaracteristicaCategoria", b =>
+                {
+                    b.Navigation("Valores");
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.Categoria", b =>
                 {
+                    b.Navigation("Caracteristicas");
+
                     b.Navigation("Productos");
 
                     b.Navigation("Subcategorias");
@@ -768,6 +861,8 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TiendaOnline.Domain.Entities.Producto", b =>
                 {
+                    b.Navigation("Caracteristicas");
+
                     b.Navigation("Imagenes");
 
                     b.Navigation("Movimientos");

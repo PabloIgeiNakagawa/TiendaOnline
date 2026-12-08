@@ -10,7 +10,9 @@ namespace TiendaOnline.Features.Shared
             new() { Controller = "AdminProductos", Action = "Catalogo", Icon = "bi-box-seam", Text = "Productos" },
             new() { Controller = "AdminOfertas", Action = "Listado", Icon = "bi-percent", Text = "Ofertas" },
             new() { Controller = "AdminEnvios", Action = "Listado", Icon = "bi-truck", Text = "Envíos" },
-            new() { Controller = "Categorias", Action = "Listado", Icon = "bi-tags", Text = "Categorías" },            new() { Controller = "AdminUsuarios", Action = "Listado", Icon = "bi-people", Text = "Usuarios" }
+            new() { Controller = "Categorias", Action = "Listado", Icon = "bi-tags", Text = "Categorías" },
+            new() { Controller = "Caracteristicas", Action = "Index", Icon = "bi-list-columns", Text = "Características" },
+            new() { Controller = "AdminUsuarios", Action = "Listado", Icon = "bi-people", Text = "Usuarios" }
         };
 
         public static List<AdminNavLink> Operaciones => new()

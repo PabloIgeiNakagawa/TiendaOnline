@@ -131,6 +131,20 @@ namespace TiendaOnline.Tests.TestSupport
             return producto;
         }
 
+        public static CaracteristicaCategoria SeedCaracteristicaCategoria(TiendaContext ctx, int categoriaId,
+            string nombre = "Campo", int orden = 0)
+        {
+            var caracteristica = new CaracteristicaCategoria
+            {
+                CategoriaId = categoriaId,
+                Nombre = nombre,
+                Orden = orden
+            };
+            ctx.CaracteristicasCategoria.Add(caracteristica);
+            ctx.SaveChanges();
+            return caracteristica;
+        }
+
         public static OfertaProducto SeedOferta(
             TiendaContext ctx,
             Producto producto,

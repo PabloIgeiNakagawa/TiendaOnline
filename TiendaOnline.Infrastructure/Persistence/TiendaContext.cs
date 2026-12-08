@@ -231,6 +231,8 @@ namespace TiendaOnline.Infrastructure.Persistence
         public DbSet<AppSetting> AppSettings { get; set; }
         public DbSet<CarritoUsuario> CarritosUsuarios { get; set; }
         public DbSet<ProductoImagen> ImagenesProducto { get; set; }
+        public DbSet<CaracteristicaCategoria> CaracteristicasCategoria { get; set; }
+        public DbSet<CaracteristicaProducto> CaracteristicasProducto { get; set; }
         public DbSet<UbicacionRepartidor> UbicacionesRepartidor { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -284,6 +286,51 @@ namespace TiendaOnline.Infrastructure.Persistence
                       .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasIndex(i => i.ProductoId);
+            });
+
+            // Ficha técnica: el campo lo define la categoría dueña (un nombre por
+            // categoría, ordenado para la tabla pública). Hijo de configuración:
+            // muere con la categoría.
+            modelBuilder.Entity<CaracteristicaCategoria>(entity =>
+            {
+                entity.ToTable("CaracteristicasCategoria");
+
+                entity.Property(c => c.Nombre)
+                      .HasMaxLength(100)
+                      .IsRequired();
+
+                entity.HasOne(c => c.Categoria)
+                      .WithMany(cat => cat.Caracteristicas)
+                      .HasForeignKey(c => c.CategoriaId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(c => new { c.CategoriaId, c.Nombre })
+                      .IsUnique();
+            });
+
+            // Valor del campo en un producto: una fila por (producto, campo).
+            // Muere con el producto o con la definición del campo; el nombre del
+            // campo nunca se copia acá (la ficha se arma por join).
+            modelBuilder.Entity<CaracteristicaProducto>(entity =>
+            {
+                entity.ToTable("CaracteristicasProducto");
+
+                entity.Property(c => c.Valor)
+                      .HasMaxLength(200)
+                      .IsRequired();
+
+                entity.HasOne(c => c.Producto)
+                      .WithMany(p => p.Caracteristicas)
+                      .HasForeignKey(c => c.ProductoId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(c => c.CaracteristicaCategoria)
+                      .WithMany(cc => cc.Valores)
+                      .HasForeignKey(c => c.CaracteristicaCategoriaId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(c => new { c.ProductoId, c.CaracteristicaCategoriaId })
+                      .IsUnique();
             });
 
             modelBuilder.Entity<MovimientoStock>(entity =>
