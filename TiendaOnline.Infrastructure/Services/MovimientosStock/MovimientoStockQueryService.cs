@@ -101,12 +101,29 @@ namespace TiendaOnline.Infrastructure.Services.MovimientosStock
         // traza). Pedido inexistente → null: el controller lo traduce a aviso.
         public async Task<DatosDevolucionDto?> ObtenerDatosDeDevolucionAsync(int pedidoId, CancellationToken ct = default)
         {
+            // Proyección directa: el form de devolución solo necesita identidad,
+            // estado y los ítems; no hace falta materializar el pedido completo.
             var pedido = await _context.Pedidos
                 .AsNoTracking()
-                .Include(p => p.Usuario)
-                .Include(p => p.DetallesPedido)
-                .ThenInclude(dp => dp.Producto)
-                .FirstOrDefaultAsync(p => p.PedidoId == pedidoId, ct);
+                .Where(p => p.PedidoId == pedidoId)
+                .Select(p => new
+                {
+                    p.PedidoId,
+                    p.Estado,
+                    ClienteNombre = p.Usuario == null
+                        ? null
+                        : (p.Usuario.Nombre + " " + p.Usuario.Apellido).Trim(),
+                    Items = p.DetallesPedido
+                        .Where(dp => dp.Producto != null)
+                        .Select(dp => new
+                        {
+                            dp.ProductoId,
+                            ProductoNombre = dp.Producto.Nombre,
+                            CantidadComprada = dp.Cantidad
+                        })
+                        .ToList()
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (pedido == null) return null;
 
@@ -121,16 +138,15 @@ namespace TiendaOnline.Infrastructure.Services.MovimientosStock
             {
                 PedidoId = pedido.PedidoId,
                 Estado = pedido.Estado,
-                ClienteNombre = pedido.Usuario == null ? null : $"{pedido.Usuario.Nombre} {pedido.Usuario.Apellido}".Trim(),
+                ClienteNombre = pedido.ClienteNombre,
                 AdmiteDevolucion = pedido.Estado is EstadoPedido.Enviado or EstadoPedido.Entregado,
-                Items = pedido.DetallesPedido
-                    .Where(dp => dp.Producto != null)
-                    .Select(dp => new ItemDevolucionDto
+                Items = pedido.Items
+                    .Select(i => new ItemDevolucionDto
                     {
-                        ProductoId = dp.ProductoId,
-                        ProductoNombre = dp.Producto.Nombre,
-                        CantidadComprada = dp.Cantidad,
-                        CantidadDevuelta = devueltas.GetValueOrDefault(dp.ProductoId)
+                        ProductoId = i.ProductoId,
+                        ProductoNombre = i.ProductoNombre,
+                        CantidadComprada = i.CantidadComprada,
+                        CantidadDevuelta = devueltas.GetValueOrDefault(i.ProductoId)
                     })
                     .ToList()
             };

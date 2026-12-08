@@ -125,13 +125,7 @@ namespace TiendaOnline.Features.Home
                 PaginaActual = estancados.PaginaActual,
                 TotalPaginas = estancados.TotalPaginas,
                 TotalRegistros = estancados.TotalRegistros,
-                PedidosEstancados = estancados.Pedidos.Select(p => new PedidoEstancadoViewModel
-                {
-                    PedidoId = p.PedidoId,
-                    Cliente = p.ClienteNombre,
-                    Fecha = p.Fecha,
-                    HorasTranscurridas = p.HorasTranscurridas
-                }).ToList()
+                PedidosEstancados = MapearPedidosEstancados(estancados.Pedidos)
             };
 
             return PartialView("_SeccionesDelPanel", modelo);
@@ -153,13 +147,7 @@ namespace TiendaOnline.Features.Home
                 PaginaActual = resultado.PaginaActual,
                 TotalPaginas = resultado.TotalPaginas,
                 TotalRegistros = resultado.TotalRegistros,
-                PedidosEstancados = resultado.Pedidos.Select(p => new PedidoEstancadoViewModel
-                {
-                    PedidoId = p.PedidoId,
-                    Cliente = p.ClienteNombre,
-                    Fecha = p.Fecha,
-                    HorasTranscurridas = p.HorasTranscurridas
-                }).ToList()
+                PedidosEstancados = MapearPedidosEstancados(resultado.Pedidos)
             };
 
             return PartialView("_AtencionRequeridaLista", modelo);
@@ -232,6 +220,17 @@ namespace TiendaOnline.Features.Home
                 .ToString();
 
             return Content(cuerpo, "text/plain");
+        }
+
+        private static List<PedidoEstancadoViewModel> MapearPedidosEstancados(IEnumerable<PedidoEstancadoDto> pedidos)
+        {
+            return pedidos.Select(p => new PedidoEstancadoViewModel
+            {
+                PedidoId = p.PedidoId,
+                Cliente = p.ClienteNombre,
+                Fecha = p.Fecha,
+                HorasTranscurridas = p.HorasTranscurridas
+            }).ToList();
         }
 
         [AllowAnonymous]

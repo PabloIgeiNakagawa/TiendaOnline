@@ -17,10 +17,29 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
 
         public async Task<UsuarioPerfilDto?> ObtenerPerfil(int usuarioId, CancellationToken ct = default)
         {
+            // El perfil solo muestra la dirección principal: se proyecta esa fila
+            // en vez de bajar todas las direcciones del usuario.
             var usuario = await _context.Usuarios
                 .AsNoTracking()
-                .Include(u => u.Direcciones)
-                .FirstOrDefaultAsync(u => u.UsuarioId == usuarioId, ct);
+                .Where(u => u.UsuarioId == usuarioId)
+                .Select(u => new
+                {
+                    u.UsuarioId,
+                    u.Nombre,
+                    u.Apellido,
+                    u.Email,
+                    u.Telefono,
+                    u.FechaNacimiento,
+                    u.FechaCreacion,
+                    u.Activo,
+                    u.UltimaFechaAlta,
+                    u.UltimaFechaBaja,
+                    DireccionPrincipal = u.Direcciones
+                        .Where(d => d.EsPrincipal)
+                        .Select(d => d.Calle + " " + d.Numero + ", " + d.Localidad)
+                        .FirstOrDefault()
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (usuario == null) return null;
 
@@ -46,7 +65,7 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
                 Apellido = usuario.Apellido,
                 Email = usuario.Email,
                 Telefono = usuario.Telefono ?? string.Empty,
-                Direccion = DireccionPrincipalLegible(usuario.Direcciones),
+                Direccion = usuario.DireccionPrincipal ?? "Sin dirección",
                 FechaNacimiento = usuario.FechaNacimiento,
                 FechaCreacion = usuario.FechaCreacion,
                 Activo = usuario.Activo,
@@ -61,12 +80,6 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
                     .Where(p => p.EstadoPago == EstadoPago.Aprobado)
                     .Sum(p => (p.TotalItems ?? 0m) + p.CostoEnvio)
             };
-        }
-
-        private static string DireccionPrincipalLegible(IEnumerable<Direccion> direcciones)
-        {
-            var principal = direcciones.FirstOrDefault(d => d.EsPrincipal);
-            return principal != null ? $"{principal.Calle} {principal.Numero}, {principal.Localidad}" : "Sin dirección";
         }
 
         public async Task<UsuarioResumenDto?> ObtenerUsuarioAsync(int usuarioId, CancellationToken ct = default)

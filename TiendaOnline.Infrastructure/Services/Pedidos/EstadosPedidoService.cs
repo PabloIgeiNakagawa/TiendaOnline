@@ -227,7 +227,9 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
 
                 if (debeDevolverStock)
                 {
-                    var movimientosARegistrar = new List<(int ProductoId, int Cantidad, string NombreProducto)>();
+                    // El producto ya viene con los detalles (Include): no hace falta
+                    // releerlo para registrar el movimiento.
+                    var movimientosARegistrar = new List<(Producto? Producto, int Cantidad)>();
 
                     foreach (var detalle in pedido.DetallesPedido)
                     {
@@ -241,22 +243,20 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                             continue;
                         }
 
-                        movimientosARegistrar.Add((detalle.ProductoId, detalle.Cantidad, detalle.Producto?.Nombre ?? $"ID {detalle.ProductoId}"));
+                        movimientosARegistrar.Add((detalle.Producto, detalle.Cantidad));
                     }
 
                     foreach (var mov in movimientosARegistrar)
                     {
-                        var producto = await _context.Productos.FindAsync(mov.ProductoId, ct);
-                        if (producto != null)
-                        {
-                            _movimientoStockCommandService.GenerarMovimiento(
-                                producto,
-                                mov.Cantidad,
-                                TipoMovimiento.CancelacionPedido,
-                                pedido.PedidoId,
-                                $"Devolución por cancelación de Pedido #{pedido.PedidoId}"
-                            );
-                        }
+                        if (mov.Producto == null) continue;
+
+                        _movimientoStockCommandService.GenerarMovimiento(
+                            mov.Producto,
+                            mov.Cantidad,
+                            TipoMovimiento.CancelacionPedido,
+                            pedido.PedidoId,
+                            $"Devolución por cancelación de Pedido #{pedido.PedidoId}"
+                        );
                     }
                 }
 

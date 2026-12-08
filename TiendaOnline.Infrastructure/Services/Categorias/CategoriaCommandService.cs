@@ -51,15 +51,18 @@ namespace TiendaOnline.Infrastructure.Services.Categorias
         public async Task EliminarCategoriaAsync(int categoriaId, CancellationToken ct = default)
         {
             var categoria = await _context.Categorias
-                .Include(c => c.Subcategorias)
-                .Include(c => c.Productos)
                 .FirstOrDefaultAsync(c => c.CategoriaId == categoriaId, ct);
 
             if (categoria == null)
                 throw new CategoriaNoValidaException("La categoría indicada no existe.");
 
             // La baja física no puede arrastrar hijos ni productos (Restrict en la base).
-            if (categoria.Subcategorias.Count != 0 || categoria.Productos.Count != 0)
+            // La existencia se resuelve en la base (EXISTS): no hace falta bajar las filas.
+            var tieneDependencias = await _context.Categorias
+                .Where(c => c.CategoriaId == categoriaId)
+                .AnyAsync(c => c.Subcategorias.Any() || c.Productos.Any(), ct);
+
+            if (tieneDependencias)
                 throw new CategoriaNoValidaException("No se puede eliminar: la categoría tiene productos o subcategorías.");
 
             _context.Categorias.Remove(categoria);
@@ -72,25 +75,26 @@ namespace TiendaOnline.Infrastructure.Services.Categorias
 
             if (categoriaId == nuevoPadreId) return true;
 
+            // El árbol de categorías es chico: una lectura de (id, padre) resuelve
+            // toda la cadena sin un roundtrip por cada ancestro.
+            var padres = await _context.Categorias
+                .AsNoTracking()
+                .Select(c => new { c.CategoriaId, c.CategoriaPadreId })
+                .ToDictionaryAsync(c => c.CategoriaId, c => c.CategoriaPadreId, ct);
+
             int? idActual = nuevoPadreId;
+            var visitados = new HashSet<int>();
 
-            while (idActual != null)
+            while (idActual != null && visitados.Add(idActual.Value))
             {
-                var padre = await _context.Categorias
-                    .AsNoTracking()
-                    .Select(c => new { c.CategoriaId, c.CategoriaPadreId })
-                    .FirstOrDefaultAsync(c => c.CategoriaId == idActual, ct);
-
-                if (padre == null) break;
+                if (!padres.TryGetValue(idActual.Value, out var padreId)) break;
 
                 // Si el ancestro propuesto ya cuelga de la categoría que movemos, el
                 // movimiento crearía un ciclo (el abuelo quedaría bajo el nieto).
-                if (padre.CategoriaPadreId == categoriaId)
-                {
+                if (padreId == categoriaId)
                     return true;
-                }
 
-                idActual = padre.CategoriaPadreId;
+                idActual = padreId;
             }
 
             return false;

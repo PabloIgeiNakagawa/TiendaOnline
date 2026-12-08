@@ -41,6 +41,44 @@ namespace TiendaOnline.Tests.Services.Usuarios
             Assert.NotNull(perfil);
             Assert.Equal(150m, perfil.TotalGastado);
             Assert.Equal(3, perfil.CantidadPedidos);
+            Assert.Equal("Sin dirección", perfil.Direccion);
+        }
+
+        [Fact]
+        public async Task ObtenerPerfil_ConDirecciones_MuestraSoloLaPrincipal()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx, "perfil-direccion@test.local");
+
+            ctx.Direcciones.AddRange(
+                new Direccion
+                {
+                    UsuarioId = usuario.UsuarioId,
+                    Etiqueta = "Casa",
+                    Calle = "San Martín",
+                    Numero = "123",
+                    Localidad = "La Plata",
+                    Provincia = "Buenos Aires",
+                    CodigoPostal = "1900",
+                    EsPrincipal = true
+                },
+                new Direccion
+                {
+                    UsuarioId = usuario.UsuarioId,
+                    Etiqueta = "Trabajo",
+                    Calle = "Calle Falsa",
+                    Numero = "742",
+                    Localidad = "Springfield",
+                    Provincia = "Buenos Aires",
+                    CodigoPostal = "1000"
+                });
+            await ctx.SaveChangesAsync();
+
+            var perfil = await new UsuarioQueryService(ctx).ObtenerPerfil(usuario.UsuarioId);
+
+            Assert.NotNull(perfil);
+            Assert.Equal("San Martín 123, La Plata", perfil.Direccion);
         }
 
         [Fact]
