@@ -25,7 +25,7 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 * **Base de datos:** SQL Server + Entity Framework Core 10 (Code First).
 * **Frontend:** Razor Views + Bootstrap 5.3.3, JavaScript.
 * **Jobs en segundo plano:** Hangfire (emails transaccionales, vencimiento de pedidos y retención de auditoría).
-* **Testing:** xUnit + Moq + SQLite in-memory (412 tests unitarios y de integración) + 3 smoke E2E con Playwright en CI.
+* **Testing:** xUnit + Moq + SQLite in-memory (415 tests unitarios y de integración) + 3 smoke E2E con Playwright en CI.
 * **Integraciones:** MercadoPago (checkout), Google OAuth (login), Cloudinary (imágenes), Resend (emails).
 
 ---
@@ -33,14 +33,14 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 ## Arquitectura y calidad
 * **Service Layer Pattern:** la lógica de negocio vive en servicios inyectados; los controladores quedan delgados (*thin controllers*).
 * **Clean Architecture** en capas: Domain, Application, Infrastructure, Web y Tests.
-* **Tests:** 412 casos (flujo de dinero, carrito, autenticación, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
+* **Tests:** 415 casos (flujo de dinero, carrito, autenticación, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
 
 ---
 
 ## CI/CD
 Cada push a `main` ejecuta el pipeline de GitHub Actions (`.github/workflows/publish.yml`):
 
-1. Build del proyecto y corrida de los 412 tests; si fallan, no se publica nada.
+1. Build del proyecto y corrida de los 415 tests; si fallan, no se publica nada.
 2. Publish del proyecto web en Release (win-x86, framework-dependent).
 3. Upload a producción vía Web Deploy; el sitio queda actualizado en menos de 3 minutos.
 
@@ -107,7 +107,7 @@ Para redeployar sin cambiar código: pestaña *Actions* → *Deploy a MonsterASP
 <img alt="Pedido 2" src="https://github.com/user-attachments/assets/36abea9a-273c-48d0-b8a8-99cadb2021c1" style="max-width: 100%;" />
 
 ### Mis pedidos
-<img alt="Mis pedidos" src="https://github.com/user-attachments/assets/4290bd0a-fd62-4122-afbd-68aa6d20b975" style="max-width: 100%;" />
+<img alt="Mis pedidos" src="https://github.com/user-attachments/assets/4290bd0a-fd62-4152-afbd-68aa6d20b975" style="max-width: 100%;" />
 
 ### Seguimiento de pedido
 <img alt="Seguimiento pedido" src="https://github.com/user-attachments/assets/3eed960e-ab09-4215-aa0d-490fb822d4cd" style="max-width: 100%;" />

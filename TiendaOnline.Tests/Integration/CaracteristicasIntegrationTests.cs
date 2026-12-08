@@ -10,9 +10,10 @@ namespace TiendaOnline.Tests.Integration
 {
     /// <summary>
     /// ABM de características y ficha pública de punta a punta contra la app
-    /// real: el panel muestra los campos de la categoría elegida, el alta con
-    /// antiforgery graba, el JSON que consume el formulario de producto trae
-    /// el valor actual, y la ficha muestra la tabla solo cuando hay valores.
+    /// real: el panel solo ofrece las categorías donde se cargan productos,
+    /// muestra los campos de la elegida, el alta con antiforgery graba, el JSON
+    /// que consume el formulario de producto trae el valor actual, y la ficha
+    /// muestra la tabla solo cuando hay valores.
     /// </summary>
     [Collection("Integracion")] // un host por vez: los hosts comparten App_Data/Serilog del proceso
     public class CaracteristicasIntegrationTests : IClassFixture<TestApp>
@@ -46,8 +47,9 @@ namespace TiendaOnline.Tests.Integration
             _app.ResetMocks();
             var (categoriaId, otraId) = _app.WithDb(ctx =>
             {
-                var categoria = TestDatabase.SeedCategoria(ctx, "Categoria campos");
-                var otra = TestDatabase.SeedCategoria(ctx, "Categoria otra");
+                var padre = TestDatabase.SeedCategoria(ctx, "Padre index integ");
+                var categoria = TestDatabase.SeedCategoria(ctx, "Categoria campos", padre.CategoriaId);
+                var otra = TestDatabase.SeedCategoria(ctx, "Categoria otra", padre.CategoriaId);
                 TestDatabase.SeedCaracteristicaCategoria(ctx, categoria.CategoriaId, "Socket integ");
                 TestDatabase.SeedCaracteristicaCategoria(ctx, otra.CategoriaId, "Memoria integ");
                 return (categoria.CategoriaId, otra.CategoriaId);
@@ -64,10 +66,43 @@ namespace TiendaOnline.Tests.Integration
         }
 
         [Fact]
+        public async Task Index_Admin_NoOfreceCategoriasDondeNoSeCarganProductos()
+        {
+            _app.ResetMocks();
+            var sufijo = Guid.NewGuid().ToString("N")[..8];
+            var (raizId, campoRaiz) = _app.WithDb(ctx =>
+            {
+                // Una categoría padre (con subcategoría) y una raíz no admiten
+                // productos: definir campos ahí no tiene efecto.
+                var raiz = TestDatabase.SeedCategoria(ctx, $"Raiz sin productos {sufijo}");
+                var hoja = TestDatabase.SeedCategoria(ctx, $"Hoja productos {sufijo}", raiz.CategoriaId);
+                var campo = TestDatabase.SeedCaracteristicaCategoria(ctx, raiz.CategoriaId, $"Campo raiz {sufijo}");
+                TestDatabase.SeedCaracteristicaCategoria(ctx, hoja.CategoriaId, $"Campo hoja {sufijo}");
+                return (raiz.CategoriaId, campo.Nombre);
+            });
+            var idAdmin = SembrarAdmin(_app, "index-hojas");
+
+            var client = _app.CreateClientAs(idAdmin, new[] { "Administrador" });
+            var response = await client.GetAsync("/admin/caracteristicas");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var html = await response.Content.ReadAsStringAsync();
+
+            // La raíz no aparece como opción del selector (aunque su nombre sí
+            // viaje en la ruta de la hoja) y sus campos no se renderizan.
+            Assert.DoesNotContain($"value=\"{raizId}\"", html);
+            Assert.DoesNotContain(campoRaiz, html);
+        }
+
+        [Fact]
         public async Task Crear_PostConAntiforgery_GuardaElCampo()
         {
             _app.ResetMocks();
-            var categoriaId = _app.WithDb(ctx => TestDatabase.SeedCategoria(ctx, "Categoria alta").CategoriaId);
+            var categoriaId = _app.WithDb(ctx =>
+            {
+                var padre = TestDatabase.SeedCategoria(ctx, "Padre alta integ");
+                return TestDatabase.SeedCategoria(ctx, "Categoria alta", padre.CategoriaId).CategoriaId;
+            });
             var idAdmin = SembrarAdmin(_app, "crear");
 
             var client = _app.CreateClientAs(idAdmin, new[] { "Administrador" });
@@ -183,6 +218,86 @@ namespace TiendaOnline.Tests.Integration
             var item = Assert.Single(documento.RootElement.EnumerateArray());
             Assert.Equal(campoId, item.GetProperty("caracteristicaCategoriaId").GetInt32());
             Assert.Equal("AM5 tipeado", item.GetProperty("valor").GetString());
+        }
+
+        [Fact]
+        public async Task EditarProducto_PostConCategoriaHoja_Guarda()
+        {
+            _app.ResetMocks();
+            var sufijo = Guid.NewGuid().ToString("N")[..8];
+            var (productoId, hojaId, nombreNuevo) = _app.WithDb(ctx =>
+            {
+                var padre = TestDatabase.SeedCategoria(ctx, $"Padre edit ok {sufijo}");
+                var hoja = TestDatabase.SeedCategoria(ctx, $"Hoja edit ok {sufijo}", padre.CategoriaId);
+                var producto = TestDatabase.SeedProducto(ctx, nombre: $"Prod edit {sufijo}", categoriaId: hoja.CategoriaId);
+                return (producto.ProductoId, hoja.CategoriaId, $"Producto renombrado {sufijo}");
+            });
+            var idAdmin = SembrarAdmin(_app, "editar-ok");
+
+            var client = _app.CreateClientAs(idAdmin, new[] { "Administrador" });
+            var page = await client.GetAsync($"/admin/productos/EditarProducto/{productoId}");
+            var token = ExtraerTokenAntiforgery(await page.Content.ReadAsStringAsync());
+
+            var form = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["ProductoId"] = productoId.ToString(),
+                ["Nombre"] = nombreNuevo,
+                ["Descripcion"] = "Descripción editada",
+                ["Precio"] = "150",
+                ["CategoriaId"] = hojaId.ToString()
+            };
+            var response = await client.PostAsync(
+                $"/admin/productos/EditarProducto/{productoId}", new FormUrlEncodedContent(form));
+
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+
+            var producto = _app.WithDb(ctx =>
+                ctx.Productos.AsNoTracking().Single(p => p.ProductoId == productoId));
+            Assert.Equal(nombreNuevo, producto.Nombre);
+            Assert.Equal(hojaId, producto.CategoriaId);
+        }
+
+        [Fact]
+        public async Task EditarProducto_PostConCategoriaNoHoja_NoGuarda()
+        {
+            _app.ResetMocks();
+            var sufijo = Guid.NewGuid().ToString("N")[..8];
+            var (productoId, hojaId, padreId, nombreOriginal) = _app.WithDb(ctx =>
+            {
+                var padre = TestDatabase.SeedCategoria(ctx, $"Padre edit bloque {sufijo}");
+                var hoja = TestDatabase.SeedCategoria(ctx, $"Hoja edit bloque {sufijo}", padre.CategoriaId);
+                var producto = TestDatabase.SeedProducto(ctx, nombre: $"Prod bloque {sufijo}", categoriaId: hoja.CategoriaId);
+                return (producto.ProductoId, hoja.CategoriaId, padre.CategoriaId, producto.Nombre);
+            });
+            var idAdmin = SembrarAdmin(_app, "editar-bloque");
+
+            var client = _app.CreateClientAs(idAdmin, new[] { "Administrador" });
+            var page = await client.GetAsync($"/admin/productos/EditarProducto/{productoId}");
+            var token = ExtraerTokenAntiforgery(await page.Content.ReadAsStringAsync());
+
+            // Categoría padre (tiene subcategorías): no admite productos aunque
+            // el POST la mande.
+            var form = new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["ProductoId"] = productoId.ToString(),
+                ["Nombre"] = $"Nombre cambiado {sufijo}",
+                ["Descripcion"] = "Descripción cambiada",
+                ["Precio"] = "999",
+                ["CategoriaId"] = padreId.ToString()
+            };
+            var response = await client.PostAsync(
+                $"/admin/productos/EditarProducto/{productoId}", new FormUrlEncodedContent(form));
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var texto = System.Net.WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+            Assert.Contains("Debe seleccionar una subcategoría final", texto);
+
+            var producto = _app.WithDb(ctx =>
+                ctx.Productos.AsNoTracking().Single(p => p.ProductoId == productoId));
+            Assert.Equal(hojaId, producto.CategoriaId);
+            Assert.Equal(nombreOriginal, producto.Nombre);
         }
 
         [Fact]

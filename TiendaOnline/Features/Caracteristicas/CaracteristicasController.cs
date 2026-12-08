@@ -36,7 +36,13 @@ namespace TiendaOnline.Features.Caracteristicas
         [HttpGet]
         public async Task<IActionResult> Index(int? categoriaId)
         {
-            var categorias = (await _categoriaQueryService.ObtenerCategoriasAsync(HttpContext.RequestAborted)).ToList();
+            // Solo las categorías donde se pueden cargar productos (con padre y
+            // sin hijos, la misma regla del alta y la edición): definir campos en
+            // una categoría padre no tendría efecto, porque el formulario de
+            // producto nunca la ofrece.
+            var categorias = (await _categoriaQueryService.ObtenerCategoriasHojaAsync(HttpContext.RequestAborted))
+                .Where(c => c.CategoriaPadreId != null)
+                .ToList();
 
             // Sin selección (o con un id que ya no existe) se muestra la primera
             // categoría: el selector siempre tiene una opción consistente.

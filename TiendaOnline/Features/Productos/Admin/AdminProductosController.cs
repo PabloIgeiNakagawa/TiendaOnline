@@ -144,6 +144,13 @@ namespace TiendaOnline.Features.Productos.Admin
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditarProducto(EditarProductoViewModel model)
         {
+            // Misma regla que el alta: el producto solo vive en una subcategoría
+            // final, aunque el POST llegue con el id de una categoría padre.
+            if (!await _categoriaQueryService.EsCategoriaHojaAsync(model.CategoriaId, HttpContext.RequestAborted))
+            {
+                ModelState.AddModelError("CategoriaId", "Debe seleccionar una subcategoría final.");
+            }
+
             if (!ModelState.IsValid)
             {
                 // El re-render no muestra los errores del ModelState (los spans

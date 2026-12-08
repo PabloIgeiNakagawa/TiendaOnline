@@ -88,9 +88,9 @@ namespace TiendaOnline.Tests.TestSupport
         // Helpers de seed
         // ------------------------------------------------------------------
 
-        public static Categoria SeedCategoria(TiendaContext ctx, string nombre = "Categoria Test")
+        public static Categoria SeedCategoria(TiendaContext ctx, string nombre = "Categoria Test", int? categoriaPadreId = null)
         {
-            var categoria = new Categoria { Nombre = nombre };
+            var categoria = new Categoria { Nombre = nombre, CategoriaPadreId = categoriaPadreId };
             ctx.Categorias.Add(categoria);
             ctx.SaveChanges();
             return categoria;
@@ -114,9 +114,11 @@ namespace TiendaOnline.Tests.TestSupport
         }
 
         public static Producto SeedProducto(TiendaContext ctx, decimal precio = 100m, int stock = 5,
-            string? nombre = null)
+            string? nombre = null, int? categoriaId = null)
         {
-            var categoria = SeedCategoria(ctx);
+            var categoria = categoriaId is int id
+                ? ctx.Categorias.First(c => c.CategoriaId == id)
+                : SeedCategoria(ctx);
             var producto = new Producto
             {
                 Nombre = nombre ?? ("Prod-" + Guid.NewGuid().ToString("N")[..20]),
