@@ -25,7 +25,7 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 * **Base de datos:** SQL Server + Entity Framework Core 10 (Code First).
 * **Frontend:** Razor Views + Bootstrap 5.3.3, JavaScript.
 * **Jobs en segundo plano:** Hangfire (emails transaccionales, vencimiento de pedidos y retención de auditoría).
-* **Testing:** xUnit + Moq + SQLite in-memory (380 tests unitarios y de integración) + 3 smoke E2E con Playwright en CI.
+* **Testing:** xUnit + Moq + SQLite in-memory (383 tests unitarios y de integración) + 3 smoke E2E con Playwright en CI.
 * **Integraciones:** MercadoPago (checkout), Google OAuth (login), Cloudinary (imágenes), Resend (emails).
 
 ---
@@ -33,14 +33,14 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 ## Arquitectura y calidad
 * **Service Layer Pattern:** la lógica de negocio vive en servicios inyectados; los controladores quedan delgados (*thin controllers*).
 * **Clean Architecture** en capas: Domain, Application, Infrastructure, Web y Tests.
-* **Tests:** 380 casos (flujo de dinero, carrito, autenticación, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
+* **Tests:** 383 casos (flujo de dinero, carrito, autenticación, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
 
 ---
 
 ## CI/CD
 Cada push a `main` ejecuta el pipeline de GitHub Actions (`.github/workflows/publish.yml`):
 
-1. Build del proyecto y corrida de los 380 tests; si fallan, no se publica nada.
+1. Build del proyecto y corrida de los 383 tests; si fallan, no se publica nada.
 2. Publish del proyecto web en Release (win-x86, framework-dependent).
 3. Upload a producción vía Web Deploy; el sitio queda actualizado en menos de 3 minutos.
 

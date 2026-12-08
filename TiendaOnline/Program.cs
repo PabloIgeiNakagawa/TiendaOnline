@@ -109,24 +109,7 @@ catch (Exception ex)
 }
 
 app.UseHttpsRedirection();
-app.Use(async (context, next) =>
-{
-    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-    context.Response.Headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
-    context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
-
-    context.Response.Headers.ContentSecurityPolicy =
-        "default-src 'self'; " +
-        "frame-src https://www.google.com https://maps.google.com;" +
-        "img-src 'self' https: data:; " +
-        "script-src 'self' https:; " +
-        "style-src 'self' https: 'unsafe-inline'; " +
-        "font-src 'self' https: data:;" +
-        "connect-src 'self' https://apis.datos.gob.ar;";
-
-    await next();
-});
+app.UseSecurityHeaders();
 app.UseStaticFiles();
 
 // Access log: una línea por request con status y duración. Va después de UseStaticFiles
