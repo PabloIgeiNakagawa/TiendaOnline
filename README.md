@@ -57,7 +57,7 @@ Para redeployar sin cambiar código: pestaña *Actions* → *Deploy a MonsterASP
 * Gestión de perfiles y auditoría de acciones de usuarios.
 
 ### E-commerce y carrito
-* Catálogo con búsqueda en vivo, filtros, ofertas y galería de imágenes.
+* Catálogo con búsqueda en vivo, filtros, ofertas, galería de imágenes y ficha técnica por categoría.
 * Carrito persistido en base de datos para usuarios logueados (sesión para anónimos), con validación de stock y refresco de precio en cada lectura.
 * Checkout en una sola página: envío a domicilio por provincia o retiro, y pago por MercadoPago o transferencia con comprobante.
 * Reserva de stock al confirmar el pago y movimiento de stock trazable.
@@ -66,7 +66,7 @@ Para redeployar sin cambiar código: pestaña *Actions* → *Deploy a MonsterASP
 ### Administración
 * Dashboard y reportes con gráficos (ventas, top productos/clientes, stock inmovilizado, tiempos de preparación).
 * Export CSV del listado de pedidos con los mismos filtros; panel de auditoría con diff legible y export.
-* Gestión de productos, pedidos, usuarios, stock, categorías, ofertas, envíos y configuración de la tienda.
+* Gestión de productos, pedidos, usuarios, stock, categorías, características de la ficha técnica, ofertas, envíos y configuración de la tienda.
 * Asignación de repartidor y aprobación/rechazo de comprobantes de transferencia.
 
 ### Reparto
