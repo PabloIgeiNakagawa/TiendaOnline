@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using TiendaOnline.Application.Categorias.Queries;
+using TiendaOnline.Application.Favoritos.Queries;
 using TiendaOnline.Application.Productos.Queries;
 
 namespace TiendaOnline.Features.Productos
@@ -9,11 +11,16 @@ namespace TiendaOnline.Features.Productos
     {
         private readonly IProductoQueryService _productoQueryService;
         private readonly ICategoriaQueryService _categoriaQueryService;
+        private readonly IFavoritoQueryService _favoritoQueryService;
 
-        public ProductosController(IProductoQueryService productoQueryService, ICategoriaQueryService categoriaQueryService)
+        public ProductosController(
+            IProductoQueryService productoQueryService,
+            ICategoriaQueryService categoriaQueryService,
+            IFavoritoQueryService favoritoQueryService)
         {
             _productoQueryService = productoQueryService;
             _categoriaQueryService = categoriaQueryService;
+            _favoritoQueryService = favoritoQueryService;
         }
 
         [HttpGet]
@@ -26,13 +33,20 @@ namespace TiendaOnline.Features.Productos
             var viewModel = new ProductoIndexViewModel
             {
                 Paginacion = productosPaginados,
-                Busqueda = request.Busqueda,
+                Busqueda = request.Busqueda ?? string.Empty,
                 CategoriaId = request.CategoriaId,
                 PrecioMin = request.PrecioMin,
                 PrecioMax = request.PrecioMax,
                 Orden = request.Orden,
-                CategoriasRaiz = categoriasRaiz.ToList()
+                CategoriasRaiz = categoriasRaiz.ToList(),
+                MostrarFavoritos = UsuarioId is not null
             };
+
+            if (UsuarioId is int usuarioId)
+            {
+                viewModel.Favoritos = await _favoritoQueryService
+                    .ObtenerIdsFavoritosAsync(usuarioId, HttpContext.RequestAborted);
+            }
 
             return View(viewModel);
         }
@@ -80,10 +94,16 @@ namespace TiendaOnline.Features.Productos
                 Imagenes = producto.Imagenes?.Select(i => i.Url).ToList(),
                 CategoriaNombre = producto.CategoriaNombre,
                 CategoriaId = producto.CategoriaId,
-                Caracteristicas = producto.Caracteristicas
+                Caracteristicas = producto.Caracteristicas,
+                EsFavorito = UsuarioId is int usuarioId
+                    && await _favoritoQueryService.EsFavoritoAsync(usuarioId, producto.ProductoId, HttpContext.RequestAborted)
             };
             return View(vm);
         }
+
+        // Null en anónimo: la vista no dibuja el corazón y no hay query de favoritos.
+        private int? UsuarioId =>
+            int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
     }
 }
 

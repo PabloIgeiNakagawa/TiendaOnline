@@ -9,6 +9,13 @@
     <li><h6 class="dropdown-header text-uppercase fw-bold small">Mi Cuenta</h6></li>
 
     <li>
+        <a class="dropdown-item d-flex align-items-center gap-2 py-2" asp-controller="Favoritos" asp-action="Index">
+            <span class="menu-icono"><i class="bi bi-heart"></i></span>
+            Favoritos
+        </a>
+    </li>
+
+    <li>
         <a class="dropdown-item d-flex align-items-center gap-2 py-2" asp-controller="Usuarios" asp-action="PerfilUsuario" asp-route-id="@User?.FindFirstValue(ClaimTypes.NameIdentifier)">
             <span class="menu-icono"><i class="bi bi-person"></i></span>
             Mi Perfil

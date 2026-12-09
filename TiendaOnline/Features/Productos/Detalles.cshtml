@@ -112,7 +112,25 @@
                 }
 
                 <!-- Título -->
-                <h1 class="mb-3">@Model.Nombre</h1>
+                <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+                    <h1 class="mb-0">@Model.Nombre</h1>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <form asp-controller="Favoritos" asp-action="Alternar" method="post"
+                              class="flex-shrink-0"
+                              data-favorito data-favorito-producto="@Model.ProductoId">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productoId" value="@Model.ProductoId" />
+                            <button type="submit"
+                                    class="btn btn-light border rounded-circle shadow-sm btn-favorito @(Model.EsFavorito ? "es-favorito" : null)"
+                                    aria-label="@(Model.EsFavorito ? "Quitar de favoritos" : "Guardar en favoritos")"
+                                    aria-pressed="@(Model.EsFavorito ? "true" : "false")"
+                                    title="@(Model.EsFavorito ? "Quitar de favoritos" : "Guardar en favoritos")">
+                                <i class="bi @(Model.EsFavorito ? "bi-heart-fill text-danger" : "bi-heart")"></i>
+                            </button>
+                        </form>
+                    }
+                </div>
 
                 <!-- Descripción -->
                 <div class="mb-4">
@@ -239,4 +257,5 @@
 
 @section Scripts {
     <script src="~/js/Features/Productos/AgregarCarrito.js" asp-append-version="true"></script>
+    <script src="~/js/Features/Favoritos/Favoritos.js" asp-append-version="true"></script>
 }

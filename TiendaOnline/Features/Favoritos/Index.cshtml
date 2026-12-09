@@ -1,0 +1,113 @@
+@using TiendaOnline.Application.Favoritos.Common
+@model List<FavoritoDto>
+@{
+    ViewData[ViewDataKeys.Title] = "Mis Favoritos";
+}
+
+<div class="container py-4">
+    <div class="d-flex align-items-center gap-2 mb-4">
+        <i class="bi bi-heart-fill text-danger fs-3"></i>
+        <h1 class="h3 mb-0">Mis Favoritos</h1>
+    </div>
+
+    @if (Model.Any())
+    {
+        <div id="lista-favoritos" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @foreach (var favorito in Model)
+            {
+                <div class="col" data-favorito-card>
+                    <div class="card h-100 border-1 transition-hover position-relative">
+                        <a asp-controller="Productos" asp-action="Detalles" asp-route-id="@favorito.ProductoId" class="text-decoration-none">
+                            <div class="position-relative text-center" style="height: 220px;">
+                                @if (favorito.Stock <= 0)
+                                {
+                                    <span class="position-absolute top-0 start-0 m-3 badge bg-danger">Agotado</span>
+                                }
+                                else if (favorito.Stock <= 5)
+                                {
+                                    <span class="position-absolute top-0 start-0 m-3 badge bg-warning text-dark">Últimas unidades</span>
+                                }
+
+                                <img src="@(string.IsNullOrEmpty(favorito.ImagenUrl) ? "/img/placeholder.png" : favorito.ImagenUrl)"
+                                     class="img-fluid h-100 object-fit-contain" alt="@favorito.Nombre" loading="lazy">
+                            </div>
+                        </a>
+                        <form asp-controller="Favoritos" asp-action="Alternar" method="post"
+                              class="position-absolute top-0 end-0 m-2 z-2"
+                              data-favorito data-favorito-producto="@favorito.ProductoId">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productoId" value="@favorito.ProductoId" />
+                            <button type="submit"
+                                    class="btn btn-light btn-sm rounded-circle shadow-sm btn-favorito es-favorito"
+                                    aria-label="Quitar de favoritos"
+                                    aria-pressed="true"
+                                    title="Quitar de favoritos">
+                                <i class="bi bi-heart-fill text-danger"></i>
+                            </button>
+                        </form>
+                        <div class="card-body d-flex flex-column border-top">
+                            <small class="text-muted mb-1">@favorito.CategoriaNombre</small>
+                            <h6 class="card-title fw-bold text-truncate" title="@favorito.Nombre">@favorito.Nombre</h6>
+                            <div class="mt-auto pt-3">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <div>
+                                        @if (favorito.PrecioOferta.HasValue)
+                                        {
+                                            var descuento = favorito.Precio > 0
+                                                ? Math.Round(100m - (favorito.PrecioOferta.Value / favorito.Precio) * 100m, 0, MidpointRounding.AwayFromZero)
+                                                : -1m;
+                                            <span class="badge bg-danger mb-1">@(descuento > 0 ? $"{descuento:0}% OFF" : "EN OFERTA")</span>
+                                            <div class="d-flex align-items-baseline gap-2">
+                                                <span class="fs-5 fw-bold text-danger">$@favorito.PrecioOferta.Value.ToString("N0")</span>
+                                                <span class="small text-muted text-decoration-line-through">$@favorito.Precio.ToString("N0")</span>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="fs-5 fw-bold">$@favorito.Precio.ToString("N0")</span>
+                                        }
+                                    </div>
+                                    <small class="@(favorito.Stock > 0 ? "text-success" : "text-danger") fw-semibold">
+                                        @(favorito.Stock > 0 ? "Disponible" : "Sin Stock")
+                                    </small>
+                                </div>
+                                @if (favorito.Stock > 0)
+                                {
+                                    <form asp-controller="Carritos" asp-action="Agregar" method="post" data-agregar-carrito>
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@favorito.ProductoId" />
+                                        <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100">
+                                            <i class="bi bi-cart-plus me-1"></i> Agregar al carrito
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-secondary btn-sm rounded-pill w-100 disabled" disabled>
+                                        Agotado
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm text-center py-5">
+            <div class="card-body">
+                <i class="bi bi-heart fs-1 text-body-secondary"></i>
+                <h5 class="mt-3">Todavía no guardaste favoritos</h5>
+                <p class="text-body-secondary mb-4">Tocá el corazón de un producto para encontrarlo acá.</p>
+                <a asp-controller="Productos" asp-action="Index" class="btn btn-primary">Ver catálogo</a>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/Features/Productos/AgregarCarrito.js" asp-append-version="true"></script>
+    <script src="~/js/Features/Favoritos/Favoritos.js" asp-append-version="true"></script>
+}

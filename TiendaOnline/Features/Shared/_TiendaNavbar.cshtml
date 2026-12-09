@@ -233,6 +233,11 @@
 
             <div class="col-auto col-lg-3 d-none d-lg-flex justify-content-end align-items-center gap-2">
 
+                <a class="nav-link text-body position-relative px-2" asp-controller="Favoritos" asp-action="Index" data-favorito-icono title="Favoritos">
+                    <i class="bi bi-heart fs-4"></i>
+                    @await Component.InvokeAsync("FavoritosHeader")
+                </a>
+
                 <a class="nav-link text-body position-relative px-2" asp-controller="Carritos" asp-action="Index" data-carrito-icono>
                     <i class="bi bi-cart3 fs-4"></i>
                     @await Component.InvokeAsync("CarritoHeader")
@@ -282,7 +287,7 @@
                                 @if (tieneSubs)
                                 {
                                     <ul class="dropdown-menu shadow-lg border-0 rounded-0 p-2">
-                                        @foreach (var sub in raiz.Subcategorias)
+                                        @foreach (var sub in raiz.Subcategorias!)
                                         {
                                             <li>
                                                 <a class="dropdown-item py-2" asp-controller="Productos" asp-action="Index" asp-route-categoriaId="@sub.CategoriaId">
