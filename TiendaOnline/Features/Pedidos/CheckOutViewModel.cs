@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Enums;
 
@@ -35,14 +35,14 @@ namespace TiendaOnline.Features.Pedidos
     public class DireccionGuardadaViewModel
     {
         public int DireccionId { get; set; }
-        public string Etiqueta { get; set; } // Ej: "Casa", "Trabajo"
-        public string Calle { get; set; }
-        public string Numero { get; set; }
+        public string Etiqueta { get; set; } = string.Empty; // Ej: "Casa", "Trabajo"
+        public string Calle { get; set; } = string.Empty;
+        public string Numero { get; set; } = string.Empty;
         public string? Piso { get; set; }
         public string? Departamento { get; set; }
-        public string Localidad { get; set; }
-        public string Provincia { get; set; }
-        public string CodigoPostal { get; set; }
+        public string Localidad { get; set; } = string.Empty;
+        public string Provincia { get; set; } = string.Empty;
+        public string CodigoPostal { get; set; } = string.Empty;
         public string? Observaciones { get; set; }
     }
 
@@ -61,30 +61,30 @@ namespace TiendaOnline.Features.Pedidos
         [Required(ErrorMessage = "La etiqueta es obligatoria (Ej: Mi Casa, Trabajo).")]
         [StringLength(50, ErrorMessage = "La etiqueta no puede superar los 50 caracteres.")]
         [Display(Name = "Etiqueta")]
-        public string Etiqueta { get; set; }
+        public string Etiqueta { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "La provincia es obligatoria.")]
         [StringLength(50)]
-        public string Provincia { get; set; }
+        public string Provincia { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "La localidad es obligatoria.")]
         [StringLength(100)]
-        public string Localidad { get; set; }
+        public string Localidad { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El código postal es obligatorio.")]
         [DataType(DataType.PostalCode)]
         [StringLength(10, MinimumLength = 4, ErrorMessage = "El código postal debe tener entre 4 y 10 caracteres.")]
         [Display(Name = "Código Postal")]
-        public string CodigoPostal { get; set; }
+        public string CodigoPostal { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El nombre de la calle es obligatorio.")]
         [StringLength(100)]
-        public string Calle { get; set; }
+        public string Calle { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El número es obligatorio.")]
         [RegularExpression(@"^[0-9]+$", ErrorMessage = "El número debe contener solo dígitos.")]
         [StringLength(10)]
-        public string Numero { get; set; }
+        public string Numero { get; set; } = string.Empty;
 
         [StringLength(10)]
         [Display(Name = "Piso (Opcional)")]

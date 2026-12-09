@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Domain.Entities
@@ -12,7 +12,7 @@ namespace TiendaOnline.Domain.Entities
         public int ProductoId { get; set; }
 
         [ForeignKey("ProductoId")]
-        public virtual Producto Producto { get; set; }
+        public virtual Producto Producto { get; set; } = null!;
 
         [Required]
         public decimal PrecioOferta { get; set; }

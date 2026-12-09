@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Domain.Entities
 {
@@ -12,19 +12,19 @@ namespace TiendaOnline.Domain.Entities
         public Usuario? Usuario { get; set; }
 
         [Required]
-        public string Accion { get; set; }
+        public string Accion { get; set; } = string.Empty;
 
         [Required]
-        public string TablaAfectada { get; set; }
+        public string TablaAfectada { get; set; } = string.Empty;
 
         [Required]
-        public string EntidadId { get; set; }
+        public string EntidadId { get; set; } = string.Empty;
 
         [Required]
-        public string DatosAnteriores { get; set; }
+        public string DatosAnteriores { get; set; } = string.Empty;
 
         [Required]
-        public string DatosNuevos { get; set; }
+        public string DatosNuevos { get; set; } = string.Empty;
 
         [Required]
         public DateTime Fecha { get; set; } = DateTime.Now;

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Domain.Entities
 {
@@ -8,10 +8,10 @@ namespace TiendaOnline.Domain.Entities
         public int DetallePedidoId { get; set; }
 
         public int PedidoId { get; set; }
-        public Pedido Pedido { get; set; }
+        public Pedido Pedido { get; set; } = null!;
 
         public int ProductoId { get; set; }
-        public Producto Producto { get; set; }
+        public Producto Producto { get; set; } = null!;
 
         [Range(1, int.MaxValue)]
         public int Cantidad { get; set; }

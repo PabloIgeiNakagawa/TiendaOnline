@@ -1,8 +1,8 @@
-﻿namespace TiendaOnline.Application.Geo
+namespace TiendaOnline.Application.Geo
 {
     public class LocationDto
     {
-        public string Id { get; set; }
-        public string Nombre { get; set; }
+        public string Id { get; set; } = string.Empty;
+        public string Nombre { get; set; } = string.Empty;
     }
 }

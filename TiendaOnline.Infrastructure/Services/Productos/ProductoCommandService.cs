@@ -48,7 +48,9 @@ namespace TiendaOnline.Infrastructure.Services.Productos
 
             if (dto.ImagenStream != null)
             {
-                nuevoProducto.ImagenUrl = await _imagenService.SubirImagenAsync(dto.ImagenStream, dto.NombreArchivo, "Productos", 800, 800, ct);
+                var urlPrincipal = await _imagenService.SubirImagenAsync(dto.ImagenStream, dto.NombreArchivo ?? "producto", "Productos", 800, 800, ct);
+                if (!string.IsNullOrEmpty(urlPrincipal))
+                    nuevoProducto.ImagenUrl = urlPrincipal;
             }
 
             // Extras en el orden de subida (Orden 1..n; la principal no vive en la
@@ -58,7 +60,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             foreach (var extra in extras)
             {
                 var url = await _imagenService.SubirImagenAsync(extra.Stream, extra.NombreArchivo, "Productos", 800, 800, ct);
-                if (url != null)
+                if (!string.IsNullOrEmpty(url))
                 {
                     orden++;
                     nuevoProducto.Imagenes.Add(new ProductoImagen { Url = url, Orden = orden });
@@ -99,7 +101,8 @@ namespace TiendaOnline.Infrastructure.Services.Productos
                     await _imagenService.BorrarImagenAsync(publicIdViejo, ct);
                 }
 
-                producto.ImagenUrl = await _imagenService.SubirImagenAsync(dto.ImagenStream, dto.NombreArchivo ?? "producto", "Productos", 800, 800, ct);
+                producto.ImagenUrl = await _imagenService.SubirImagenAsync(dto.ImagenStream, dto.NombreArchivo ?? "producto", "Productos", 800, 800, ct)
+                    ?? producto.ImagenUrl;
             }
 
             // Extras nuevas: se suman a la galería sin tocar las existentes.
@@ -107,7 +110,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             foreach (var extra in extrasNuevas)
             {
                 var url = await _imagenService.SubirImagenAsync(extra.Stream, extra.NombreArchivo, "Productos", 800, 800, ct);
-                if (url != null)
+                if (!string.IsNullOrEmpty(url))
                 {
                     orden++;
                     producto.Imagenes.Add(new ProductoImagen { Url = url, Orden = orden });

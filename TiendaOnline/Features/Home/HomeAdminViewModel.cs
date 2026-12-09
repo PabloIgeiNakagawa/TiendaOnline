@@ -1,4 +1,4 @@
-﻿using TiendaOnline.Domain.Entities;
+using TiendaOnline.Domain.Entities;
 using TiendaOnline.Extensions;
 
 namespace TiendaOnline.Features.Home
@@ -51,8 +51,8 @@ namespace TiendaOnline.Features.Home
 
     public class AuditoriaItemViewModel
     {
-        public string Usuario { get; set; }
-        public string Accion { get; set; }
+        public string Usuario { get; set; } = string.Empty;
+        public string Accion { get; set; } = string.Empty;
         public DateTime Fecha { get; set; }
 
         public string FechaRelativa => CalcularFechaRelativa(Fecha);
@@ -72,7 +72,7 @@ namespace TiendaOnline.Features.Home
     public class PedidoEstancadoViewModel
     {
         public int PedidoId { get; set; }
-        public string Cliente { get; set; }
+        public string Cliente { get; set; } = string.Empty;
         public DateTime Fecha { get; set; }
         public double HorasTranscurridas { get; set; }
 
@@ -81,12 +81,12 @@ namespace TiendaOnline.Features.Home
 
     public class MovimientoStockItemViewModel
     {
-        public string ProductoNombre { get; set; }
+        public string ProductoNombre { get; set; } = string.Empty;
         public int Cantidad { get; set; }
         public int TipoMovimientoId { get; set; }
         public TipoMovimiento TipoMovimiento => (TipoMovimiento)TipoMovimientoId;
         public DateTime Fecha { get; set; }
-        public string Observaciones { get; set; }
+        public string Observaciones { get; set; } = string.Empty;
 
         public string FechaRelativa => CalcularFechaRelativa(Fecha);
 
@@ -105,9 +105,9 @@ namespace TiendaOnline.Features.Home
     public class ProductoBajoStockItemViewModel
     {
         public int ProductoId { get; set; }
-        public string Nombre { get; set; }
-        public string ImagenUrl { get; set; }
-        public string Categoria { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string ImagenUrl { get; set; } = string.Empty;
+        public string Categoria { get; set; } = string.Empty;
         public int Stock { get; set; }
 
         public string BadgeClase => Stock == 0 ? "bg-danger" : (Stock <= 3 ? "bg-danger" : "bg-warning");
@@ -118,9 +118,9 @@ namespace TiendaOnline.Features.Home
     {
         public int PedidoId { get; set; }
         public DateTime FechaPedido { get; set; }
-        public string Cliente { get; set; }
+        public string Cliente { get; set; } = string.Empty;
         public decimal Total { get; set; }
-        public string EstadoPedido { get; set; }
+        public string EstadoPedido { get; set; } = string.Empty;
         public int EstadoPedidoId { get; set; }
 
         public string EstadoBadge => EstadoPedido switch

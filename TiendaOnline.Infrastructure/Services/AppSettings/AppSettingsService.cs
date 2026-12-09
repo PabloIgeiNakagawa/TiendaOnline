@@ -92,7 +92,7 @@ namespace TiendaOnline.Infrastructure.Services.AppSettings
             })!;
         }
 
-        private string TryUnprotect(string value, bool isSensitive)
+        private string TryUnprotect(string? value, bool isSensitive)
         {
             if (!isSensitive || string.IsNullOrEmpty(value)) return value ?? string.Empty;
             try

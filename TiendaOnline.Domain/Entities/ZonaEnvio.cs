@@ -14,7 +14,7 @@ namespace TiendaOnline.Domain.Entities
 
         [Required]
         [StringLength(60)]
-        public string Provincia { get; set; }
+        public string Provincia { get; set; } = string.Empty;
 
         [Required]
         public decimal Costo { get; set; }

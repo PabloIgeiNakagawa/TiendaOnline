@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Domain.Entities
 {
@@ -9,15 +9,15 @@ namespace TiendaOnline.Domain.Entities
 
         [Required]
         [MaxLength(20)]
-        public string Etiqueta { get; set; }
+        public string Etiqueta { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(100)]
-        public string Calle { get; set; }
+        public string Calle { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(10)]
-        public string Numero { get; set; }
+        public string Numero { get; set; } = string.Empty;
 
         [MaxLength(20)]
         public string? Piso { get; set; }
@@ -30,15 +30,15 @@ namespace TiendaOnline.Domain.Entities
 
         [Required]
         [MaxLength(100)]
-        public string Localidad { get; set; }
+        public string Localidad { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(100)]
-        public string Provincia { get; set; }
+        public string Provincia { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(15)]
-        public string CodigoPostal { get; set; }
+        public string CodigoPostal { get; set; } = string.Empty;
 
         public bool EsPrincipal { get; set; } = false;
 
@@ -47,6 +47,6 @@ namespace TiendaOnline.Domain.Entities
         // Relación con Usuario
         [Required]
         public int UsuarioId { get; set; }
-        public virtual Usuario Usuario { get; set; }
+        public virtual Usuario Usuario { get; set; } = null!;
     }
 }

@@ -114,7 +114,7 @@ namespace TiendaOnline.Infrastructure.Services.MercadoPago
                     PedidoId = int.Parse(payment.ExternalReference),
                     MontoPagado = payment.TransactionAmount ?? 0,
                     Estado = payment.Status ?? string.Empty,
-                    TransaccionId = payment.Id.ToString()
+                    TransaccionId = payment.Id?.ToString() ?? string.Empty
                 };
             }
             catch (Exception ex)

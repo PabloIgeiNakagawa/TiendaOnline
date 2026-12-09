@@ -144,7 +144,7 @@ namespace TiendaOnline.Infrastructure.Services.AdminOverview
                         ProductoId = p.ProductoId,
                         Nombre = p.Nombre,
                         ImagenUrl = p.ImagenUrl,
-                        Categoria = p.Categoria.Nombre,
+                        Categoria = p.Categoria!.Nombre,
                         Stock = p.Stock
                     })
                     .ToListAsync(ct);

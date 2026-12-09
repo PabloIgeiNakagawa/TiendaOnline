@@ -24,7 +24,7 @@ namespace TiendaOnline.Infrastructure.ExternalServices
             _cloudinary = new Cloudinary(acc);
         }
 
-        public async Task<string> SubirImagenAsync(Stream archivoStream, string nombreArchivo, string subCarpeta = "General", int width = 800, int height = 800, CancellationToken ct = default)
+        public async Task<string?> SubirImagenAsync(Stream archivoStream, string nombreArchivo, string subCarpeta = "General", int width = 800, int height = 800, CancellationToken ct = default)
         {
             if (archivoStream == null || archivoStream.Length == 0)
             {
@@ -72,7 +72,7 @@ namespace TiendaOnline.Infrastructure.ExternalServices
             => Math.Clamp(dimension, 16, 2048);
 
         // Los comprobantes se suben sin transformación: la resolución original es la evidencia del pago.
-        public async Task<string> SubirComprobanteAsync(Stream archivoStream, string nombreArchivo, CancellationToken ct = default)
+        public async Task<string?> SubirComprobanteAsync(Stream archivoStream, string nombreArchivo, CancellationToken ct = default)
         {
             if (archivoStream == null || archivoStream.Length == 0)
             {

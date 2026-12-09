@@ -15,7 +15,7 @@ namespace TiendaOnline.Domain.Entities
 
         [Required]
         public int ProductoId { get; set; }
-        public Producto Producto { get; set; }
+        public Producto Producto { get; set; } = null!;
 
         [Required]
         public string Url { get; set; } = string.Empty;

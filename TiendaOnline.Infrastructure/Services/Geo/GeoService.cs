@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TiendaOnline.Application.Common.Settings;
@@ -56,8 +56,8 @@ namespace TiendaOnline.Infrastructure.Services.Geo
         // Clases internas para mapear el JSON complejo de Georef
         private class GeorefResponse
         {
-            public List<LocationDto> Provincias { get; set; }
-            public List<LocationDto> Localidades { get; set; }
+            public List<LocationDto> Provincias { get; set; } = new();
+            public List<LocationDto> Localidades { get; set; } = new();
         }
     }
 }

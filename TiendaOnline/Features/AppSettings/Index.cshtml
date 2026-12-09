@@ -47,7 +47,7 @@
             @* 2. AGRUPAMOS POR EL PREFIJO DE LA KEY (ej: "Cloudinary", "MercadoPago") *@
             @{
                 var agrupacionesPorPrefijo = Model.Settings
-                .GroupBy(s => s.Key.Split(':').FirstOrDefault())
+                .GroupBy(s => s.Key.Split(':')[0])
                 .OrderBy(g => g.Key);
             }
 

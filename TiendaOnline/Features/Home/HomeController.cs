@@ -198,7 +198,8 @@ namespace TiendaOnline.Features.Home
                 return sb.ToString();
             });
 
-            return Content(xml, "application/xml");
+            // El factory de GetOrCreateAsync siempre devuelve el XML armado.
+            return Content(xml!, "application/xml");
         }
 
         [AllowAnonymous]

@@ -12,7 +12,7 @@ namespace TiendaOnline.Domain.Entities
         [Key]
         public int UsuarioId { get; set; }
 
-        public Usuario Usuario { get; set; }
+        public Usuario Usuario { get; set; } = null!;
 
         public double Latitud { get; set; }
 

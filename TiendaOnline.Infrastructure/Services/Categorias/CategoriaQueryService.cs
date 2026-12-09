@@ -71,7 +71,7 @@ namespace TiendaOnline.Infrastructure.Services.Categorias
             return await _context.Categorias
                 .AsNoTracking()
                 .Where(c => !c.Subcategorias.Any())
-                .OrderBy(c => c.CategoriaPadre.Nombre)
+                .OrderBy(c => c.CategoriaPadre!.Nombre)
                 .ThenBy(c => c.Nombre)
                 .Select(c => new CategoriaDto
                 {

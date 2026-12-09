@@ -166,7 +166,7 @@ namespace TiendaOnline.Features.Productos.Admin
             {
                 ProductoId = model.ProductoId,
                 Nombre = model.Nombre,
-                Descripcion = model.Descripcion,
+                Descripcion = model.Descripcion ?? string.Empty,
                 Precio = model.Precio,
                 CategoriaId = model.CategoriaId,
                 ImagenStream = model.ImagenArchivo?.OpenReadStream(),

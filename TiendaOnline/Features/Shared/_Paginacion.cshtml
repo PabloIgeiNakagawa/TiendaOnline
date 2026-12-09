@@ -11,7 +11,7 @@
         // Copiamos todo el querystring actual (búsqueda, fechas, tamaño, etc)
         foreach (var key in Context.Request.Query.Keys)
         {
-            rutas[key] = Context.Request.Query[key];
+            rutas[key] = Context.Request.Query[key].ToString();
         }
 
         // Si usaste RutasAdicionales manuales, las agregamos también

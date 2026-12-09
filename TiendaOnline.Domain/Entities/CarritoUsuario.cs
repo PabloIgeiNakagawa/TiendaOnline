@@ -14,7 +14,7 @@ namespace TiendaOnline.Domain.Entities
         public int UsuarioId { get; set; }
 
         [Required]
-        public string Contenido { get; set; }
+        public string Contenido { get; set; } = string.Empty;
 
         public DateTime FechaActualizacion { get; set; }
     }

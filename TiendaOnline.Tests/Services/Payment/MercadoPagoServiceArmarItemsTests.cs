@@ -35,7 +35,7 @@ namespace TiendaOnline.Tests.Services.Payment
             Assert.Equal(1, items[0].Quantity);
             Assert.Equal(100m, items[0].UnitPrice);
             Assert.All(items, i => Assert.Equal("ARS", i.CurrencyId));
-            Assert.Equal(200m, decimal.Round(items.Sum(i => (decimal)i.UnitPrice * i.Quantity!.Value), 2)); // subtotal, sin ítem de envío
+            Assert.Equal(200m, decimal.Round(items.Sum(i => i.UnitPrice.GetValueOrDefault() * i.Quantity.GetValueOrDefault()), 2)); // subtotal, sin ítem de envío
         }
 
         [Fact]
@@ -55,7 +55,7 @@ namespace TiendaOnline.Tests.Services.Payment
             Assert.Equal(2, producto.Quantity);
             Assert.Equal(100m, producto.UnitPrice);
 
-            Assert.Equal(250m, decimal.Round(items.Sum(i => (decimal)i.UnitPrice * i.Quantity!.Value), 2)); // subtotal 200 + envío 50
+            Assert.Equal(250m, decimal.Round(items.Sum(i => i.UnitPrice.GetValueOrDefault() * i.Quantity.GetValueOrDefault()), 2)); // subtotal 200 + envío 50
         }
     }
 }

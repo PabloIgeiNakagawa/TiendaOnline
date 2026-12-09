@@ -25,7 +25,7 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 * **Base de datos:** SQL Server + Entity Framework Core 10 (Code First).
 * **Frontend:** Razor Views + Bootstrap 5.3.3, JavaScript.
 * **Jobs en segundo plano:** Hangfire (emails transaccionales, vencimiento de pedidos y retención de auditoría).
-* **Testing:** xUnit + Moq + SQLite in-memory (415 tests unitarios y de integración) + 3 smoke E2E con Playwright en CI.
+* **Testing:** xUnit + Moq + SQLite in-memory (464 tests unitarios y de integración) + 5 smoke E2E con Playwright en CI.
 * **Integraciones:** MercadoPago (checkout), Google OAuth (login), Cloudinary (imágenes), Resend (emails).
 
 ---
@@ -33,14 +33,14 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 ## Arquitectura y calidad
 * **Service Layer Pattern:** la lógica de negocio vive en servicios inyectados; los controladores quedan delgados (*thin controllers*).
 * **Clean Architecture** en capas: Domain, Application, Infrastructure, Web y Tests.
-* **Tests:** 415 casos (flujo de dinero, carrito, autenticación, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
+* **Tests:** 464 casos (flujo de dinero, carrito, autenticación, favoritos, 2FA, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
 
 ---
 
 ## CI/CD
 Cada push a `main` ejecuta el pipeline de GitHub Actions (`.github/workflows/publish.yml`):
 
-1. Build del proyecto y corrida de los 415 tests; si fallan, no se publica nada.
+1. Build del proyecto y corrida de los 464 tests; si fallan, no se publica nada.
 2. Publish del proyecto web en Release (win-x86, framework-dependent).
 3. Upload a producción vía Web Deploy; el sitio queda actualizado en menos de 3 minutos.
 
@@ -54,10 +54,12 @@ Para redeployar sin cambiar código: pestaña *Actions* → *Deploy a MonsterASP
 * Autenticación basada en cookies y roles (RBAC).
 * Hashing de contraseñas.
 * Protección de usuarios inactivos y rol de registro resuelto en el servidor.
+* **2FA para administradores** con TOTP (app autenticadora), códigos de recuperación de un solo uso y challenge obligatorio en el login (password y Google).
 * Gestión de perfiles y auditoría de acciones de usuarios.
 
 ### E-commerce y carrito
 * Catálogo con búsqueda en vivo, filtros, ofertas, galería de imágenes y ficha técnica por categoría.
+* **Favoritos**: corazón en catálogo y ficha, página propia con los productos guardados y badge en el header (solo usuarios logueados).
 * Carrito persistido en base de datos para usuarios logueados (sesión para anónimos), con validación de stock y refresco de precio en cada lectura.
 * Checkout en una sola página: envío a domicilio por provincia o retiro, y pago por MercadoPago o transferencia con comprobante.
 * Reserva de stock al confirmar el pago y movimiento de stock trazable.

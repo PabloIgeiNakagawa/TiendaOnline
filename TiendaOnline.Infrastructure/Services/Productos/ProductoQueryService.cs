@@ -65,7 +65,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
                     .Select(i => new ProductoImagenDto(i.ProductoImagenId, i.Url))
                     .ToList(),
                 CategoriaId = producto.CategoriaId,
-                CategoriaNombre = producto.Categoria.Nombre,
+                CategoriaNombre = producto.Categoria!.Nombre,
                 Caracteristicas = caracteristicas
             };
         }
@@ -163,7 +163,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             {
                 query = query.Where(p =>
                     p.CategoriaId == request.CategoriaId ||
-                    p.Categoria.CategoriaPadreId == request.CategoriaId);
+                    p.Categoria!.CategoriaPadreId == request.CategoriaId);
             }
 
             // El orden "precio asc/desc" y los filtros de precio corren sobre el PRECIO
@@ -212,7 +212,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
                     Precio = p.Precio,
                     Stock = p.Stock,
                     ImagenUrl = p.ImagenUrl,
-                    CategoriaNombre = p.Categoria.Nombre,
+                    CategoriaNombre = p.Categoria!.Nombre,
                     CategoriaId = p.CategoriaId
                 })
                 .ToListAsync(ct);

@@ -107,7 +107,7 @@ namespace TiendaOnline.Domain.Entities
         // ---- Relaciones ----
         [Required]
         public int UsuarioId { get; set; }
-        public Usuario Usuario { get; set; }
+        public Usuario Usuario { get; set; } = null!;
 
         // Quién lleva el pedido: null hasta que el repartidor lo toma o el admin
         // lo asigna. La entrega y el seguimiento en vivo se apoyan en esta fila.

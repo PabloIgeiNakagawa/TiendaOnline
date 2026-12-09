@@ -6,7 +6,7 @@ namespace TiendaOnline.Application.Productos.Commands
     /// </summary>
     public class ArchivoImagenDto
     {
-        public Stream Stream { get; set; }
-        public string NombreArchivo { get; set; }
+        public Stream Stream { get; set; } = Stream.Null;
+        public string NombreArchivo { get; set; } = string.Empty;
     }
 }

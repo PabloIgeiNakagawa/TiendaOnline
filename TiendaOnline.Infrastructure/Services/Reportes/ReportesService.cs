@@ -261,7 +261,7 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
                 {
                     p.ProductoId,
                     p.Nombre,
-                    Categoria = p.Categoria.Nombre,
+                    Categoria = p.Categoria!.Nombre,
                     p.Stock,
                     p.Precio,
                     p.ImagenUrl
@@ -320,7 +320,7 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             return await _context.DetallesPedido
                 .AsNoTracking()
                 .Where(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado)
-                .GroupBy(dp => new { dp.ProductoId, dp.Producto.Nombre, dp.Producto.ImagenUrl, Categoria = dp.Producto.Categoria.Nombre })
+                .GroupBy(dp => new { dp.ProductoId, dp.Producto.Nombre, dp.Producto.ImagenUrl, Categoria = dp.Producto.Categoria!.Nombre })
                 .Select(g => new ProductoMasVendidoDto
                 {
                     ProductoId = g.Key.ProductoId,
@@ -370,7 +370,7 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             var ventas = await _context.DetallesPedido
                 .AsNoTracking()
                 .Where(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado)
-                .GroupBy(dp => dp.Producto.Categoria.Nombre)
+                .GroupBy(dp => dp.Producto.Categoria!.Nombre)
                 .Select(g => new VentaPorCategoriaDto
                 {
                     Categoria = g.Key,

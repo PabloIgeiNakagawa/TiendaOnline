@@ -41,8 +41,8 @@ namespace TiendaOnline.Tests.Integration
         public async Task Home_SinNumeroConfigurado_NoMuestraElBoton()
         {
             _app.ResetMocks();
-            // Sin setup: GetValue devuelve null (el botón no apunta a un número falso).
-            _app.Settings.Setup(x => x.GetValue(AppSettingsKeys.TiendaWhatsapp)).Returns((string?)null);
+            // Sin número configurado el service devuelve vacío (el botón no apunta a un número falso).
+            _app.Settings.Setup(x => x.GetValue(AppSettingsKeys.TiendaWhatsapp)).Returns(string.Empty);
 
             var client = _app.CreateAnonymousClient();
             var respuesta = await client.GetAsync("/");

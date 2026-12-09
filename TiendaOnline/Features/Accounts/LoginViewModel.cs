@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Features.Accounts
 {
@@ -6,9 +6,9 @@ namespace TiendaOnline.Features.Accounts
     {
         [Required]
         [EmailAddress]
-        public string Email { get; set; }
+        public string Email { get; set; } = string.Empty;
 
         [Required]
-        public string Contrasena { get; set; }
+        public string Contrasena { get; set; } = string.Empty;
     }
 }

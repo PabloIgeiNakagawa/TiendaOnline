@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Application.MovimientosStock.Commands
 {
@@ -15,6 +15,6 @@ namespace TiendaOnline.Application.MovimientosStock.Commands
 
         [Required(ErrorMessage = "Debes indicar el motivo de la devolución")]
         [MinLength(5, ErrorMessage = "El motivo es demasiado corto")]
-        public string Observaciones { get; set; }
+        public string Observaciones { get; set; } = string.Empty;
     }
 }

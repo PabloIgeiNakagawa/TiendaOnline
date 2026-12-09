@@ -46,14 +46,20 @@ namespace TiendaOnline.Tests.Services.Carritos
 
             if (jsonCarrito is null)
             {
+                // Moq exige el out como variable: los analizadores de nullable no
+                // entienden el marcador It.Ref y avisan de posibles nulos.
+#pragma warning disable CS8600, CS8601
                 sesion.Setup(s => s.TryGetValue(It.IsAny<string>(), out It.Ref<byte[]>.IsAny))
                       .Returns(false);
+#pragma warning restore CS8600, CS8601
             }
             else
             {
                 byte[] bytes = Encoding.UTF8.GetBytes(jsonCarrito);
+#pragma warning disable CS8600, CS8601
                 sesion.Setup(s => s.TryGetValue(It.IsAny<string>(), out bytes))
                       .Returns(true);
+#pragma warning restore CS8600, CS8601
             }
 
             var http = new Mock<HttpContext>();

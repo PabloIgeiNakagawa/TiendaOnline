@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Features.Productos.Admin
@@ -7,11 +7,11 @@ namespace TiendaOnline.Features.Productos.Admin
     {
         [Required(ErrorMessage = "El nombre es obligatorio")]
         [MaxLength(50)]
-        public string Nombre { get; set; }
+        public string Nombre { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "La descripción es obligatoria")]
         [MaxLength(150)]
-        public string Descripcion { get; set; }
+        public string Descripcion { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El precio es obligatorio")]
         [Range(0.01, double.MaxValue, ErrorMessage = "El precio debe ser mayor a 0")]
@@ -25,7 +25,7 @@ namespace TiendaOnline.Features.Productos.Admin
         public int CategoriaId { get; set; }
 
         [Required(ErrorMessage = "La imagen es obligatoria")]
-        public IFormFile ImagenArchivo { get; set; }
+        public IFormFile ImagenArchivo { get; set; } = null!;
 
         [Display(Name = "Imágenes adicionales")]
         public List<IFormFile>? ImagenesAdicionales { get; set; }

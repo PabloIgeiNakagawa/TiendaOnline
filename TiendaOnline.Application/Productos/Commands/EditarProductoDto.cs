@@ -1,10 +1,10 @@
-﻿namespace TiendaOnline.Application.Productos.Commands
+namespace TiendaOnline.Application.Productos.Commands
 {
     public class EditarProductoDto
     {
         public int ProductoId { get; set; }
-        public string Nombre { get; set; }
-        public string Descripcion { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string Descripcion { get; set; } = string.Empty;
         public decimal Precio { get; set; }
         public int CategoriaId { get; set; }
         public Stream? ImagenStream { get; set; }

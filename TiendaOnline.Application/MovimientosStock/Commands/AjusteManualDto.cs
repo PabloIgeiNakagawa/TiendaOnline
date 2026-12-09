@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Application.MovimientosStock.Commands
 {
@@ -14,6 +14,6 @@ namespace TiendaOnline.Application.MovimientosStock.Commands
 
         [Required]
         [MinLength(10, ErrorMessage = "Debes explicar el motivo del ajuste (mínimo 10 caracteres)")]
-        public string Observaciones { get; set; }
+        public string Observaciones { get; set; } = string.Empty;
     }
 }

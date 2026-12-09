@@ -1,4 +1,4 @@
-﻿using TiendaOnline.Application.Common;
+using TiendaOnline.Application.Common;
 using TiendaOnline.Application.MovimientosStock.Queries;
 using TiendaOnline.Features.Shared.ViewModels;
 
@@ -6,7 +6,7 @@ namespace TiendaOnline.Features.MovimientosStock
 {
     public class MovimientosViewModel
     {
-        public PagedResult<MovimientosDto> MovimientosPaginados { get; set; }
+        public PagedResult<MovimientosDto> MovimientosPaginados { get; set; } = null!;
 
         public string? Busqueda { get; set; }
         public int? TipoMovimientoId { get; set; }

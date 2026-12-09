@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Domain.Entities
 {
@@ -26,7 +26,7 @@ namespace TiendaOnline.Domain.Entities
 
         [Required]
         public int ProductoId { get; set; }
-        public Producto Producto { get; set; }
+        public Producto Producto { get; set; } = null!;
 
         [Required]
         public int Cantidad { get; set; }
@@ -37,7 +37,7 @@ namespace TiendaOnline.Domain.Entities
         public DateTime Fecha { get; set; } = DateTime.Now;
 
         [MaxLength(250)]
-        public string Observaciones { get; set; }
+        public string Observaciones { get; set; } = string.Empty;
 
         // Relacionar con un Pedido específico si es una venta
         public int? PedidoId { get; set; }

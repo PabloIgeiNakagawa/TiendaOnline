@@ -1,13 +1,13 @@
-﻿namespace TiendaOnline.Features.Shared.ViewModels
+namespace TiendaOnline.Features.Shared.ViewModels
 {
     public class ResumenResultadosViewModel
     {
         public int TotalRegistros { get; set; }
         public int Desde { get; set; }
         public int Hasta { get; set; }
-        public string NombreEntidad { get; set; }
+        public string NombreEntidad { get; set; } = string.Empty;
         public List<FiltroPill> Filtros { get; set; } = new();
-        public string ActionName { get; set; }
+        public string ActionName { get; set; } = string.Empty;
     }
 
     public class FiltroPill
