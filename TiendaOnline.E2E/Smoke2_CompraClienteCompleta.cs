@@ -56,8 +56,11 @@ namespace TiendaOnline.E2E
 
                 // Agregar al carrito sin cambiar de página (contrato JSON, 08/11):
                 // el server dicta el éxito — el toast lo dice y el badge sube a 1.
+                // La card del producto del fixture, no la primera del catálogo: el
+                // orden alfabético cambia con los productos que crean otros smokes.
                 await page.GotoAsync($"{_fixture.BaseUrl}/Productos");
-                await page.ClickAsync("button:has-text(\"Agregar al carrito\")");
+                var tarjeta = page.Locator(".card", new PageLocatorOptions { HasText = E2EFixture.NombreProductoTienda }).First;
+                await tarjeta.Locator("button:has-text(\"Agregar al carrito\")").ClickAsync();
                 await Expect(page.GetByText("Producto agregado al carrito.")).ToBeVisibleAsync();
 
                 // Checkout wizard de una sola página: el resumen lista el producto del

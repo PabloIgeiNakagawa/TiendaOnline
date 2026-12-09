@@ -11,11 +11,11 @@ namespace TiendaOnline.E2E.Host
     {
         public List<string> Borradas { get; } = new();
 
-        public Task<string> SubirImagenAsync(Stream archivoStream, string nombreArchivo, string subCarpeta = "General", int width = 800, int height = 800, CancellationToken ct = default)
-            => Task.FromResult($"https://img.e2e.test/{subCarpeta}/{nombreArchivo}");
+        public Task<string?> SubirImagenAsync(Stream archivoStream, string nombreArchivo, string subCarpeta = "General", int width = 800, int height = 800, CancellationToken ct = default)
+            => Task.FromResult<string?>($"https://img.e2e.test/{subCarpeta}/{nombreArchivo}");
 
-        public Task<string> SubirComprobanteAsync(Stream archivoStream, string nombreArchivo, CancellationToken ct = default)
-            => Task.FromResult($"https://img.e2e.test/comprobantes/{nombreArchivo}");
+        public Task<string?> SubirComprobanteAsync(Stream archivoStream, string nombreArchivo, CancellationToken ct = default)
+            => Task.FromResult<string?>($"https://img.e2e.test/comprobantes/{nombreArchivo}");
 
         public Task<bool> BorrarImagenAsync(string publicId, CancellationToken ct = default)
         {
