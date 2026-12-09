@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
 using TiendaOnline.Application.Direcciones;
+using TiendaOnline.Application.Seguridad;
 using TiendaOnline.Application.Usuarios.Commands;
 using TiendaOnline.Application.Usuarios.Common;
 using TiendaOnline.Application.Usuarios.Queries;
@@ -18,13 +19,15 @@ namespace TiendaOnline.Features.Usuarios
         private readonly IUsuarioQueryService _usuarioQueryService;
         private readonly IUsuarioCommandService _usuarioCommandService;
         private readonly IDireccionService _direccionService;
+        private readonly IDosFactoresService _dosFactoresService;
         private readonly ILogger<UsuariosController> _logger;
 
-        public UsuariosController(IUsuarioQueryService usuarioQueryService, IUsuarioCommandService usuarioCommandService, IDireccionService direccionService, ILogger<UsuariosController> logger)
+        public UsuariosController(IUsuarioQueryService usuarioQueryService, IUsuarioCommandService usuarioCommandService, IDireccionService direccionService, IDosFactoresService dosFactoresService, ILogger<UsuariosController> logger)
         {
             _usuarioQueryService = usuarioQueryService;
             _usuarioCommandService = usuarioCommandService;
             _direccionService = direccionService;
+            _dosFactoresService = dosFactoresService;
             _logger = logger;
         }
 
@@ -67,7 +70,9 @@ namespace TiendaOnline.Features.Usuarios
                 UltimaFechaBaja = usuario.UltimaFechaBaja,
                 CantidadPedidos = usuario.CantidadPedidos,
                 TotalGastado = usuario.TotalGastado,
-                Direcciones = direcciones
+                Direcciones = direcciones,
+                DosFactoresHabilitado = User.IsInRole("Administrador")
+                    && await _dosFactoresService.EstaHabilitadoAsync(id, HttpContext.RequestAborted)
             };
             return View(model);
         }
@@ -159,6 +164,172 @@ namespace TiendaOnline.Features.Usuarios
                 ModelState.AddModelError(string.Empty, "No pudimos cambiar la contraseña. Intentá de nuevo en unos minutos.");
                 return View(model);
             }
+        }
+
+        // ------------------------------------------------------------------
+        // Segundo factor (TOTP) del panel admin
+        // ------------------------------------------------------------------
+
+        [HttpGet("Configurar2FA/{id}")]
+        public async Task<IActionResult> ConfigurarDosFactores(int id)
+        {
+            if (!User.IsInRole("Administrador")) return Forbid();
+
+            var usuario = await _usuarioQueryService.ObtenerUsuarioAsync(id, HttpContext.RequestAborted);
+            if (usuario == null) return NotFound();
+
+            return View(new ConfigurarDosFactoresViewModel
+            {
+                UsuarioId = id,
+                Habilitado = await _dosFactoresService.EstaHabilitadoAsync(id, HttpContext.RequestAborted)
+            });
+        }
+
+        [HttpPost("Preparar2FA/{id}")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PrepararDosFactores(int id)
+        {
+            if (!User.IsInRole("Administrador")) return Forbid();
+
+            try
+            {
+                var configuracion = await _dosFactoresService.GenerarConfiguracionAsync(id, HttpContext.RequestAborted);
+
+                // El secreto pendiente vive en session hasta confirmar con un
+                // código: el POST de confirmación no acepta un secreto del form.
+                HttpContext.Session.SetString(SesionKeys.DosFactoresSecreto(id), configuracion.Secreto);
+                return RedirectToAction(nameof(ConfirmarDosFactores), new { id });
+            }
+            catch (DomainException ex)
+            {
+                _logger.LogWarning(ex, "No se pudo preparar el 2FA del usuario {UsuarioId}", id);
+                TempData.SetMensajeError(ex.Message);
+                return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Fallo al preparar el 2FA del usuario {UsuarioId}", id);
+                TempData.SetMensajeError("No pudimos iniciar la configuración del 2FA. Intentá de nuevo.");
+                return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+            }
+        }
+
+        [HttpGet("Confirmar2FA/{id}")]
+        public async Task<IActionResult> ConfirmarDosFactores(int id)
+        {
+            if (!User.IsInRole("Administrador")) return Forbid();
+
+            var model = await ArmarConfirmacionDosFactoresAsync(id);
+            if (model == null)
+            {
+                TempData.SetMensajeError("La configuración del 2FA expiró. Empezá de nuevo.");
+                return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+            }
+
+            return View(model);
+        }
+
+        [HttpPost("Confirmar2FA/{id}")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmarDosFactores(int id, ConfirmarDosFactoresViewModel model)
+        {
+            if (!User.IsInRole("Administrador")) return Forbid();
+
+            var secreto = HttpContext.Session.GetString(SesionKeys.DosFactoresSecreto(id));
+            if (string.IsNullOrEmpty(secreto))
+            {
+                TempData.SetMensajeError("La configuración del 2FA expiró. Empezá de nuevo.");
+                return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+            }
+
+            if (!ModelState.IsValid)
+            {
+                var pendiente = await ArmarConfirmacionDosFactoresAsync(id);
+                if (pendiente == null) return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+                pendiente.Codigo = model.Codigo;
+                return View(pendiente);
+            }
+
+            try
+            {
+                var codigos = await _dosFactoresService.ConfirmarActivacionAsync(
+                    id, secreto, model.Codigo, HttpContext.RequestAborted);
+
+                HttpContext.Session.Remove(SesionKeys.DosFactoresSecreto(id));
+                _logger.LogInformation("2FA activado para el usuario {UsuarioId}", id);
+                TempData.SetMensajeExito("¡Listo! El segundo factor quedó activado.");
+                return View("CodigosRecuperacionDosFactores", codigos);
+            }
+            catch (CodigoDosFactoresInvalidoException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+            }
+            catch (DomainException ex)
+            {
+                _logger.LogWarning(ex, "No se pudo confirmar el 2FA del usuario {UsuarioId}", id);
+                TempData.SetMensajeError(ex.Message);
+                return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Fallo al confirmar el 2FA del usuario {UsuarioId}", id);
+                TempData.SetMensajeError("No pudimos activar el 2FA. Intentá de nuevo.");
+                return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+            }
+
+            var modelInvalido = await ArmarConfirmacionDosFactoresAsync(id);
+            if (modelInvalido == null) return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+            modelInvalido.Codigo = model.Codigo;
+            return View(modelInvalido);
+        }
+
+        [HttpPost("Desactivar2FA/{id}")]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("cambiar-password")]
+        public async Task<IActionResult> DesactivarDosFactores(int id, DesactivarDosFactoresViewModel model)
+        {
+            if (!User.IsInRole("Administrador")) return Forbid();
+
+            try
+            {
+                await _dosFactoresService.DesactivarAsync(id, model.Password, HttpContext.RequestAborted);
+                _logger.LogInformation("2FA desactivado para el usuario {UsuarioId}", id);
+                TempData.SetMensajeExito("El segundo factor quedó desactivado.");
+            }
+            catch (DomainException ex)
+            {
+                // Contraseña incorrecta o usuario inexistente: mensaje curado del service.
+                _logger.LogWarning(ex, "No se pudo desactivar el 2FA del usuario {UsuarioId}", id);
+                TempData.SetMensajeError(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Fallo al desactivar el 2FA del usuario {UsuarioId}", id);
+                TempData.SetMensajeError("No pudimos desactivar el 2FA. Intentá de nuevo.");
+            }
+
+            return RedirectToAction(nameof(ConfigurarDosFactores), new { id });
+        }
+
+        /// <summary>
+        /// Rearma la pantalla de confirmación con el secreto pendiente de session
+        /// y el email del dueño (el uri otpauth se reconstruye, nunca se confía en
+        /// el que vino del form).
+        /// </summary>
+        private async Task<ConfirmarDosFactoresViewModel?> ArmarConfirmacionDosFactoresAsync(int id)
+        {
+            var secreto = HttpContext.Session.GetString(SesionKeys.DosFactoresSecreto(id));
+            if (string.IsNullOrEmpty(secreto)) return null;
+
+            var usuario = await _usuarioQueryService.ObtenerPerfil(id, HttpContext.RequestAborted);
+            if (usuario == null) return null;
+
+            return new ConfirmarDosFactoresViewModel
+            {
+                UsuarioId = id,
+                Secreto = secreto,
+                OtpauthUri = Totp.GenerarUri(secreto, usuario.Email)
+            };
         }
 
         [HttpGet("AgregarDireccion/{usuarioId}")]

@@ -75,6 +75,43 @@ namespace TiendaOnline.Tests.Persistence
         }
 
         [Fact]
+        public void Favoritos_FKCascadeConIndiceUnicoPorUsuarioYProducto()
+        {
+            using var context = _db.CreateContext();
+
+            // El favorito es hijo del usuario y del producto: se va con cualquiera
+            // de los dos (baja de cuenta o del producto sin filas huérfanas).
+            var favorito = context.Model.FindEntityType(typeof(FavoritoUsuario))!;
+            Assert.Equal("FavoritosUsuarios", favorito.GetTableName());
+            Assert.Equal(2, favorito.GetForeignKeys().Count());
+            Assert.All(favorito.GetForeignKeys(), fk =>
+            {
+                Assert.True(fk.IsRequired);
+                Assert.Equal(DeleteBehavior.Cascade, fk.DeleteBehavior);
+            });
+
+            // Una fila por (usuario, producto): dos pestañas toggleando a la vez
+            // no pueden duplicar el corazón.
+            var indice = Assert.Single(favorito.GetIndexes(), i => i.IsUnique);
+            Assert.Equal(new[] { nameof(FavoritoUsuario.UsuarioId), nameof(FavoritoUsuario.ProductoId) },
+                indice.Properties.Select(p => p.Name));
+        }
+
+        [Fact]
+        public void CodigosRecuperacion_FKCascadeConUsuario()
+        {
+            using var context = _db.CreateContext();
+
+            // Los códigos son material de seguridad del usuario: se van con él.
+            var codigo = context.Model.FindEntityType(typeof(CodigoRecuperacion))!;
+            var fk = Assert.Single(codigo.GetForeignKeys());
+            Assert.Equal(typeof(Usuario), fk.PrincipalEntityType.ClrType);
+            Assert.True(fk.IsRequired);
+            Assert.Equal(DeleteBehavior.Cascade, fk.DeleteBehavior);
+            Assert.Equal("CodigosRecuperacion", codigo.GetTableName());
+        }
+
+        [Fact]
         public void EstadosDelNegocio_GuardadosComoTexto()
         {
             // Regla única desde EstadosEnTexto: los estados del negocio se guardan

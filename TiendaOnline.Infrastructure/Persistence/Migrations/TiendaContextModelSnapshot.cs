@@ -220,6 +220,35 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.ToTable("Categorias");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CodigoRecuperacion", b =>
+                {
+                    b.Property<int>("CodigoRecuperacionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CodigoRecuperacionId"));
+
+                    b.Property<string>("CodigoHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("FechaUso")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Usado")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("CodigoRecuperacionId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("CodigosRecuperacion", (string)null);
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.DetallePedido", b =>
                 {
                     b.Property<int>("DetallePedidoId")
@@ -314,6 +343,33 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("Direcciones");
+                });
+
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.FavoritoUsuario", b =>
+                {
+                    b.Property<int>("FavoritoUsuarioId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("FavoritoUsuarioId"));
+
+                    b.Property<DateTime>("FechaAgregado")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("FavoritoUsuarioId");
+
+                    b.HasIndex("ProductoId");
+
+                    b.HasIndex("UsuarioId", "ProductoId")
+                        .IsUnique();
+
+                    b.ToTable("FavoritosUsuarios", (string)null);
                 });
 
             modelBuilder.Entity("TiendaOnline.Domain.Entities.MovimientoStock", b =>
@@ -603,6 +659,9 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("DosFactoresHabilitado")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -627,6 +686,10 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Property<string>("Telefono")
                         .HasMaxLength(25)
                         .HasColumnType("nvarchar(25)");
+
+                    b.Property<string>("TotpSecret")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<DateTime?>("UltimaFechaAlta")
                         .HasColumnType("datetime2");
@@ -728,6 +791,17 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("CategoriaPadre");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CodigoRecuperacion", b =>
+                {
+                    b.HasOne("TiendaOnline.Domain.Entities.Usuario", "Usuario")
+                        .WithMany("CodigosRecuperacion")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.DetallePedido", b =>
                 {
                     b.HasOne("TiendaOnline.Domain.Entities.Pedido", "Pedido")
@@ -754,6 +828,25 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.FavoritoUsuario", b =>
+                {
+                    b.HasOne("TiendaOnline.Domain.Entities.Producto", "Producto")
+                        .WithMany("Favoritos")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TiendaOnline.Domain.Entities.Usuario", "Usuario")
+                        .WithMany("Favoritos")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Producto");
 
                     b.Navigation("Usuario");
                 });
@@ -863,6 +956,8 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Caracteristicas");
 
+                    b.Navigation("Favoritos");
+
                     b.Navigation("Imagenes");
 
                     b.Navigation("Movimientos");
@@ -872,7 +967,11 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TiendaOnline.Domain.Entities.Usuario", b =>
                 {
+                    b.Navigation("CodigosRecuperacion");
+
                     b.Navigation("Direcciones");
+
+                    b.Navigation("Favoritos");
 
                     b.Navigation("Pedidos");
                 });

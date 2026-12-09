@@ -31,7 +31,8 @@ namespace TiendaOnline.Infrastructure.Persistence
         // Columnas que jamás viajan al JSON de auditoría: un hash de contraseña no es un dato de negocio.
         private static readonly HashSet<string> PropiedadesExcluidas = new(StringComparer.Ordinal)
         {
-            nameof(Usuario.Contrasena)
+            nameof(Usuario.Contrasena),
+            nameof(Usuario.TotpSecret)
         };
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -107,8 +108,9 @@ namespace TiendaOnline.Infrastructure.Persistence
                 // El carrito del usuario se toca en cada interacción y refresh de vista
                 // (agregar/quitar/refrescar precios): auditarlo es ruido sin valor de negocio.
                 // La ubicación del repartidor se actualiza con cada latido del GPS:
-                // mismo caso, dato efímero sin valor de auditoría.
-                if (entry.Entity is Auditoria or CarritoUsuario or UbicacionRepartidor ||
+                // mismo caso, dato efímero sin valor de auditoría. Los favoritos se
+                // togglean desde el catálogo en cada visita: ruido, no un cambio de negocio.
+                if (entry.Entity is Auditoria or CarritoUsuario or UbicacionRepartidor or FavoritoUsuario or CodigoRecuperacion ||
                     entry.State is EntityState.Detached or EntityState.Unchanged)
                     continue;
                 // Un Modified cuyas únicas columnas tocadas están excluidas (el hash de
@@ -234,6 +236,8 @@ namespace TiendaOnline.Infrastructure.Persistence
         public DbSet<CaracteristicaCategoria> CaracteristicasCategoria { get; set; }
         public DbSet<CaracteristicaProducto> CaracteristicasProducto { get; set; }
         public DbSet<UbicacionRepartidor> UbicacionesRepartidor { get; set; }
+        public DbSet<FavoritoUsuario> FavoritosUsuarios { get; set; }
+        public DbSet<CodigoRecuperacion> CodigosRecuperacion { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -331,6 +335,47 @@ namespace TiendaOnline.Infrastructure.Persistence
 
                 entity.HasIndex(c => new { c.ProductoId, c.CaracteristicaCategoriaId })
                       .IsUnique();
+            });
+
+            // Favoritos: una fila por (usuario, producto). Hijo de ambos lados:
+            // se va con el usuario o con el producto. El índice único evita
+            // duplicados aunque dos pestañas toggleén a la vez.
+            modelBuilder.Entity<FavoritoUsuario>(entity =>
+            {
+                entity.ToTable("FavoritosUsuarios");
+
+                entity.HasOne(f => f.Usuario)
+                      .WithMany(u => u.Favoritos)
+                      .HasForeignKey(f => f.UsuarioId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(f => f.Producto)
+                      .WithMany(p => p.Favoritos)
+                      .HasForeignKey(f => f.ProductoId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(f => new { f.UsuarioId, f.ProductoId })
+                      .IsUnique();
+
+                entity.HasIndex(f => f.ProductoId);
+            });
+
+            // Códigos de recuperación del 2FA: material de seguridad, hijo del
+            // usuario; se va con él y no se audita (igual que el secreto TOTP).
+            modelBuilder.Entity<CodigoRecuperacion>(entity =>
+            {
+                entity.ToTable("CodigosRecuperacion");
+
+                entity.HasOne(c => c.Usuario)
+                      .WithMany(u => u.CodigosRecuperacion)
+                      .HasForeignKey(c => c.UsuarioId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.Property(c => c.CodigoHash)
+                      .HasMaxLength(64)
+                      .IsRequired();
+
+                entity.HasIndex(c => c.UsuarioId);
             });
 
             modelBuilder.Entity<MovimientoStock>(entity =>

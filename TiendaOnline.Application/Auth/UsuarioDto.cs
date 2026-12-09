@@ -9,5 +9,8 @@
         public string Email { get; set; } = string.Empty;
         public string Rol { get; set; } = string.Empty;
         public bool Activo { get; set; }
+
+        /// <summary>El login del panel exige el segundo factor cuando está activo.</summary>
+        public bool DosFactoresHabilitado { get; set; }
     }
 }

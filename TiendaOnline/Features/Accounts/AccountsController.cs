@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Security.Claims;
 using TiendaOnline.Application.Auth;
 using TiendaOnline.Application.Carritos;
+using TiendaOnline.Application.Seguridad;
 using TiendaOnline.Application.Usuarios.Queries;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Enums;
@@ -22,17 +24,28 @@ namespace TiendaOnline.Features.Accounts
     {
         private readonly IAuthService _authService;
         private readonly IRecuperacionPasswordService _recuperacionService;
+        private readonly IDosFactoresService _dosFactoresService;
         private readonly IRolQueryService _rolService;
         private readonly ICarritoSesionMigrador _migradorCarrito;
+        private readonly IWebHostEnvironment _environment;
         private readonly ILogger<AccountsController> _logger;
 
-        public AccountsController(IAuthService authService, IRolQueryService rolQueryService, ILogger<AccountsController> logger, ICarritoSesionMigrador migradorCarrito, IRecuperacionPasswordService recuperacionService)
+        public AccountsController(
+            IAuthService authService,
+            IRolQueryService rolQueryService,
+            ILogger<AccountsController> logger,
+            ICarritoSesionMigrador migradorCarrito,
+            IRecuperacionPasswordService recuperacionService,
+            IDosFactoresService dosFactoresService,
+            IWebHostEnvironment environment)
         {
             _authService = authService;
             _rolService = rolQueryService;
             _logger = logger;
             _migradorCarrito = migradorCarrito;
             _recuperacionService = recuperacionService;
+            _dosFactoresService = dosFactoresService;
+            _environment = environment;
         }
 
         [HttpGet("[action]")]
@@ -134,6 +147,56 @@ namespace TiendaOnline.Features.Accounts
             return await IniciarSesionAsync(usuarioDto);
         }
 
+        // ------------------------------------------------------------------
+        // Segundo factor del panel admin
+        // ------------------------------------------------------------------
+
+        [HttpGet("[action]")]
+        public IActionResult DosFactores()
+        {
+            // Sin usuario pendiente no hay challenge que mostrar: volver al login
+            // (el pendiente vive en session, nunca en un hidden del form).
+            if (HttpContext.Session.GetInt32(SesionKeys.DosFactoresUsuarioId) is null)
+                return RedirectToAction(nameof(Login));
+
+            return View(new DosFactoresViewModel());
+        }
+
+        [HttpPost("[action]")]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("dos-factores")]
+        public async Task<IActionResult> DosFactores(DosFactoresViewModel model)
+        {
+            var usuarioId = HttpContext.Session.GetInt32(SesionKeys.DosFactoresUsuarioId);
+            if (usuarioId is null)
+                return RedirectToAction(nameof(Login));
+
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var usuario = await _authService.ObtenerUsuarioPorIdAsync(usuarioId.Value, HttpContext.RequestAborted);
+            if (usuario is null || !usuario.Activo)
+            {
+                HttpContext.Session.Remove(SesionKeys.DosFactoresUsuarioId);
+                TempData.SetMensajeError("No pudimos completar el inicio de sesión. Probá de nuevo.");
+                return RedirectToAction(nameof(Login));
+            }
+
+            var valido = await _dosFactoresService.ValidarCodigoAsync(
+                usuario.UsuarioId, model.Codigo, HttpContext.RequestAborted);
+
+            if (!valido)
+            {
+                _logger.LogWarning("Código 2FA inválido para el usuario {UsuarioId}", usuario.UsuarioId);
+                ModelState.AddModelError(string.Empty, "El código no es válido o ya expiró.");
+                return View(model);
+            }
+
+            HttpContext.Session.Remove(SesionKeys.DosFactoresUsuarioId);
+            _logger.LogInformation("Segundo factor completado por el usuario {UsuarioId}", usuario.UsuarioId);
+            return await CompletarInicioDeSesionAsync(usuario, cerrarCookieExterna: false);
+        }
+
         [HttpGet("[action]")]
         public IActionResult OlvideMiPassword()
         {
@@ -209,6 +272,12 @@ namespace TiendaOnline.Features.Accounts
             }
 
             var email = result.Principal.FindFirstValue(ClaimTypes.Email);
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                _logger.LogWarning("Login con Google sin email en el principal");
+                TempData.SetMensajeError("No pudimos iniciar sesión con Google. Intentá de nuevo.");
+                return RedirectToAction(nameof(Login));
+            }
 
             var usuarioDto = await _authService.ObtenerUsuarioPorEmailAsync(email, HttpContext.RequestAborted);
 
@@ -263,11 +332,33 @@ namespace TiendaOnline.Features.Accounts
         }
 
         /// <summary>
-        /// El final de ambos caminos de login (password y Google): claims, cambio
-        /// de sesión y destino según el rol viven en un único lugar. El claim de
-        /// teléfono viaja vacío cuando es null para no romper uno de los caminos.
+        /// El final de ambos caminos de login (password y Google): si un admin
+        /// tiene 2FA activo, acá se corta y sigue el challenge; si no, firma la
+        /// cookie y redirige según el rol. Google cierra su cookie externa en el
+        /// branch del challenge para no dejarla viva mientras se espera el código.
         /// </summary>
         private async Task<IActionResult> IniciarSesionAsync(UsuarioDto usuarioDto, bool cerrarCookieExterna = false)
+        {
+            if (RequiereSegundoFactor(usuarioDto))
+            {
+                if (cerrarCookieExterna)
+                    await HttpContext.SignOutAsync("ExternalCookie");
+
+                HttpContext.Session.SetInt32(SesionKeys.DosFactoresUsuarioId, usuarioDto.UsuarioId);
+                return RedirectToAction(nameof(DosFactores));
+            }
+
+            return await CompletarInicioDeSesionAsync(usuarioDto, cerrarCookieExterna);
+        }
+
+        // En Development el 2FA no se pide (el panel tiene que ser usable sin el
+        // teléfono a mano); Testing y Production exigen el challenge.
+        private bool RequiereSegundoFactor(UsuarioDto usuarioDto)
+            => !_environment.IsDevelopment()
+               && usuarioDto.DosFactoresHabilitado
+               && usuarioDto.Rol == Rol.Administrador.ToString();
+
+        private async Task<IActionResult> CompletarInicioDeSesionAsync(UsuarioDto usuarioDto, bool cerrarCookieExterna)
         {
             var claims = new List<Claim>
             {

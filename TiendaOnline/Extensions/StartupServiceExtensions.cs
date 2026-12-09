@@ -14,6 +14,8 @@ using TiendaOnline.Application.Categorias.Queries;
 using TiendaOnline.Application.Common.Interfaces;
 using TiendaOnline.Application.Direcciones;
 using TiendaOnline.Application.Envios;
+using TiendaOnline.Application.Favoritos.Commands;
+using TiendaOnline.Application.Favoritos.Queries;
 using TiendaOnline.Application.Geo;
 using TiendaOnline.Application.MovimientosStock.Commands;
 using TiendaOnline.Application.MovimientosStock.Queries;
@@ -24,6 +26,7 @@ using TiendaOnline.Application.Pedidos.Queries;
 using TiendaOnline.Application.Productos.Commands;
 using TiendaOnline.Application.Productos.Queries;
 using TiendaOnline.Application.Reportes;
+using TiendaOnline.Application.Seguridad;
 using TiendaOnline.Application.Usuarios.Commands;
 using TiendaOnline.Application.Usuarios.Queries;
 using TiendaOnline.Domain.Entities;
@@ -39,6 +42,7 @@ using TiendaOnline.Infrastructure.Services.ComprobantePdf;
 using TiendaOnline.Infrastructure.Services.Direcciones;
 using TiendaOnline.Infrastructure.Services.Email;
 using TiendaOnline.Infrastructure.Services.Envios;
+using TiendaOnline.Infrastructure.Services.Favoritos;
 using TiendaOnline.Infrastructure.Services.Geo;
 using Resend;
 using TiendaOnline.Infrastructure.Services.MercadoPago;
@@ -81,6 +85,7 @@ namespace TiendaOnline.Extensions
             // Servicios base
             services.AddScoped<IUsuarioQueryService, UsuarioQueryService>();
             services.AddScoped<IUsuarioCommandService, UsuarioCommandService>();
+            services.AddScoped<IDosFactoresService, DosFactoresService>();
             services.AddScoped<IRolQueryService, RolQueryService>();
             services.AddScoped<IProductoQueryService, ProductoQueryService>();
             services.AddScoped<IProductoCommandService, ProductoCommandService>();
@@ -90,6 +95,8 @@ namespace TiendaOnline.Extensions
             services.AddScoped<ICaracteristicaCommandService, CaracteristicaCommandService>();
             services.AddScoped<IOfertaQueryService, OfertaQueryService>();
             services.AddScoped<IOfertaCommandService, OfertaCommandService>();
+            services.AddScoped<IFavoritoQueryService, FavoritoQueryService>();
+            services.AddScoped<IFavoritoCommandService, FavoritoCommandService>();
             // El carrito reside según quién mira: logueado → BD (sobrevive la sesión),
             // anónimo → session. Al loguear, la fusión de sesión→BD la arma el migrador.
             services.AddScoped<SessionCarritoStorage>();

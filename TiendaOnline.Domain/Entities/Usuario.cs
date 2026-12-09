@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace TiendaOnline.Domain.Entities
 {
@@ -23,7 +23,7 @@ namespace TiendaOnline.Domain.Entities
         [Required]
         [MinLength(3)]
         [MaxLength(50)]
-        public string Nombre { get; set; }
+        public string Nombre { get; set; } = string.Empty;
 
         [Required]
         public Rol Rol { get; set; }
@@ -31,7 +31,7 @@ namespace TiendaOnline.Domain.Entities
         [Required]
         [MinLength(3)]
         [MaxLength(50)]
-        public string Apellido { get; set; }
+        public string Apellido { get; set; } = string.Empty;
 
         public DateTime? FechaNacimiento { get; set; }
         [MaxLength(25)]
@@ -39,11 +39,11 @@ namespace TiendaOnline.Domain.Entities
 
         [Required]
         [MaxLength(50)]
-        public string Email { get; set; }
+        public string Email { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(100)]
-        public string Contrasena { get; set; }
+        public string Contrasena { get; set; } = string.Empty;
 
         [Required]
         public DateTime FechaCreacion { get; set; } = DateTime.Now;
@@ -54,6 +54,14 @@ namespace TiendaOnline.Domain.Entities
 
         public ICollection<Pedido> Pedidos { get; set; } = new List<Pedido>();
         public virtual ICollection<Direccion> Direcciones { get; set; } = new List<Direccion>();
+        public virtual ICollection<FavoritoUsuario> Favoritos { get; set; } = new List<FavoritoUsuario>();
+        public virtual ICollection<CodigoRecuperacion> CodigosRecuperacion { get; set; } = new List<CodigoRecuperacion>();
+
+        // Segundo factor (TOTP) del panel admin: el secreto Base32 vive solo acá
+        // y el flag dice si el login lo exige. Excluido del JSON de auditoría.
+        [MaxLength(64)]
+        public string? TotpSecret { get; set; }
+        public bool DosFactoresHabilitado { get; set; }
     }
 
 }

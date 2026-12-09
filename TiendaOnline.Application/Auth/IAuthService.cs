@@ -13,5 +13,7 @@
         Task RegisterAsync(RegisterDto model, bool permitirRolPersonalizado = false, CancellationToken ct = default);
 
         Task<UsuarioDto?> ObtenerUsuarioPorEmailAsync(string email, CancellationToken ct = default);
+
+        Task<UsuarioDto?> ObtenerUsuarioPorIdAsync(int usuarioId, CancellationToken ct = default);
     }
 }

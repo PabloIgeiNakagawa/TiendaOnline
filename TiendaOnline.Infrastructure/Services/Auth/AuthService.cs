@@ -28,16 +28,7 @@ namespace TiendaOnline.Infrastructure.Services.Auth
             var resultado = _passwordHasher.VerifyHashedPassword(usuario, usuario.Contrasena, password);
             if (resultado == PasswordVerificationResult.Failed) return null;
 
-            return new UsuarioDto
-            {
-                UsuarioId = usuario.UsuarioId,
-                Nombre = usuario.Nombre,
-                Apellido = usuario.Apellido,
-                Telefono = usuario.Telefono,
-                Email = usuario.Email,
-                Rol = usuario.Rol.ToString(),
-                Activo = usuario.Activo
-            };
+            return Mapear(usuario);
         }
 
         public async Task RegisterAsync(RegisterDto model, bool permitirRolPersonalizado = false, CancellationToken ct = default)
@@ -73,17 +64,30 @@ namespace TiendaOnline.Infrastructure.Services.Auth
                 .FirstOrDefaultAsync(u => u.Email == email, ct);
             if (usuario == null) return null;
 
-            return new UsuarioDto
-            {
-                UsuarioId = usuario.UsuarioId,
-                Nombre = usuario.Nombre,
-                Apellido = usuario.Apellido,
-                Telefono = usuario.Telefono,
-                Email = usuario.Email,
-                Rol = usuario.Rol.ToString(),
-                Activo = usuario.Activo
-            };
+            return Mapear(usuario);
         }
+
+        public async Task<UsuarioDto?> ObtenerUsuarioPorIdAsync(int usuarioId, CancellationToken ct = default)
+        {
+            var usuario = await _context.Usuarios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => u.UsuarioId == usuarioId, ct);
+            if (usuario == null) return null;
+
+            return Mapear(usuario);
+        }
+
+        private static UsuarioDto Mapear(Usuario usuario) => new()
+        {
+            UsuarioId = usuario.UsuarioId,
+            Nombre = usuario.Nombre,
+            Apellido = usuario.Apellido,
+            Telefono = usuario.Telefono ?? string.Empty,
+            Email = usuario.Email,
+            Rol = usuario.Rol.ToString(),
+            Activo = usuario.Activo,
+            DosFactoresHabilitado = usuario.DosFactoresHabilitado
+        };
 
     }
 }

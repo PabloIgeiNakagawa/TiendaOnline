@@ -220,13 +220,36 @@
                                 Seguridad
                             </h5>
                         </div>
-                        <div class="card-body p-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                            <div class="text-body-secondary small">
-                                Cambiá tu contraseña cuando lo necesites; te avisamos por email cada vez que ocurra.
+                        <div class="card-body p-4">
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                <div class="text-body-secondary small">
+                                    Cambiá tu contraseña cuando lo necesites; te avisamos por email cada vez que ocurra.
+                                </div>
+                                <a asp-action="CambiarPassword" asp-route-id="@Model.UsuarioId" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-key me-1"></i>Cambiar contraseña
+                                </a>
                             </div>
-                            <a asp-action="CambiarPassword" asp-route-id="@Model.UsuarioId" class="btn btn-outline-primary btn-sm">
-                                <i class="bi bi-key me-1"></i>Cambiar contraseña
-                            </a>
+
+                            @if (User.IsInRole("Administrador"))
+                            {
+                                <hr class="my-3 opacity-10">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                    <div class="text-body-secondary small">
+                                        Segundo factor del panel: código de 6 dígitos de tu autenticador.
+                                        @if (Model.DosFactoresHabilitado)
+                                        {
+                                            <span class="badge bg-success ms-1"><i class="bi bi-check2-circle me-1"></i>Activado</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary ms-1">Desactivado</span>
+                                        }
+                                    </div>
+                                    <a asp-action="ConfigurarDosFactores" asp-route-id="@Model.UsuarioId" class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-shield-lock me-1"></i>Configurar 2FA
+                                    </a>
+                                </div>
+                            }
                         </div>
                     </div>
                 </div>

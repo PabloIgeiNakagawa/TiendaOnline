@@ -48,6 +48,15 @@ namespace TiendaOnline.Extensions
                     opt.QueueLimit = 0;
                 });
 
+                // Corazón de favoritos: mismo techo que el carrito (un usuario
+                // navegando toca varios corazones por minuto).
+                options.AddFixedWindowLimiter("favoritos", opt =>
+                {
+                    opt.PermitLimit = Techo(30);
+                    opt.Window = TimeSpan.FromMinutes(1);
+                    opt.QueueLimit = 0;
+                });
+
                 options.RejectionStatusCode = 429;
                 options.OnRejected = (context, token) =>
                 {
@@ -100,6 +109,15 @@ namespace TiendaOnline.Extensions
                 options.AddFixedWindowLimiter("ubicacion", opt =>
                 {
                     opt.PermitLimit = Techo(20);
+                    opt.Window = TimeSpan.FromMinutes(1);
+                    opt.QueueLimit = 0;
+                });
+
+                // Código 2FA del login admin: 5 intentos por minuto (fuerza bruta
+                // contra 6 dígitos con ventana de 90 s no tiene margen real).
+                options.AddFixedWindowLimiter("dos-factores", opt =>
+                {
+                    opt.PermitLimit = Techo(5);
                     opt.Window = TimeSpan.FromMinutes(1);
                     opt.QueueLimit = 0;
                 });

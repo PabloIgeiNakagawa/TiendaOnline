@@ -1,0 +1,37 @@
+@model List<string>
+@{
+    ViewData[ViewDataKeys.Title] = "Códigos de recuperación";
+}
+
+<div class="container py-4" style="max-width: 720px;">
+    <div class="card rounded-3 border-1">
+        <div class="card-header bg-transparent border-bottom rounded-top-3 px-4 py-3">
+            <h5 class="mb-0 fw-semibold">
+                <i class="bi bi-key me-2 text-primary"></i>
+                Códigos de recuperación
+            </h5>
+        </div>
+        <div class="card-body p-4">
+            <div class="alert alert-warning d-flex gap-2 mb-4">
+                <i class="bi bi-exclamation-triangle fs-5"></i>
+                <div class="small">
+                    Guardalos ahora: <strong>no se vuelven a mostrar</strong>. Cada código sirve
+                    una sola vez si perdés el teléfono. Tratalos como una contraseña.
+                </div>
+            </div>
+
+            <div class="row row-cols-1 row-cols-sm-2 g-2 mb-4">
+                @foreach (var codigo in Model)
+                {
+                    <div class="col">
+                        <div class="border rounded-2 px-3 py-2 text-center font-monospace user-select-all">@codigo</div>
+                    </div>
+                }
+            </div>
+
+            <a asp-action="PerfilUsuario" asp-route-id="@ViewContext.RouteData.Values["id"]" class="btn btn-primary">
+                <i class="bi bi-check2 me-1"></i>Ya los guardé
+            </a>
+        </div>
+    </div>
+</div>

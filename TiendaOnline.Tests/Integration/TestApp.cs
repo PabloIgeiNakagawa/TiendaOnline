@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -172,6 +174,13 @@ namespace TiendaOnline.Tests.Integration
                 // Sin hosted services: evitamos el daemon de Hangfire (su storage es SQL Server
                 // de producción) para que el run de tests no dependa de la red.
                 services.RemoveAll<IHostedService>();
+
+                // La cookie de session viaja Secure en Release y el host de test escucha en
+                // http: CookieContainer no manda cookies Secure por http y el challenge del
+                // 2FA (pendiente en session) se perdería. En test la política baja a
+                // SameAsRequest, igual que la cookie de auth en Debug.
+                services.PostConfigure<SessionOptions>(options =>
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
 
                 // El storage de Hangfire de producción es SQL Server (se materializa con el
                 // primer uso del client API): en tests pasa a in-memory y nada habla con la red.
