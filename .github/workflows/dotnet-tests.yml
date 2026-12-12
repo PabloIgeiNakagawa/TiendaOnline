@@ -3,12 +3,18 @@ name: CI TiendaOnline
 on:
   push:
     branches: [ main, feature-tests ]
-    # Igual que publish.yml: pushes de solo docs (README/*.md) no corren CI.
+    # Igual que publish.yml: pushes de solo docs (README/*.md) no corren CI, y
+    # los de Tesorería corren su propio workflow (publish-tesoreria.yml).
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
+      - 'Tesoreria/**'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'Tesoreria/**'
 
 jobs:
   build-and-test:

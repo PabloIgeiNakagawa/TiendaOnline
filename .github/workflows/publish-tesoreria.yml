@@ -1,0 +1,132 @@
+# CI + deploy de Tesorería a MonsterASP.NET (segundo sitio, base propia).
+# Se dispara solo con cambios en Tesorería; los pushes de la tienda no la tocan.
+# En pull_request corre el gate (formato, CVEs y tests) sin deployar.
+# El deploy corre el gate en Release, publica Tesoreria.Web y verifica /health.
+#
+# Secrets requeridos (Settings > Secrets and variables > Actions > Secrets):
+#   TESORERIA_WEBSITE_NAME           ej. siteXXXX del segundo sitio
+#   TESORERIA_SERVER_COMPUTER_NAME   ej. https://siteXXXX.siteasp.net:8172
+#   TESORERIA_SERVER_USERNAME        Login del Web Deploy
+#   TESORERIA_SERVER_PASSWORD        Password del Web Deploy
+#   TESORERIA_CONNECTION_STRING      connection string de SQL Server del panel
+#   TESORERIA_API_KEY                clave compartida con la tienda (X-Api-Key)
+# Variable requerida (Settings > Secrets and variables > Actions > Variables):
+#   TESORERIA_HEALTH_URL             ej. https://tesoreria.runasp.net/health
+#
+# La config productiva NO se commitea: la connection string y la API key viajan
+# por secrets a un appsettings.Production.json generado en el runner y se va con
+# el publish (el appsettings.json del repo solo tiene placeholders).
+# Docs: https://help.monsterasp.net/websites/git-deploy/github-actions
+
+name: CI + Deploy Tesorería
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Tesoreria/**'
+      - '.github/workflows/publish-tesoreria.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'Tesoreria/**'
+  workflow_dispatch:
+
+# Deploys de a uno, igual que la tienda: cancelar un upload a mitad dejaría el
+# sitio en un estado raro.
+concurrency:
+  group: deploy-tesoreria
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: 1. Descargar código
+        uses: actions/checkout@v4
+
+      - name: 2. Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: 3. Restaurar paquetes NuGet
+        run: dotnet restore Tesoreria/Tesoreria.sln
+
+      - name: 4. Formato (dotnet format)
+        run: dotnet format Tesoreria/Tesoreria.sln --verify-no-changes --no-restore
+
+      # Gate de CVEs: misma regla que el CI de la tienda. La referencia directa
+      # a Pkcs 10.0.13 pinea la transitiva 9.0.11 vulnerable; si algún día
+      # aparece otro CVE, este paso falla y el deploy no sigue.
+      - name: 5. Audit de paquetes vulnerables
+        shell: pwsh
+        run: |
+          $audit = dotnet list Tesoreria/Tesoreria.sln package --vulnerable --include-transitive --format json --no-restore | ConvertFrom-Json
+          $vulnerables = @($audit.projects.packages | Where-Object { $_.vulnerabilities })
+          if ($vulnerables.Count -gt 0) {
+            $vulnerables | ConvertTo-Json -Depth 6
+            throw "$($vulnerables.Count) paquete(s) vulnerable(s) en la sln de Tesorería"
+          }
+          "OK: sin CVEs en la sln de Tesorería"
+
+      # Gate: si la suite de Tesorería falla, no se publica ni se sube nada.
+      # En Release: valida la misma config del publish.
+      - name: 6. Ejecutar tests de Tesorería
+        run: dotnet test Tesoreria/Tesoreria.sln --no-restore --configuration Release --verbosity minimal
+
+      # El publish pisa el appsettings.json del server con el del repo
+      # (placeholders), así que la config productiva viaja acá: el archivo se
+      # genera en el runner y solo existe en el paquete publicado.
+      - name: 7. Generar appsettings.Production.json
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          DB_CONNECTION: ${{ secrets.TESORERIA_CONNECTION_STRING }}
+          API_KEY: ${{ secrets.TESORERIA_API_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:DB_CONNECTION) -or [string]::IsNullOrWhiteSpace($env:API_KEY)) {
+            throw "Faltan los secrets TESORERIA_CONNECTION_STRING y/o TESORERIA_API_KEY"
+          }
+          [ordered]@{
+            ConnectionStrings = @{ DefaultConnection = $env:DB_CONNECTION }
+            Tesoreria         = @{ ApiKey = $env:API_KEY }
+          } | ConvertTo-Json -Depth 4 | Set-Content -Path Tesoreria/Tesoreria.Web/appsettings.Production.json -Encoding utf8
+
+      # Solo el proyecto web: las DLLs de tests no van a producción. El boot
+      # aplica las migraciones y siembra el plan de cuentas (mismo patrón que la
+      # tienda); si la DB no responde, el /health queda en 503 y el run falla.
+      - name: 8. Publicar la app web
+        if: github.event_name != 'pull_request'
+        run: dotnet publish Tesoreria/Tesoreria.Web/Tesoreria.Web.csproj --configuration Release --self-contained false --output ./publish --runtime win-x86
+
+      - name: 9. Deploy a MonsterASP.NET vía Web Deploy
+        if: github.event_name != 'pull_request'
+        uses: rasmusbuchholdt/simply-web-deploy@2.1.0
+        with:
+          website-name: ${{ secrets.TESORERIA_WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.TESORERIA_SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.TESORERIA_SERVER_USERNAME }}
+          server-password: ${{ secrets.TESORERIA_SERVER_PASSWORD }}
+
+      # /health es anónimo y hace SELECT 1: app viva = puede leer la base propia.
+      # Reintenta ~80 s porque el app pool tarda en arrancar tras el upload.
+      - name: 10. Verificar health check del sitio
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          HEALTH_URL: ${{ vars.TESORERIA_HEALTH_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:HEALTH_URL)) {
+            throw "Falta la variable TESORERIA_HEALTH_URL (Settings > Secrets and variables > Actions > Variables)"
+          }
+          $ok = $false
+          foreach ($i in 1..10) {
+            try {
+              $r = Invoke-WebRequest -Uri $env:HEALTH_URL -UseBasicParsing -TimeoutSec 15
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch { Start-Sleep -Seconds 8 }
+          }
+          if (-not $ok) { throw "El health check de $($env:HEALTH_URL) no respondio 200 despues del deploy" }
+          "Health check OK"

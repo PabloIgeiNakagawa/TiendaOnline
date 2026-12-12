@@ -19,10 +19,12 @@ on:
   push:
     branches: [ main ]
     # paths-ignore omite el run solo si TODOS los archivos del push matchean:
-    # un push que mezcla código y docs deploya igual.
+    # un push que mezcla código y docs deploya igual. Tesorería tiene su propio
+    # workflow (publish-tesoreria.yml): sus cambios no redeployan la tienda.
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
+      - 'Tesoreria/**'
   workflow_dispatch:
 
 # Deploys de a uno: si llegan dos pushes juntos, el segundo espera al primero
