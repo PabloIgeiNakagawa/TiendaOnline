@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TiendaOnline.Application.Common.Interfaces;
 using TiendaOnline.Application.MovimientosStock.Commands;
+using TiendaOnline.Application.Outbox;
 using TiendaOnline.Application.Pedidos.Commands;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Infrastructure.Persistence;
+using TiendaOnline.Infrastructure.Services.Outbox;
 
 namespace TiendaOnline.Infrastructure.Services.Pedidos
 {
@@ -272,6 +274,15 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 pedido.EstadoPago = debeDevolverStock ? EstadoPago.Reembolsado : EstadoPago.Rechazado;
                 pedido.FechaCancelado = DateTime.Now;
 
+                // El reembolso es movimiento de dinero: su evento entra en la misma
+                // transacción que la cancelación. Si la cancelación no tocó plata
+                // (Pendiente/Rechazado), no hay evento: el ledger no mueve nada.
+                var totalCalculado = pedido.DetallesPedido.Sum(d => d.Cantidad * d.PrecioUnitario) + pedido.CostoEnvio;
+                if (reembolsoPorEstaCancelacion)
+                {
+                    OutboxDeEventos.EncolarPagoReembolsado(_context, pedido, totalCalculado, EventosTesoreria.MotivoCancelacion);
+                }
+
                 await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
 
@@ -282,7 +293,6 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 {
                     var nombreCompletoUsuario = string.Join(" ", new[] { pedido.Usuario!.Nombre, pedido.Usuario.Apellido }
                         .Where(x => !string.IsNullOrWhiteSpace(x)));
-                    var totalCalculado = pedido.DetallesPedido.Sum(d => d.Cantidad * d.PrecioUnitario) + pedido.CostoEnvio;
 
                     BackgroundJob.Enqueue<IEmailService>(x => x.EnviarEmailPagoReembolsadoAsync(
                         pedido.Usuario!.Email,

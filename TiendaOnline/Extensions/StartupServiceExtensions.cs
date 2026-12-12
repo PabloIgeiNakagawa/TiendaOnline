@@ -20,6 +20,7 @@ using TiendaOnline.Application.Geo;
 using TiendaOnline.Application.MovimientosStock.Commands;
 using TiendaOnline.Application.MovimientosStock.Queries;
 using TiendaOnline.Application.Ofertas;
+using TiendaOnline.Application.Outbox;
 using TiendaOnline.Application.Payment;
 using TiendaOnline.Application.Pedidos.Commands;
 using TiendaOnline.Application.Pedidos.Queries;
@@ -48,6 +49,7 @@ using Resend;
 using TiendaOnline.Infrastructure.Services.MercadoPago;
 using TiendaOnline.Infrastructure.Services.MovimientosStock;
 using TiendaOnline.Infrastructure.Services.Ofertas;
+using TiendaOnline.Infrastructure.Services.Outbox;
 using TiendaOnline.Infrastructure.Services.Pedidos;
 using TiendaOnline.Infrastructure.Services.Productos;
 using TiendaOnline.Infrastructure.Services.Reportes;
@@ -71,6 +73,7 @@ namespace TiendaOnline.Extensions
             services.Configure<GoogleKeys>(configuration.GetSection("GoogleKeys"));
             services.Configure<GeorefSettings>(configuration.GetSection("Georef"));
             services.Configure<AuditoriaSettings>(configuration.GetSection("Auditoria"));
+            services.Configure<TesoreriaSettings>(configuration.GetSection("Tesoreria"));
             services.Configure<GlobalSettings>(o => o.SiteUrl = configuration["SiteUrl"] ?? "");
 
             // Hangfire
@@ -112,6 +115,14 @@ namespace TiendaOnline.Extensions
             services.AddScoped<IAsignacionRepartidorService, AsignacionRepartidorService>();
             services.AddScoped<IUbicacionRepartidorService, UbicacionRepartidorService>();
             services.AddScoped<IPedidoVencimientoService, PedidoVencimientoService>();
+            // Publicador del outbox hacia Tesorería: job propio, cliente HTTP con
+            // timeout corto para que una URL caída no retenga el lote del minuto.
+            // Se registra el tipo concreto (y la interfaz apunta a él) porque el
+            // filtro [DisableConcurrentExecution] vive en la implementación y
+            // Hangfire lo resuelve por el MethodInfo del job.
+            services.AddHttpClient("Tesoreria", c => c.Timeout = TimeSpan.FromSeconds(15));
+            services.AddScoped<OutboxPublisherService>();
+            services.AddScoped<IOutboxPublisherService>(sp => sp.GetRequiredService<OutboxPublisherService>());
             services.AddScoped<IEnvioQueryService, EnvioQueryService>();
             services.AddScoped<IEnvioCommandService, EnvioCommandService>();
             services.AddScoped<IGeoService, GeoService>();

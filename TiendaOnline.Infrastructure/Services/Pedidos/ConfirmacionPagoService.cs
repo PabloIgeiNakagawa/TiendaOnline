@@ -3,12 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TiendaOnline.Application.Common.Interfaces;
 using TiendaOnline.Application.MovimientosStock.Commands;
+using TiendaOnline.Application.Outbox;
 using TiendaOnline.Application.Payment;
 using TiendaOnline.Application.Pedidos.Commands;
 using TiendaOnline.Application.Pedidos.Common;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Infrastructure.Persistence;
+using TiendaOnline.Infrastructure.Services.Outbox;
 
 namespace TiendaOnline.Infrastructure.Services.Pedidos
 {
@@ -142,6 +144,8 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                         pedido.TransaccionPagoId = infoPago.TransaccionId;
                         resultadoEfectivo = true;
                         tipoEmailAEnviar = "aprobado";
+                        // Evento de dinero para el ledger: mismo commit que la aprobación.
+                        OutboxDeEventos.EncolarPagoAprobado(_context, pedido, subtotal, totalCalculado);
                         break;
 
                     case "rejected":
@@ -221,6 +225,9 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                         pedido.TransaccionPagoId = infoPago.TransaccionId;
                         resultadoEfectivo = true;
                         tipoEmailAEnviar = "reembolsado";
+                        // Devolución que nace en MercadoPago (webhook): contra-asiento
+                        // en el ledger con el mismo EventoId idempotente.
+                        OutboxDeEventos.EncolarPagoReembolsado(_context, pedido, totalCalculado, EventosTesoreria.MotivoDevolucionMp);
                         break;
                 }
 

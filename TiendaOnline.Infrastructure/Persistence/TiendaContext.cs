@@ -110,7 +110,9 @@ namespace TiendaOnline.Infrastructure.Persistence
                 // La ubicación del repartidor se actualiza con cada latido del GPS:
                 // mismo caso, dato efímero sin valor de auditoría. Los favoritos se
                 // togglean desde el catálogo en cada visita: ruido, no un cambio de negocio.
-                if (entry.Entity is Auditoria or CarritoUsuario or UbicacionRepartidor or FavoritoUsuario or CodigoRecuperacion ||
+                // El outbox es una cola de mensajes: su alta y su marca de publicado
+                // las escribe el sistema, no un cambio de negocio que auditar.
+                if (entry.Entity is Auditoria or CarritoUsuario or UbicacionRepartidor or FavoritoUsuario or CodigoRecuperacion or EventoOutbox ||
                     entry.State is EntityState.Detached or EntityState.Unchanged)
                     continue;
                 // Un Modified cuyas únicas columnas tocadas están excluidas (el hash de
@@ -238,6 +240,7 @@ namespace TiendaOnline.Infrastructure.Persistence
         public DbSet<UbicacionRepartidor> UbicacionesRepartidor { get; set; }
         public DbSet<FavoritoUsuario> FavoritosUsuarios { get; set; }
         public DbSet<CodigoRecuperacion> CodigosRecuperacion { get; set; }
+        public DbSet<EventoOutbox> EventosOutbox { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -548,6 +551,29 @@ namespace TiendaOnline.Infrastructure.Persistence
 
                 entity.HasIndex(a => a.Fecha);
                 entity.HasIndex(a => new { a.TablaAfectada, a.EntidadId });
+            });
+
+            // Outbox hacia Tesorería: el EventoId es la clave idempotente del
+            // consumidor (única también acá: un evento no se encola dos veces con
+            // el mismo id). El índice por PublicadoEn cubre el barrido del job.
+            modelBuilder.Entity<EventoOutbox>(entity =>
+            {
+                entity.ToTable("EventosOutbox");
+
+                entity.Property(e => e.Tipo)
+                      .HasMaxLength(EventoOutbox.LargoMaximoTipo)
+                      .IsRequired();
+
+                entity.Property(e => e.Payload)
+                      .IsRequired();
+
+                entity.Property(e => e.UltimoError)
+                      .HasMaxLength(EventoOutbox.LargoMaximoError);
+
+                entity.HasIndex(e => e.EventoId)
+                      .IsUnique();
+
+                entity.HasIndex(e => e.PublicadoEn);
             });
 
             base.OnModelCreating(modelBuilder);

@@ -112,6 +112,24 @@ namespace TiendaOnline.Tests.Persistence
         }
 
         [Fact]
+        public void EventosOutbox_EventoIdUnicoYColaIndexadaPorPublicadoEn()
+        {
+            using var context = _db.CreateContext();
+
+            // El EventoId es la clave idempotente del consumidor: no puede repetirse.
+            var outbox = context.Model.FindEntityType(typeof(EventoOutbox))!;
+            Assert.Equal("EventosOutbox", outbox.GetTableName());
+
+            var unico = Assert.Single(outbox.GetIndexes(), i => i.IsUnique);
+            Assert.Equal(new[] { nameof(EventoOutbox.EventoId) },
+                unico.Properties.Select(p => p.Name));
+
+            // El barrido del publicador filtra por PublicadoEn IS NULL.
+            Assert.Contains(outbox.GetIndexes(),
+                i => !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(new[] { nameof(EventoOutbox.PublicadoEn) }));
+        }
+
+        [Fact]
         public void EstadosDelNegocio_GuardadosComoTexto()
         {
             // Regla única desde EstadosEnTexto: los estados del negocio se guardan

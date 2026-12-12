@@ -4,10 +4,12 @@ using Microsoft.Extensions.Logging;
 using TiendaOnline.Application.AppSettings;
 using TiendaOnline.Application.MovimientosStock.Commands;
 using TiendaOnline.Application.Common.Interfaces;
+using TiendaOnline.Application.Outbox;
 using TiendaOnline.Application.Pedidos.Commands;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Infrastructure.Persistence;
+using TiendaOnline.Infrastructure.Services.Outbox;
 
 namespace TiendaOnline.Infrastructure.Services.Pedidos
 {
@@ -149,9 +151,13 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 pedido.Estado = EstadoPedido.EnPreparacion;
                 pedido.FechaEnPreparacion = DateTime.Now;
 
-                decimal totalCalculado = pedido.DetallesPedido.Sum(d => d.Cantidad * d.PrecioUnitario) + pedido.CostoEnvio;
+                decimal subtotal = pedido.DetallesPedido.Sum(d => d.Cantidad * d.PrecioUnitario);
+                decimal totalCalculado = subtotal + pedido.CostoEnvio;
                 var nombreCompletoUsuario = string.Join(" ", new[] { pedido.Usuario!.Nombre, pedido.Usuario.Apellido }
                     .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+                // Evento de dinero para el ledger: entra al commit junto con la aprobación.
+                OutboxDeEventos.EncolarPagoAprobado(_context, pedido, subtotal, totalCalculado);
 
                 await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);

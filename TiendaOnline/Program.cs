@@ -7,6 +7,7 @@ using TiendaOnline.Health;
 using TiendaOnline.Infrastructure.Persistence;
 using Hangfire;
 using TiendaOnline.Application.Auditoria;
+using TiendaOnline.Infrastructure.Services.Outbox;
 using TiendaOnline.Application.Pedidos.Commands;
 using Microsoft.AspNetCore.DataProtection;
 using Serilog;
@@ -143,6 +144,16 @@ try
         "purgar-auditorias",
         x => x.PurgarAuditoriasAsync(),
         "0 3 1 * *");
+
+    // Outbox de dinero hacia Tesorería: cada minuto empuja lo pendiente. Sin
+    // Tesoreria:BaseUrl configurada el service no hace nada (eventos seguros en la tabla).
+    // El job se registra por el tipo concreto para que el filtro
+    // [DisableConcurrentExecution] de la implementación viaje en el MethodInfo;
+    // la interfaz vive en Application, que no referencia Hangfire.
+    RecurringJob.AddOrUpdate<OutboxPublisherService>(
+        "publicar-eventos-tesoreria",
+        x => x.PublicarPendientesAsync(CancellationToken.None),
+        "* * * * *");
 }
 catch (Exception ex)
 {

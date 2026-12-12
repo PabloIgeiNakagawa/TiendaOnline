@@ -345,6 +345,49 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.ToTable("Direcciones");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.EventoOutbox", b =>
+                {
+                    b.Property<int>("EventoOutboxId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EventoOutboxId"));
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("OcurridoEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("PublicadoEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("UltimoError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("EventoOutboxId");
+
+                    b.HasIndex("EventoId")
+                        .IsUnique();
+
+                    b.HasIndex("PublicadoEn");
+
+                    b.ToTable("EventosOutbox", (string)null);
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.FavoritoUsuario", b =>
                 {
                     b.Property<int>("FavoritoUsuarioId")

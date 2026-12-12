@@ -55,4 +55,14 @@ namespace TiendaOnline.Application.Common.Settings
 
         public int RetencionMeses { get; set; } = RetencionMesesPorDefecto;
     }
+
+    /// <summary>
+    /// Destino del outbox de eventos de dinero. Sin BaseUrl configurada el
+    /// publicador no hace nada y los eventos quedan pendientes en la tabla.
+    /// </summary>
+    public class TesoreriaSettings
+    {
+        public string BaseUrl { get; set; } = string.Empty;
+        public string ApiKey { get; set; } = string.Empty;
+    }
 }
