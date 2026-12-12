@@ -24,8 +24,8 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 * **Backend:** ASP.NET Core 10 (LTS) con C#.
 * **Base de datos:** SQL Server + Entity Framework Core 10 (Code First).
 * **Frontend:** Razor Views + Bootstrap 5.3.3, JavaScript.
-* **Jobs en segundo plano:** Hangfire (emails transaccionales, vencimiento de pedidos y retención de auditoría).
-* **Testing:** xUnit + Moq + SQLite in-memory (464 tests unitarios y de integración) + 5 smoke E2E con Playwright en CI.
+* **Jobs en segundo plano:** Hangfire (emails transaccionales, vencimiento de pedidos, retención de auditoría y outbox hacia Tesorería).
+* **Testing:** xUnit + Moq + SQLite in-memory (482 tests unitarios y de integración) + 5 smoke E2E con Playwright en CI; 108 tests propios de Tesorería.
 * **Integraciones:** MercadoPago (checkout), Google OAuth (login), Cloudinary (imágenes), Resend (emails).
 
 ---
@@ -33,14 +33,14 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 ## Arquitectura y calidad
 * **Service Layer Pattern:** la lógica de negocio vive en servicios inyectados; los controladores quedan delgados (*thin controllers*).
 * **Clean Architecture** en capas: Domain, Application, Infrastructure, Web y Tests.
-* **Tests:** 464 casos (flujo de dinero, carrito, autenticación, favoritos, 2FA, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
+* **Tests:** 482 casos (flujo de dinero, carrito, autenticación, favoritos, 2FA, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
 
 ---
 
 ## CI/CD
 Cada push a `main` ejecuta el pipeline de GitHub Actions (`.github/workflows/publish.yml`):
 
-1. Build del proyecto y corrida de los 464 tests; si fallan, no se publica nada.
+1. Build del proyecto y corrida de los 482 tests; si fallan, no se publica nada.
 2. Publish del proyecto web en Release (win-x86, framework-dependent).
 3. Upload a producción vía Web Deploy; el sitio queda actualizado en menos de 3 minutos.
 
@@ -74,6 +74,12 @@ Para redeployar sin cambiar código: pestaña *Actions* → *Deploy a MonsterASP
 ### Reparto
 * Cola de entregas para el rol Repartidor, con toma/liberación de pedidos y atajos de mapa y WhatsApp.
 * Seguimiento en vivo: el repartidor comparte su GPS y el cliente ve la posición en un mapa Leaflet/OpenStreetMap mientras el pedido está en camino.
+
+### Tesorería (segunda app, en desarrollo)
+* Ledger financiero de doble entrada con asientos inmutables (los reembolsos se registran como contra-asiento) y plan de cuentas propio.
+* Se alimenta por eventos desde la tienda con un outbox transaccional e idempotencia por `EventoId`; no lee la base de la tienda.
+* Conciliación de liquidaciones MercadoPago y extractos bancarios por CSV, más arqueo de caja: importación idempotente por hash, matching por transacción o monto/fecha, estados `Conciliado`/`ConDiferencia`/`Ambiguo` y cuenta de ajuste sugerida (la conciliación no mueve el ledger).
+* API interna protegida por API key (fail-closed) y 108 tests propios sobre SQLite in-memory con `WebApplicationFactory`.
 
 ### Interfaz
 * Tema claro/oscuro persistente en local storage.
