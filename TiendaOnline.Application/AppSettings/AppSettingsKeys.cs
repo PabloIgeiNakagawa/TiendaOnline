@@ -11,7 +11,6 @@ namespace TiendaOnline.Application.AppSettings
         public const string NombreDelSitio = "Diseno:NombreDelSitio";
         public const string LogoUrl = "Diseno:LogoUrl";
         public const string FavIconUrl = "Diseno:FavIconUrl";
-        public const string ColorPrimary = "Diseno:ColorPrimary";
         public const string FuenteTitulo = "Diseno:FuenteTitulo";
         public const string FuenteBody = "Diseno:FuenteBody";
 

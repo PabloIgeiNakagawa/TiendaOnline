@@ -12,8 +12,6 @@
         public IFormFile? LogoFile { get; set; }
         public IFormFile? FavIconFile { get; set; }
 
-        public string ColorPrimary { get; set; } = "#000000";
-
         public string FuenteTitulo { get; set; } = "Arial";
         public string FuenteBody { get; set; } = "Arial";
     }

@@ -12,7 +12,7 @@ namespace TiendaOnline.Tests.Integration
     /// <summary>
     /// Guardar la apariencia de punta a punta: si la subida a Cloudinary falla o no
     /// devuelve URL, el logo vigente no se pisa y el admin recibe el aviso. El resto
-    /// de los cambios sí se guarda (nombre, colores, fuentes).
+    /// de los cambios sí se guarda (nombre, fuentes).
     /// </summary>
     [Collection("Integracion")] // un host por vez: los hosts comparten App_Data/Serilog del proceso
     public class EsteticaIntegrationTests : IClassFixture<TestApp>
@@ -48,7 +48,6 @@ namespace TiendaOnline.Tests.Integration
                 { new StringContent("Tienda Test"), "NombreDelSitio" },
                 { new StringContent(LogoVigente), "LogoUrl" },
                 { new StringContent(FaviconVigente), "FavIconUrl" },
-                { new StringContent("#0d6efd"), "ColorPrimary" },
                 { new StringContent("Inter"), "FuenteTitulo" },
                 { new StringContent("Inter"), "FuenteBody" },
                 { new StringContent(token), "__RequestVerificationToken" }

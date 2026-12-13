@@ -75,7 +75,6 @@ namespace TiendaOnline.Features.AppSettings
                 NombreDelSitio = _appSettingsService.GetValue(AppSettingsKeys.NombreDelSitio),
                 LogoUrl = _appSettingsService.GetValue(AppSettingsKeys.LogoUrl),
                 FavIconUrl = _appSettingsService.GetValue(AppSettingsKeys.FavIconUrl),
-                ColorPrimary = _appSettingsService.GetValue(AppSettingsKeys.ColorPrimary, "#0d6efd"),
                 FuenteTitulo = _appSettingsService.GetValue(AppSettingsKeys.FuenteTitulo, "Poppins"),
                 FuenteBody = _appSettingsService.GetValue(AppSettingsKeys.FuenteBody, "Roboto")
             };
@@ -108,7 +107,6 @@ namespace TiendaOnline.Features.AppSettings
                 new() { Key = AppSettingsKeys.NombreDelSitio, Value = model.NombreDelSitio, Group = "Estetica" },
                 new() { Key = AppSettingsKeys.LogoUrl, Value = logoUrl, Group = "Estetica" },
                 new() { Key = AppSettingsKeys.FavIconUrl, Value = favIconUrl, Group = "Estetica" },
-                new() { Key = AppSettingsKeys.ColorPrimary, Value = model.ColorPrimary, Group = "Estetica" },
                 new() { Key = AppSettingsKeys.FuenteTitulo, Value = model.FuenteTitulo, Group = "Estetica" },
                 new() { Key = AppSettingsKeys.FuenteBody, Value = model.FuenteBody, Group = "Estetica" }
             };

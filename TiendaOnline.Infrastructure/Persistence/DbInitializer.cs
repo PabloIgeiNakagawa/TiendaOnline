@@ -37,7 +37,6 @@ namespace TiendaOnline.Infrastructure.Persistence
                 new AppSetting { Key = AppSettingsKeys.NombreDelSitio, Group = "Estetica", IsSensitive = false, Description = "Nombre público del sitio o tienda.", Type = "text", LastModified = null },
                 new AppSetting { Key = AppSettingsKeys.LogoUrl, Group = "Estetica", IsSensitive = false, Description = "URL del logo principal del sitio.", Type = "url", LastModified = null },
                 new AppSetting { Key = AppSettingsKeys.FavIconUrl, Group = "Estetica", IsSensitive = false, Description = "URL del favicon del sitio.", Type = "url", LastModified = null },
-                new AppSetting { Key = AppSettingsKeys.ColorPrimary, Group = "Estetica", IsSensitive = false, Description = "Color primario para la interfaz.", Type = "color", LastModified = null },
                 new AppSetting { Key = AppSettingsKeys.FuenteTitulo, Group = "Estetica", IsSensitive = false, Description = "Fuente tipográfica utilizada para títulos.", Type = "select", LastModified = null },
                 new AppSetting { Key = AppSettingsKeys.FuenteBody, Group = "Estetica", IsSensitive = false, Description = "Fuente tipográfica utilizada para el cuerpo del contenido.", Type = "select", LastModified = null },
 
