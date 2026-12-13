@@ -1,0 +1,268 @@
+<section class="encabezado">
+  <div>
+    <h1>Conciliación</h1>
+    <p>Importar no concilia: el lote se revisa y el matching es un paso explícito.</p>
+  </div>
+  <button mat-flat-button (click)="conciliar()" [disabled]="conciliando() || cargando()">
+    @if (conciliando()) {
+      <mat-spinner diameter="18" />
+    } @else {
+      <mat-icon>rule</mat-icon>
+    }
+    Conciliar pendientes
+  </button>
+</section>
+
+@if (cargando()) {
+  <div class="cargando">
+    <mat-spinner diameter="32" />
+    <span>Leyendo la conciliación…</span>
+  </div>
+} @else if (fallo()) {
+  <div class="error-caja">
+    <mat-icon>error_outline</mat-icon>
+    <span>{{ fallo() }}</span>
+    <button mat-stroked-button (click)="cargar()">Reintentar</button>
+  </div>
+} @else {
+  <div class="chips-resumen">
+    <span class="chip chip-pendiente">Pendientes {{ resumen()?.pendientes ?? 0 }}</span>
+    <span class="chip chip-ok">Conciliados {{ resumen()?.conciliados ?? 0 }}</span>
+    <span class="chip chip-alerta">Con diferencia {{ resumen()?.conDiferencia ?? 0 }}</span>
+    <span class="chip chip-ambiguo">Ambiguos {{ resumen()?.ambiguos ?? 0 }}</span>
+    <span class="chip chip-tipo"> Diferencias: {{ resumen()?.totalDiferencias | moneda }} </span>
+  </div>
+
+  <div class="grilla dos">
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Importar extracto</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <form class="pila" (ngSubmit)="importar()">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Formato del archivo</mat-label>
+            <mat-select name="formato" [(ngModel)]="formato">
+              <mat-option value="mercadoPago">MercadoPago (liquidaciones)</mat-option>
+              <mat-option value="banco">Banco (transferencias)</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <div class="selector-archivo">
+            <input
+              #inputArchivo
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              (change)="elegirArchivo($event)"
+            />
+            <button mat-stroked-button type="button" (click)="inputArchivo.click()">
+              <mat-icon>upload_file</mat-icon>
+              Elegir CSV
+            </button>
+            <span class="nombre-archivo">{{ archivo?.name ?? 'Ningún archivo elegido' }}</span>
+          </div>
+
+          <button mat-flat-button type="submit" [disabled]="!archivo || importando()">
+            @if (importando()) {
+              <mat-spinner diameter="18" />
+            } @else {
+              <mat-icon>publish</mat-icon>
+            }
+            Importar lote
+          </button>
+        </form>
+
+        @if (resultadoImport(); as resultado) {
+          @if (resultado.errores.length > 0) {
+            <div class="resultado resultado-error">
+              <strong>El lote no se importó: {{ resultado.errores.length }} error(es).</strong>
+              <ul>
+                @for (err of resultado.errores; track $index) {
+                  <li>Línea {{ err.linea }}: {{ err.detalle }}</li>
+                }
+              </ul>
+            </div>
+          } @else {
+            <div class="resultado" [class.resultado-error]="!resultado.importado">
+              <strong>
+                {{ resultado.archivoDuplicado ? 'Archivo ya importado' : 'Lote importado' }}
+              </strong>
+              <span>
+                Leídas {{ resultado.filasLeidas }} · importadas {{ resultado.filasImportadas }} ·
+                duplicadas {{ resultado.filasDuplicadas }}
+              </span>
+            </div>
+          }
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Arqueo de caja</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <form class="pila" (ngSubmit)="registrarArqueo()">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Fecha del arqueo</mat-label>
+            <input matInput type="date" name="arqueoFecha" [(ngModel)]="arqueoFecha" required />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Monto contado</mat-label>
+            <input
+              matInput
+              type="number"
+              step="0.01"
+              min="0"
+              name="arqueoMonto"
+              [(ngModel)]="arqueoMonto"
+              required
+            />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Observación (opcional)</mat-label>
+            <textarea
+              matInput
+              name="arqueoObservacion"
+              rows="2"
+              [(ngModel)]="arqueoObservacion"
+            ></textarea>
+          </mat-form-field>
+
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="!arqueoFecha || arqueoMonto == null || registrandoArqueo()"
+          >
+            @if (registrandoArqueo()) {
+              <mat-spinner diameter="18" />
+            } @else {
+              <mat-icon>point_of_sale</mat-icon>
+            }
+            Registrar arqueo
+          </button>
+        </form>
+
+        @if (resultadoArqueo(); as resultado) {
+          <div class="resultado" [class.resultado-error]="!resultado.conciliado">
+            <strong>
+              {{ resultado.conciliado ? 'Caja conciliada' : 'Diferencia de caja detectada' }}
+            </strong>
+            <span>
+              Esperado {{ resultado.saldoEsperado | moneda }} · contado
+              {{ resultado.montoContado | moneda }} · diferencia
+              {{ resultado.diferencia | moneda }}
+              @if (resultado.cuentaSugerida) {
+                · sugerida {{ resultado.cuentaSugerida }}
+              }
+            </span>
+          </div>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  @if (resultadoConciliacion(); as resultado) {
+    <div class="resultado resultado-matching">
+      <strong>Último matching</strong>
+      <span>
+        {{ resultado.conciliados }} conciliados · {{ resultado.conDiferencia }} con diferencia ·
+        {{ resultado.ambiguos }} ambiguos · {{ resultado.sinMatch }} sin match
+      </span>
+    </div>
+  }
+
+  <mat-card class="tarjeta-bloque">
+    <mat-card-header>
+      <mat-card-title>Movimientos externos</mat-card-title>
+      <mat-card-subtitle
+        >Últimos movimientos importados o registrados por arqueo.</mat-card-subtitle
+      >
+    </mat-card-header>
+    <mat-card-content>
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Origen</th>
+            <th>Referencia</th>
+            <th class="der">Monto</th>
+            <th class="der">Esperado</th>
+            <th class="der">Diferencia</th>
+            <th>Estado</th>
+            <th>Cuenta sugerida</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (movimiento of resumen()?.movimientos ?? []; track movimiento.movimientoExternoId) {
+            <tr>
+              <td class="ahora">{{ movimiento.fecha | fecha }}</td>
+              <td>{{ movimiento.origen }}</td>
+              <td class="mono">{{ movimiento.referenciaExterna ?? '—' }}</td>
+              <td class="der numero">{{ movimiento.monto | moneda }}</td>
+              <td class="der numero">{{ movimiento.montoEsperado | moneda }}</td>
+              <td
+                class="der numero"
+                [class.negativo]="(movimiento.diferencia ?? 0) < 0"
+                [class.positivo]="(movimiento.diferencia ?? 0) > 0"
+              >
+                {{ movimiento.diferencia | moneda }}
+              </td>
+              <td>
+                <span [class]="claseEstado(movimiento.estado)">{{
+                  etiquetaEstado(movimiento.estado)
+                }}</span>
+              </td>
+              <td class="mono">{{ movimiento.cuentaSugerida ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="vacio">
+                No hay movimientos externos: importá un extracto o registrá un arqueo.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card class="tarjeta-bloque">
+    <mat-card-header>
+      <mat-card-title>Lotes importados</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Importado</th>
+            <th>Formato</th>
+            <th>Archivo</th>
+            <th class="der">Leídas</th>
+            <th class="der">Importadas</th>
+            <th class="der">Duplicadas</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (lote of resumen()?.importaciones ?? []; track lote.importacionId) {
+            <tr>
+              <td class="ahora">{{ lote.importadoEn | fechaHora }}</td>
+              <td>{{ lote.formato }}</td>
+              <td>{{ lote.nombreArchivo }}</td>
+              <td class="der numero">{{ lote.filasLeidas }}</td>
+              <td class="der numero">{{ lote.filasImportadas }}</td>
+              <td class="der numero">{{ lote.filasDuplicadas }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="vacio">Sin importaciones todavía.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </mat-card-content>
+  </mat-card>
+}

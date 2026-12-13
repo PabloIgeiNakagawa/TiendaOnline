@@ -1,0 +1,41 @@
+<mat-toolbar class="barra">
+  <span class="marca">
+    <mat-icon>account_balance</mat-icon>
+    <span class="marca-texto">
+      <strong>Tesorería</strong>
+      <small>TechStore</small>
+    </span>
+  </span>
+
+  <nav class="navegacion">
+    <a
+      mat-button
+      routerLink="/"
+      [routerLinkActiveOptions]="{ exact: true }"
+      routerLinkActive="activo"
+    >
+      Panel
+    </a>
+    <a mat-button routerLink="/libro" routerLinkActive="activo">Libro mayor</a>
+    <a mat-button routerLink="/conciliacion" routerLinkActive="activo">Conciliación</a>
+    <a mat-button routerLink="/balance" routerLinkActive="activo">Balance</a>
+  </nav>
+
+  <span class="espacio"></span>
+
+  <span class="usuario">
+    <mat-icon>person</mat-icon>
+    <span class="usuario-texto">
+      <strong>{{ auth.usuario()?.nombre }}</strong>
+      <small>{{ auth.usuario()?.rol }}</small>
+    </span>
+  </span>
+
+  <button mat-icon-button matTooltip="Cerrar sesión" aria-label="Cerrar sesión" (click)="salir()">
+    <mat-icon>logout</mat-icon>
+  </button>
+</mat-toolbar>
+
+<main class="contenido">
+  <router-outlet />
+</main>

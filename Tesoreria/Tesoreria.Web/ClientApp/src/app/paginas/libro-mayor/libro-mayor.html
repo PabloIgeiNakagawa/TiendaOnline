@@ -1,0 +1,87 @@
+<section class="encabezado">
+  <div>
+    <h1>Libro mayor</h1>
+    <p>Cada asiento es inmutable: un reembolso es un contra-asiento, nunca una edición.</p>
+  </div>
+  <button mat-stroked-button (click)="cargar()" [disabled]="cargando()">
+    <mat-icon>refresh</mat-icon>
+    Actualizar
+  </button>
+</section>
+
+<mat-card class="filtros">
+  <mat-card-content>
+    <form class="fila-filtros" (ngSubmit)="cargar()">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Desde</mat-label>
+        <input matInput type="date" name="desde" [(ngModel)]="desde" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Hasta</mat-label>
+        <input matInput type="date" name="hasta" [(ngModel)]="hasta" />
+      </mat-form-field>
+
+      <button mat-flat-button type="submit" [disabled]="cargando()">
+        <mat-icon>search</mat-icon>
+        Buscar
+      </button>
+      <button mat-button type="button" (click)="limpiar()">Limpiar</button>
+    </form>
+  </mat-card-content>
+</mat-card>
+
+@if (cargando()) {
+  <div class="cargando">
+    <mat-spinner diameter="32" />
+    <span>Leyendo asientos…</span>
+  </div>
+} @else if (fallo()) {
+  <div class="error-caja">
+    <mat-icon>error_outline</mat-icon>
+    <span>{{ fallo() }}</span>
+    <button mat-stroked-button (click)="cargar()">Reintentar</button>
+  </div>
+} @else {
+  <div class="barra-resumen">
+    <span>{{ asientos().length }} asientos en el período</span>
+    <span class="numero">Movido: {{ totalListado() | moneda }}</span>
+  </div>
+
+  <mat-card>
+    <mat-card-content>
+      <table class="tabla tabla-clicable">
+        <thead>
+          <tr>
+            <th class="nro">#</th>
+            <th>Fecha</th>
+            <th>Descripción</th>
+            <th>Origen</th>
+            <th class="der">Líneas</th>
+            <th class="der">Total</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (asiento of asientos(); track asiento.asientoId) {
+            <tr (click)="abrir(asiento)">
+              <td class="mono">{{ asiento.asientoId }}</td>
+              <td class="ahora">{{ asiento.fecha | fecha }}</td>
+              <td>{{ asiento.descripcion }}</td>
+              <td>
+                <span class="chip chip-origen">{{ etiquetaOrigen(asiento.origen) }}</span>
+              </td>
+              <td class="der numero">{{ asiento.cantidadLineas }}</td>
+              <td class="der numero">{{ asiento.total | moneda }}</td>
+              <td class="der"><mat-icon class="chevron">chevron_right</mat-icon></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="vacio">No hay asientos para los filtros elegidos.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </mat-card-content>
+  </mat-card>
+}

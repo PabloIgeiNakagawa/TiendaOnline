@@ -1,0 +1,81 @@
+<section class="encabezado">
+  <div>
+    <h1>Balance</h1>
+    <p>Saldos por cuenta del libro de doble entrada, de la primera a la última transacción.</p>
+  </div>
+  <button mat-stroked-button (click)="cargar()" [disabled]="cargando()">
+    <mat-icon>refresh</mat-icon>
+    Actualizar
+  </button>
+</section>
+
+@if (cargando()) {
+  <div class="cargando">
+    <mat-spinner diameter="32" />
+    <span>Calculando saldos…</span>
+  </div>
+} @else if (fallo()) {
+  <div class="error-caja">
+    <mat-icon>error_outline</mat-icon>
+    <span>{{ fallo() }}</span>
+    <button mat-stroked-button (click)="cargar()">Reintentar</button>
+  </div>
+} @else {
+  <div class="aviso" [class.aviso-ok]="cuadrado()" [class.aviso-alerta]="!cuadrado()">
+    <mat-icon>{{ cuadrado() ? 'verified' : 'report' }}</mat-icon>
+    @if (cuadrado()) {
+      <span>El libro cuadra: débitos y créditos coinciden al centavo.</span>
+    } @else {
+      <span>El libro está descuadrado. Revisar los asientos antes de operar.</span>
+    }
+  </div>
+
+  <mat-card>
+    <mat-card-content>
+      <table class="tabla tabla-balance">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Cuenta</th>
+            <th>Tipo</th>
+            <th class="der">Debe</th>
+            <th class="der">Haber</th>
+            <th class="der">Saldo</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (cuenta of balance()?.cuentas ?? []; track cuenta.codigo) {
+            <tr>
+              <td class="mono">{{ cuenta.codigo }}</td>
+              <td>{{ cuenta.nombre }}</td>
+              <td>
+                <span class="chip chip-tipo">{{ cuenta.tipo }}</span>
+              </td>
+              <td class="der numero">{{ cuenta.debe | moneda }}</td>
+              <td class="der numero">{{ cuenta.haber | moneda }}</td>
+              <td
+                class="der numero"
+                [class.negativo]="cuenta.saldo < 0"
+                [class.positivo]="cuenta.saldo > 0"
+              >
+                {{ cuenta.saldo | moneda }}
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="vacio">Sin cuentas en el plan.</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">Totales</td>
+            <td class="der numero">{{ balance()?.totalDebe | moneda }}</td>
+            <td class="der numero">{{ balance()?.totalHaber | moneda }}</td>
+            <td class="der numero"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </mat-card-content>
+  </mat-card>
+}

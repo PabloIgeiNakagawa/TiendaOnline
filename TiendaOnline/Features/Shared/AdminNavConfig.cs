@@ -19,7 +19,8 @@ namespace TiendaOnline.Features.Shared
         {
             new() { Controller = "AdminPedidos", Action = "Listado", Icon = "bi-cart-check", Text = "Pedidos" },
             new() { Controller = "AdminAuditorias", Action = "Logs", Icon = "bi-shield-check", Text = "Auditoría" },
-            new() { Controller = "MovimientosStock", Action = "Movimientos", Icon = "bi-arrow-left-right", Text = "Stock" }
+            new() { Controller = "MovimientosStock", Action = "Movimientos", Icon = "bi-arrow-left-right", Text = "Stock" },
+            new() { Controller = "Tesoreria", Action = "Index", Icon = "bi-bank", Text = "Tesorería" }
         };
 
         public static List<AdminNavLink> Configuracion => new()

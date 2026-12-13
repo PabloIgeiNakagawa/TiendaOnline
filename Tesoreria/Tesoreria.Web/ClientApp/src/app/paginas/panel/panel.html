@@ -1,0 +1,144 @@
+<section class="encabezado">
+  <div>
+    <h1>Panel</h1>
+    <p>La foto del libro mayor y la conciliación en este momento.</p>
+  </div>
+  <span class="sello">
+    <mat-icon>schedule</mat-icon>
+    {{ hoy | fechaHora }}
+  </span>
+</section>
+
+@if (cargando()) {
+  <div class="cargando">
+    <mat-spinner diameter="32" />
+    <span>Leyendo el libro…</span>
+  </div>
+} @else if (fallo()) {
+  <div class="error-caja">
+    <mat-icon>error_outline</mat-icon>
+    <span>{{ fallo() }}</span>
+    <button mat-stroked-button (click)="cargar()">Reintentar</button>
+  </div>
+} @else {
+  <div class="tiles">
+    <mat-card class="tile">
+      <span class="tile-etiqueta">Total débitos</span>
+      <span class="tile-valor numero">{{ balance()?.totalDebe | moneda }}</span>
+      <span class="tile-pie">
+        @if (cuadrado()) {
+          <mat-icon class="ok">task_alt</mat-icon> Libro cuadrado
+        } @else {
+          <mat-icon class="alerta">warning</mat-icon> Descuadre detectado
+        }
+      </span>
+    </mat-card>
+
+    <mat-card class="tile">
+      <span class="tile-etiqueta">Total créditos</span>
+      <span class="tile-valor numero">{{ balance()?.totalHaber | moneda }}</span>
+      <span class="tile-pie">{{ balance()?.cuentas?.length ?? 0 }} cuentas en el plan</span>
+    </mat-card>
+
+    <mat-card class="tile">
+      <span class="tile-etiqueta">Pendientes de conciliar</span>
+      <span class="tile-valor numero">
+        {{ (conciliacion()?.pendientes ?? 0) + (conciliacion()?.ambiguos ?? 0) }}
+      </span>
+      <span class="tile-pie">
+        {{ conciliacion()?.ambiguos ?? 0 }} ambiguos · {{ conciliacion()?.conDiferencia ?? 0 }} con
+        diferencia
+      </span>
+    </mat-card>
+
+    <mat-card class="tile">
+      <span class="tile-etiqueta">Diferencias acumuladas</span>
+      <span class="tile-valor numero">{{ conciliacion()?.totalDiferencias | moneda }}</span>
+      <span class="tile-pie">Sugeridas a cuentas 5.1 / 5.2</span>
+    </mat-card>
+  </div>
+
+  <div class="grilla">
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Últimos asientos</mat-card-title>
+        <div class="acciones">
+          <a mat-button routerLink="/libro"> Ver libro <mat-icon>arrow_forward</mat-icon> </a>
+        </div>
+      </mat-card-header>
+      <mat-card-content>
+        @if (asientos().length === 0) {
+          <p class="vacio">
+            Todavía no hay asientos: el primer pago aprobado de la tienda los crea.
+          </p>
+        } @else {
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Descripción</th>
+                <th>Origen</th>
+                <th class="der">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (asiento of asientos(); track asiento.asientoId) {
+                <tr>
+                  <td class="ahora">{{ asiento.fecha | fecha }}</td>
+                  <td>{{ asiento.descripcion }}</td>
+                  <td>
+                    <span class="chip chip-origen">{{ etiquetaOrigen(asiento.origen) }}</span>
+                  </td>
+                  <td class="der numero">{{ asiento.total | moneda }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Conciliación</mat-card-title>
+        <div class="acciones">
+          <a mat-button routerLink="/conciliacion"> Abrir <mat-icon>arrow_forward</mat-icon> </a>
+        </div>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="chips-resumen">
+          <span class="chip chip-pendiente">Pendientes {{ conciliacion()?.pendientes ?? 0 }}</span>
+          <span class="chip chip-ok">Conciliados {{ conciliacion()?.conciliados ?? 0 }}</span>
+          <span class="chip chip-alerta">
+            Con diferencia {{ conciliacion()?.conDiferencia ?? 0 }}
+          </span>
+          <span class="chip chip-ambiguo">Ambiguos {{ conciliacion()?.ambiguos ?? 0 }}</span>
+        </div>
+
+        <h3 class="subtitulo">Últimos lotes importados</h3>
+        @if ((conciliacion()?.importaciones?.length ?? 0) === 0) {
+          <p class="vacio">Sin importaciones todavía.</p>
+        } @else {
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Archivo</th>
+                <th class="der">Filas</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (lote of conciliacion()?.importaciones ?? []; track lote.importacionId) {
+                <tr>
+                  <td class="ahora">{{ lote.importadoEn | fechaHora }}</td>
+                  <td>{{ lote.nombreArchivo }}</td>
+                  <td class="der numero">{{ lote.filasImportadas }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+}

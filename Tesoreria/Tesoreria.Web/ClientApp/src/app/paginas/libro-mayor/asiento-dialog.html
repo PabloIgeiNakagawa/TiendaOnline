@@ -1,0 +1,80 @@
+<h2 mat-dialog-title>Asiento #{{ data.asientoId }}</h2>
+
+<mat-dialog-content>
+  @if (error()) {
+    <div class="error-caja">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ error() }}</span>
+    </div>
+  } @else if (!asiento()) {
+    <div class="cargando">
+      <mat-spinner diameter="28" />
+      <span>Leyendo asiento…</span>
+    </div>
+  } @else {
+    <div class="meta">
+      <div>
+        <span class="etiqueta">Fecha</span>
+        <span>{{ asiento()!.fecha | fecha }}</span>
+      </div>
+      <div>
+        <span class="etiqueta">Origen</span>
+        <span class="chip chip-origen">{{ etiquetaOrigen(asiento()!.origen) }}</span>
+      </div>
+      <div class="ancho">
+        <span class="etiqueta">Descripción</span>
+        <span>{{ asiento()!.descripcion }}</span>
+      </div>
+      @if (asiento()!.referenciaExterna) {
+        <div>
+          <span class="etiqueta">Referencia externa</span>
+          <span class="mono">{{ asiento()!.referenciaExterna }}</span>
+        </div>
+      }
+      @if (asiento()!.creadoPor) {
+        <div>
+          <span class="etiqueta">Creado por</span>
+          <span>{{ asiento()!.creadoPor }}</span>
+        </div>
+      }
+    </div>
+
+    <table class="tabla">
+      <thead>
+        <tr>
+          <th>Cuenta</th>
+          <th class="der">Debe</th>
+          <th class="der">Haber</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (linea of asiento()!.lineas; track $index) {
+          <tr>
+            <td>
+              <span class="mono">{{ linea.cuentaCodigo }}</span>
+              {{ linea.cuentaNombre }}
+            </td>
+            <td class="der numero">{{ linea.debe | moneda }}</td>
+            <td class="der numero">{{ linea.haber | moneda }}</td>
+          </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Totales</td>
+          <td class="der numero">{{ asiento()!.totalDebe | moneda }}</td>
+          <td class="der numero">{{ asiento()!.totalHaber | moneda }}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="verificacion" [class.ok]="cuadra()" [class.alerta]="!cuadra()">
+      <mat-icon>{{ cuadra() ? 'verified' : 'report' }}</mat-icon>
+      <span>{{ cuadra() ? 'Debe y haber coinciden.' : 'El asiento no cuadra.' }}</span>
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cerrar</button>
+</mat-dialog-actions>

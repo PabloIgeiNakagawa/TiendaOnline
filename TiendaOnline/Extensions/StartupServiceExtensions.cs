@@ -28,6 +28,7 @@ using TiendaOnline.Application.Productos.Commands;
 using TiendaOnline.Application.Productos.Queries;
 using TiendaOnline.Application.Reportes;
 using TiendaOnline.Application.Seguridad;
+using TiendaOnline.Application.Tesoreria;
 using TiendaOnline.Application.Usuarios.Commands;
 using TiendaOnline.Application.Usuarios.Queries;
 using TiendaOnline.Domain.Entities;
@@ -53,6 +54,7 @@ using TiendaOnline.Infrastructure.Services.Outbox;
 using TiendaOnline.Infrastructure.Services.Pedidos;
 using TiendaOnline.Infrastructure.Services.Productos;
 using TiendaOnline.Infrastructure.Services.Reportes;
+using TiendaOnline.Infrastructure.Services.Tesoreria;
 using TiendaOnline.Infrastructure.Services.Usuarios;
 
 namespace TiendaOnline.Extensions
@@ -123,6 +125,8 @@ namespace TiendaOnline.Extensions
             services.AddHttpClient("Tesoreria", c => c.Timeout = TimeSpan.FromSeconds(15));
             services.AddScoped<OutboxPublisherService>();
             services.AddScoped<IOutboxPublisherService>(sp => sp.GetRequiredService<OutboxPublisherService>());
+            // SSO del backoffice: misma clave compartida del outbox, sin secreto extra.
+            services.AddScoped<ITesoreriaSsoService, TesoreriaSsoService>();
             services.AddScoped<IEnvioQueryService, EnvioQueryService>();
             services.AddScoped<IEnvioCommandService, EnvioCommandService>();
             services.AddScoped<IGeoService, GeoService>();

@@ -20,3 +20,7 @@ obj/
 
 # Librerías client-side: se restauran con libman (TiendaOnline/libman.json), no van al repo
 TiendaOnline/wwwroot/lib/
+
+# Front Angular de Tesorería: dependencias, caché de build y salida compilada
+node_modules/
+Tesoreria/Tesoreria.Web/wwwroot/

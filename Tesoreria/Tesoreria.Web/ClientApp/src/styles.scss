@@ -1,0 +1,487 @@
+// Tema de Angular Material (M3) + estilos del backoffice.
+@use '@angular/material' as mat;
+
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+body {
+  color-scheme: light;
+  background-color: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Encabezados de página ---------- */
+
+.encabezado {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.9rem;
+    max-width: 60ch;
+  }
+}
+
+.sello {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8rem;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* ---------- Tarjetas y grillas ---------- */
+
+mat-card {
+  border: 1px solid var(--mat-sys-outline-variant);
+  box-shadow: none !important;
+}
+
+/* Las tablas anchas (libro, conciliación) scrollean dentro de la card en
+   pantallas chicas en vez de recortar columnas. Solo cards cuyo hijo directo es
+   una tabla: en las de formularios, overflow-x también clipearía las etiquetas
+   flotantes de los mat-form-field. */
+mat-card-content:has(> .tabla) {
+  overflow-x: auto;
+}
+
+mat-card-header + mat-card-content {
+  /* El primer mat-form-field de una card arranca pegado al header y su etiqueta
+     flotante (que sobresale del borde del campo) quedaría tapada por el título. */
+  padding-top: 0.75rem;
+}
+
+mat-card-title {
+  font-size: 1.05rem !important;
+}
+
+mat-card-header {
+  .acciones {
+    margin-left: auto;
+    align-self: center;
+  }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.tile {
+  mat-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+}
+
+.tile-etiqueta {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.tile-valor {
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+
+.tile-pie {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+
+    &.ok {
+      color: #1a7f37;
+    }
+
+    &.alerta {
+      color: var(--mat-sys-error);
+    }
+  }
+}
+
+.grilla {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 1rem;
+  align-items: start;
+
+  &.dos {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.tarjeta-bloque {
+  display: block;
+  margin-top: 1rem;
+}
+
+@media (max-width: 980px) {
+  .grilla,
+  .grilla.dos {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Chips de estado ---------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.12rem 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.chip-ok {
+  background: #e3f3e6;
+  color: #17662f;
+}
+
+.chip-alerta {
+  background: #fdecd3;
+  color: #8a4b00;
+}
+
+.chip-ambiguo {
+  background: #f1e5f7;
+  color: #6a1b9a;
+}
+
+.chip-pendiente {
+  background: #e8eaed;
+  color: #44474e;
+}
+
+.chip-origen {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.chip-tipo {
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.chips-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+/* ---------- Tablas ---------- */
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+
+  th {
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface-variant);
+    padding: 0.5rem 0.5rem 0.45rem;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.6rem 0.5rem;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    vertical-align: middle;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  tbody tr:hover {
+    background: var(--mat-sys-surface-container-low);
+  }
+
+  tfoot td {
+    font-weight: 600;
+    border-top: 2px solid var(--mat-sys-outline-variant);
+    border-bottom: none;
+    padding-top: 0.65rem;
+  }
+
+  .der {
+    text-align: right;
+  }
+
+  .nro {
+    width: 3rem;
+  }
+}
+
+.tabla-clicable tbody tr {
+  cursor: pointer;
+}
+
+.tabla-balance td {
+  padding-block: 0.7rem;
+}
+
+.chevron {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.numero {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.82em;
+}
+
+.negativo {
+  color: var(--mat-sys-error);
+}
+
+.positivo {
+  color: #17662f;
+}
+
+.vacio {
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+  padding: 1.5rem 0.5rem !important;
+}
+
+.subtitulo {
+  margin: 1.1rem 0 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.barra-resumen {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 0 0 0.75rem;
+  font-size: 0.82rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* ---------- Estados de carga y error ---------- */
+
+.cargando {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error-caja {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 0.75rem;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.aviso-ok {
+  background: #e3f3e6;
+  color: #17662f;
+}
+
+.aviso-alerta {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+/* ---------- Formularios ---------- */
+
+.fila-filtros {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+
+  mat-form-field {
+    width: 170px;
+  }
+}
+
+.pila {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.selector-archivo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.nombre-archivo {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.6rem;
+  background: #e3f3e6;
+  color: #17662f;
+  font-size: 0.85rem;
+
+  ul {
+    margin: 0.35rem 0 0;
+    padding-left: 1.2rem;
+  }
+}
+
+.resultado-error {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.resultado-matching {
+  margin: 1rem 0;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+/* ---------- Diálogo de asiento ---------- */
+
+.meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.25rem;
+
+  .ancho {
+    grid-column: 1 / -1;
+  }
+
+  .etiqueta {
+    display: block;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface-variant);
+    margin-bottom: 0.15rem;
+  }
+}
+
+.verificacion {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-size: 0.85rem;
+
+  &.ok {
+    color: #17662f;
+  }
+
+  &.alerta {
+    color: var(--mat-sys-error);
+  }
+}
+
+/* ---------- Snackbars ---------- */
+
+.snack-error {
+  --mat-snack-bar-button-color: #ffb4ab;
+  --mdc-snackbar-container-color: var(--mat-sys-inverse-surface);
+}
+
+html {
+  scrollbar-gutter: stable;
+}

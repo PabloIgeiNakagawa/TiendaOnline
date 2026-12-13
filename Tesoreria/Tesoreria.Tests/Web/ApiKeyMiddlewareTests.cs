@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Tesoreria.Application.Common;
@@ -81,6 +82,20 @@ namespace Tesoreria.Tests.Web
         {
             var (sut, llamado) = Construir(Clave);
             var context = Contexto("/api/eventos", Clave);
+
+            await sut.InvokeAsync(context);
+
+            Assert.True(llamado[0]);
+            Assert.NotEqual(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
+        }
+
+        [Fact]
+        public async Task Api_ConCookieDelBackoffice_PasaSinClave()
+        {
+            var (sut, llamado) = Construir(Clave);
+            var context = Contexto("/api/balance");
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                new[] { new Claim(ClaimTypes.Name, "Pablo") }, "CookieAuth"));
 
             await sut.InvokeAsync(context);
 
