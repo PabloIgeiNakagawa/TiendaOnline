@@ -77,7 +77,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
                 .Include(p => p.Imagenes)
                 .Include(p => p.Caracteristicas)
                 .FirstOrDefaultAsync(p => p.ProductoId == dto.ProductoId, ct);
-            if (producto == null) throw new KeyNotFoundException("Producto no encontrado.");
+            if (producto == null) throw new ProductoNoEncontradoException("El producto indicado no existe.");
 
             // El tope de imágenes se valida antes de tocar Cloudinary: sumar una
             // extra de más no puede borrar la principal vigente.
@@ -225,7 +225,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
         public async Task DarAltaProductoAsync(int productoId, CancellationToken ct = default)
         {
             var producto = await _context.Productos.FindAsync(productoId, ct);
-            if (producto == null) throw new Exception("Producto no encontrado.");
+            if (producto == null) throw new ProductoNoEncontradoException("El producto indicado no existe.");
 
             var estadoAnterior = new { producto.ProductoId, producto.Nombre, producto.Activo };
 
@@ -237,7 +237,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
         public async Task DarBajaProductoAsync(int productoId, CancellationToken ct = default)
         {
             var producto = await _context.Productos.FindAsync(productoId, ct);
-            if (producto == null) throw new Exception("Producto no encontrado.");
+            if (producto == null) throw new ProductoNoEncontradoException("El producto indicado no existe.");
 
             var estadoAnterior = new { producto.ProductoId, producto.Nombre, producto.Activo };
 

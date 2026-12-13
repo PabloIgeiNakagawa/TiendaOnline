@@ -267,13 +267,18 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
 
             var total = await query.CountAsync(ct);
 
+            // Mismo saneo del catálogo: la página y el tamaño vienen del query
+            // string y un valor no positivo rompe el OFFSET (500).
+            var pagina = filtros.Pagina <= 0 ? 1 : filtros.Pagina;
+            var cantidad = filtros.Cantidad <= 0 ? 10 : Math.Min(filtros.Cantidad, 100);
+
             var filas = await ProyectarListado(query
                 .OrderByDescending(p => p.FechaPedido)
-                .Skip((filtros.Pagina - 1) * filtros.Cantidad)
-                .Take(filtros.Cantidad))
+                .Skip((pagina - 1) * cantidad)
+                .Take(cantidad))
                 .ToListAsync(ct);
 
-            return new PagedResult<PedidoListadoDto>(MapearListado(filas), total, filtros.Pagina, filtros.Cantidad);
+            return new PagedResult<PedidoListadoDto>(MapearListado(filas), total, pagina, cantidad);
         }
 
         public async Task<List<PedidoListadoDto>> ObtenerPedidosParaExportarAsync(PedidosFiltroDto filtros, CancellationToken ct)

@@ -117,6 +117,45 @@ namespace TiendaOnline.Tests.Services.Productos
         }
 
         [Fact]
+        public async Task Catalogo_PaginaCantidadNoPositivas_SaneaSinRomper()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            TestDatabase.SeedProducto(ctx, precio: 70m, stock: 5, nombre: "Único");
+            var sut = Sut(ctx);
+
+            // ?pagina=0&cantidad=0 llegan crudos del query string: sin saneo el
+            // OFFSET negativo rompe en SQL Server y TotalPaginas divide por cero.
+            var resultado = await sut.ObtenerProductosCatalogoAsync(new ObtenerProductosCatalogoRequest
+            {
+                Pagina = 0,
+                Cantidad = 0
+            }, CancellationToken.None);
+
+            Assert.Single(resultado.Items);
+            Assert.Equal(1, resultado.PaginaActual);
+            Assert.Equal(10, resultado.RegistrosPorPagina);
+            Assert.Equal(1, resultado.TotalPaginas);
+        }
+
+        [Fact]
+        public async Task Catalogo_CantidadEnorme_SeAcotaAlTope()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            TestDatabase.SeedProducto(ctx, precio: 70m, stock: 5, nombre: "Único");
+            var sut = Sut(ctx);
+
+            var resultado = await sut.ObtenerProductosCatalogoAsync(new ObtenerProductosCatalogoRequest
+            {
+                Pagina = 1,
+                Cantidad = 100000
+            }, CancellationToken.None);
+
+            Assert.Equal(100, resultado.RegistrosPorPagina);
+        }
+
+        [Fact]
         public async Task Catalogo_FiltroSobreOfertaExpirada_CorrenSobrePrecioDeLista()
         {
             using var db = new TestDatabase();

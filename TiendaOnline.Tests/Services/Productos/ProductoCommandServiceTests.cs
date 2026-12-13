@@ -226,5 +226,28 @@ namespace TiendaOnline.Tests.Services.Productos
             imagen.Verify(x => x.BorrarImagenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             Assert.Single(ctx.ImagenesProducto.Where(i => i.ProductoImagenId == fila.ProductoImagenId));
         }
+
+        [Fact]
+        public async Task ProductoInexistente_EnLosComandosDeEstado_LanzaExcepcionTipada()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var sut = Sut.ProductoCommand(ctx, new Mock<IImagenService>());
+            const int inexistente = 9999;
+
+            // Un write sobre un producto que no existe lanza la DomainException
+            // tipada (mensaje curado para la UI), no KeyNotFoundException/Exception
+            // genéricas que terminaban en 500 sin explicación.
+            await Assert.ThrowsAsync<ProductoNoEncontradoException>(() => sut.DarAltaProductoAsync(inexistente));
+            await Assert.ThrowsAsync<ProductoNoEncontradoException>(() => sut.DarBajaProductoAsync(inexistente));
+            await Assert.ThrowsAsync<ProductoNoEncontradoException>(() => sut.EditarProductoAsync(new EditarProductoDto
+            {
+                ProductoId = inexistente,
+                Nombre = "X",
+                Descripcion = "X",
+                Precio = 10m,
+                CategoriaId = 1
+            }));
+        }
     }
 }

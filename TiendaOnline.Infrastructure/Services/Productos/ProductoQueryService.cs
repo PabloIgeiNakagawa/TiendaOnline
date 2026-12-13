@@ -201,9 +201,16 @@ namespace TiendaOnline.Infrastructure.Services.Productos
 
             var total = await query.CountAsync(ct);
 
+            // La página y el tamaño llegan del query string: sin saneo, un
+            // ?pagina=0 genera OFFSET negativo (500 en SQL Server) y un
+            // ?cantidad=0 deja TotalPaginas sin base. Se acota a valores
+            // razonables; el tope evita traer el catálogo entero en un request.
+            var pagina = request.Pagina <= 0 ? 1 : request.Pagina;
+            var cantidad = request.Cantidad <= 0 ? 10 : Math.Min(request.Cantidad, 100);
+
             var items = await query
-                .Skip((request.Pagina - 1) * request.Cantidad)
-                .Take(request.Cantidad)
+                .Skip((pagina - 1) * cantidad)
+                .Take(cantidad)
                 .Select(p => new ProductoDto
                 {
                     ProductoId = p.ProductoId,
@@ -231,8 +238,8 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             return new PagedResult<ProductoDto>(
                 items,
                 total,
-                request.Pagina,
-                request.Cantidad
+                pagina,
+                cantidad
             );
         }
 

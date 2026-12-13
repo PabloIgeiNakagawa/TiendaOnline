@@ -68,7 +68,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 // el snapshot no depende de una query por ítem.
                 var productoIds = itemsAgrupados.Select(i => i.ProductoId).ToList();
                 var productosPorId = await _context.Productos
-                    .Where(p => productoIds.Contains(p.ProductoId))
+                    .Where(p => productoIds.Contains(p.ProductoId) && p.Activo)
                     .ToDictionaryAsync(p => p.ProductoId, ct);
                 var ofertasVigentes = await _ofertaQueryService.ObtenerOfertasVigentesAsync(productoIds, ct);
 

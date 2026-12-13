@@ -374,7 +374,9 @@ namespace TiendaOnline.Features.Accounts
 
             var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "CookieAuth"));
 
-            // Prevenir session fixation: limpiar sesión anterior antes de crear nueva
+            // Cerrar cualquier cookie de autenticación previa antes de firmar la
+            // nueva: dos caminos (password y Google) terminan acá y ninguno debe
+            // dejar viva la sesión anterior.
             await HttpContext.SignOutAsync("CookieAuth");
             await HttpContext.SignInAsync("CookieAuth", principal, new AuthenticationProperties
             {

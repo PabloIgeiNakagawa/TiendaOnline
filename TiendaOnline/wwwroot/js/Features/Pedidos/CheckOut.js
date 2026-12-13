@@ -211,6 +211,19 @@
     document.querySelector('input[name="NuevaDireccion.Calle"]')?.addEventListener('input', validarEstadoBotones);
     document.querySelector('input[name="NuevaDireccion.Numero"]')?.addEventListener('input', validarEstadoBotones);
 
+    // Un click = un pedido: al enviar, el botón se apaga y no dispara otra vez.
+    // El POST no tiene idempotencia; sin esto un doble click crea dos pedidos.
+    const formFinalizar = document.getElementById('formFinalizarCompra');
+    formFinalizar?.addEventListener('submit', function (e) {
+        // La validación cliente canceló el submit: no apagar el botón.
+        if (e.defaultPrevented) return;
+
+        if (btnConfirmar) {
+            btnConfirmar.disabled = true;
+            btnConfirmar.textContent = 'Procesando...';
+        }
+    });
+
     // Ejecutar al cargar la página
     actualizarInterfaz();
 });

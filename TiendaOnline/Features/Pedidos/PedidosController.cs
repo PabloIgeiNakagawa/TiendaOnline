@@ -45,6 +45,7 @@ namespace TiendaOnline.Features.Pedidos
             _logger = logger;
         }
 
+        [Authorize]
         [HttpGet("[action]")]
         public async Task<IActionResult> MisPedidos(string? estado = null)
         {

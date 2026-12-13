@@ -31,6 +31,7 @@ namespace TiendaOnline.Infrastructure.Services.MercadoPago
             var notificationUrl = _settings.NotificationUrl;
             var successUrl = _settings.BackUrls.Success;
             var failureUrl = _settings.BackUrls.Failure;
+            var pendingUrl = _settings.BackUrls.Pending;
 
             if (string.IsNullOrEmpty(successUrl))
                 throw new InvalidOperationException("La URL de retorno (Success) no está configurada en MercadoPagoSettings");
@@ -49,7 +50,10 @@ namespace TiendaOnline.Infrastructure.Services.MercadoPago
                 BackUrls = new PreferenceBackUrlsRequest
                 {
                     Success = successUrl,
-                    Failure = failureUrl
+                    Failure = failureUrl,
+                    // Los métodos que quedan pendientes (efectivo, transferencia)
+                    // vuelven acá; con el valor vacío MP usa el default.
+                    Pending = string.IsNullOrWhiteSpace(pendingUrl) ? null : pendingUrl
                 },
                 PaymentMethods = new PreferencePaymentMethodsRequest
                 {

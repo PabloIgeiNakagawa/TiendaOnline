@@ -10,7 +10,7 @@
 
     <partial name="_ProgresoCompra" model="2" />
 
-    <form asp-action="FinalizarCompra" method="post">
+    <form asp-action="FinalizarCompra" method="post" id="formFinalizarCompra">
         @Html.AntiForgeryToken()
         @* Errores de ModelState a nivel form: dirección faltante, pago faltante o zona de envío deshabilitada. *@
         <div asp-validation-summary="ModelOnly" class="alert alert-danger border-0"></div>

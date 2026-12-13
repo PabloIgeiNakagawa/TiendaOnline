@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TiendaOnline.Application.Payment;
 using TiendaOnline.Application.Pedidos.Common;
 using TiendaOnline.Domain.Entities;
+using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Tests.TestSupport;
 
 namespace TiendaOnline.Tests.Services.Pedidos
@@ -278,12 +279,13 @@ namespace TiendaOnline.Tests.Services.Pedidos
         }
 
         [Fact]
-        public async Task ConfirmarPago_Refunded_CuandoAprobado_MarcaEstadoPagoReembolsado()
+        public async Task ConfirmarPago_Refunded_CuandoAprobado_CancelaPedidoYDevuelveStock()
         {
             using var db = new TestDatabase();
             await using var ctx = db.CreateContext();
             var usuario = TestDatabase.SeedUsuario(ctx);
-            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 5);
+            // Stock 3 = las 2 unidades ya reservadas por la aprobación.
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 3);
             var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2,
                 estado: EstadoPedido.EnPreparacion, estadoPago: EstadoPago.Aprobado);
             var sut = Sut.ConfirmacionPago(ctx);
@@ -296,6 +298,92 @@ namespace TiendaOnline.Tests.Services.Pedidos
             using var verify = db.CreateContext();
             var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
             Assert.Equal(EstadoPago.Reembolsado, pedidoDb.EstadoPago);
+            // El reembolso de un pedido en preparación también lo cancela: no
+            // puede seguir activo (cola de reparto, envío) con la plata devuelta.
+            Assert.Equal(EstadoPedido.Cancelado, pedidoDb.Estado);
+            Assert.NotNull(pedidoDb.FechaCancelado);
+
+            var stock = await verify.Productos.AsNoTracking()
+                .Where(p => p.ProductoId == producto.ProductoId).Select(p => p.Stock).SingleAsync();
+            Assert.Equal(5, stock); // 3 + 2 devueltas
+
+            var devolucion = await verify.MovimientosStock
+                .Where(m => m.PedidoId == pedido.PedidoId)
+                .SingleAsync();
+            Assert.Equal(TipoMovimiento.CancelacionPedido, devolucion.Tipo);
+            Assert.Equal(2, devolucion.Cantidad);
+        }
+
+        [Fact]
+        public async Task ConfirmarPago_Refunded_CuandoEnviado_NoCancelaNiDevuelveStock()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 3);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2,
+                estado: EstadoPedido.Enviado, estadoPago: EstadoPago.Aprobado);
+            var sut = Sut.ConfirmacionPago(ctx);
+
+            var resultado = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "refunded", 200m));
+
+            Assert.True(resultado.Confirmado);
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPago.Reembolsado, pedidoDb.EstadoPago);
+            // La mercadería ya salió: la devolución física la procesa el admin
+            // (flujo de devolución de stock), no el webhook.
+            Assert.Equal(EstadoPedido.Enviado, pedidoDb.Estado);
+
+            var stock = await verify.Productos.AsNoTracking()
+                .Where(p => p.ProductoId == producto.ProductoId).Select(p => p.Stock).SingleAsync();
+            Assert.Equal(3, stock);
+            Assert.False(await verify.MovimientosStock.AnyAsync(m => m.PedidoId == pedido.PedidoId));
+        }
+
+        [Fact]
+        public async Task ConfirmarPago_DobleRefund_DevuelveStockUnaVez()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 3);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2,
+                estado: EstadoPedido.EnPreparacion, estadoPago: EstadoPago.Aprobado);
+            var sut = Sut.ConfirmacionPago(ctx);
+
+            var primera = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "refunded", 200m));
+            var reintento = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "refunded", 200m, transaccion: "tx-2"));
+
+            Assert.True(primera.Confirmado);
+            Assert.False(reintento.Confirmado);
+
+            using var verify = db.CreateContext();
+            var stock = await verify.Productos.AsNoTracking()
+                .Where(p => p.ProductoId == producto.ProductoId).Select(p => p.Stock).SingleAsync();
+            Assert.Equal(5, stock); // una sola devolución
+
+            var devoluciones = await verify.MovimientosStock
+                .Where(m => m.PedidoId == pedido.PedidoId).ToListAsync();
+            Assert.Single(devoluciones);
+        }
+
+        [Fact]
+        public async Task ObtenerDatosParaPago_Reembolsado_LanzaNoCancelable()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 5);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2,
+                estado: EstadoPedido.EnPreparacion, estadoPago: EstadoPago.Reembolsado);
+            var sut = Sut.ConfirmacionPago(ctx);
+
+            // Un pedido reembolsado no puede volver a pagarse desde el link de
+            // reintento: la plata ya volvió y el claim de aprobación lo rechazaría.
+            await Assert.ThrowsAsync<PedidoNoCancelableException>(
+                () => sut.ObtenerDatosParaPagoAsync(pedido.PedidoId));
         }
 
         [Fact]

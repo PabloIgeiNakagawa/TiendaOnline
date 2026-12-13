@@ -168,10 +168,15 @@ namespace TiendaOnline.Features.Home
         [HttpGet("sitemap.xml")]
         public async Task<IActionResult> Sitemap()
         {
-            var xml = await _cache.GetOrCreateAsync("sitemap-xml", async entry =>
+            // La clave incluye host y esquema: el XML guarda URLs absolutas y un
+            // cache único servía el sitemap del dominio que lo llenó primero
+            // (staging/producción o www/raíz) durante toda la ventana.
+            var baseUri = $"{Request.Scheme}://{Request.Host}";
+            var claveCache = $"sitemap-xml:{baseUri}";
+
+            var xml = await _cache.GetOrCreateAsync(claveCache, async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);
-                var baseUri = $"{Request.Scheme}://{Request.Host}";
                 var ids = await _productoQueryService.ObtenerIdsProductosActivosAsync(HttpContext.RequestAborted);
 
                 // Home y catálogo + las dos páginas legales que existen (los vencidos

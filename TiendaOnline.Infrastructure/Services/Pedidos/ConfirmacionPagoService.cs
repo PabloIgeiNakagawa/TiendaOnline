@@ -221,8 +221,87 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                             return ResultadoPago.Fallo(MotivoPago.EstadoIncoherente);
                         }
 
+                        // El reembolso también es plata: mismo claim condicional que
+                        // la aprobación. Dos webhooks simultáneos (o el reintento de
+                        // MP) no pueden reembolsar dos veces ni devolver el stock dos
+                        // veces; el perdedor corta sin tocar nada.
+                        var filasReembolsado = await _context.Pedidos
+                            .Where(p => p.PedidoId == pedido.PedidoId
+                                && p.EstadoPago == EstadoPago.Aprobado)
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(p => p.EstadoPago, EstadoPago.Reembolsado)
+                                .SetProperty(p => p.TransaccionPagoId, infoPago.TransaccionId), ct);
+
+                        if (filasReembolsado == 0)
+                        {
+                            _logger.LogInformation("El pedido {PedidoId} cambió de estado durante el reembolso: otro request ya lo procesó.", infoPago.PedidoId);
+                            return ResultadoPago.Fallo(MotivoPago.EstadoIncoherente);
+                        }
+
+                        // Un pedido en preparación tiene el stock reservado: el
+                        // reembolso lo cancela y devuelve las unidades, igual que la
+                        // cancelación del panel. Enviado/Entregado no se tocan acá:
+                        // la mercadería ya salió y la devolución la procesa el admin.
+                        var estadoPostClaim = await _context.Pedidos
+                            .AsNoTracking()
+                            .Where(p => p.PedidoId == pedido.PedidoId)
+                            .Select(p => p.Estado)
+                            .FirstAsync(ct);
+
+                        var canceladoPorReembolso = false;
+                        if (estadoPostClaim == EstadoPedido.EnPreparacion)
+                        {
+                            var filasCanceladoPorReembolso = await _context.Pedidos
+                                .Where(p => p.PedidoId == pedido.PedidoId && p.Estado == EstadoPedido.EnPreparacion)
+                                .ExecuteUpdateAsync(s => s
+                                    .SetProperty(p => p.Estado, EstadoPedido.Cancelado)
+                                    .SetProperty(p => p.FechaCancelado, DateTime.Now), ct);
+
+                            canceladoPorReembolso = filasCanceladoPorReembolso > 0;
+                        }
+
+                        if (canceladoPorReembolso)
+                        {
+                            var movimientosADevolver = new List<(Producto? Producto, int Cantidad)>();
+                            foreach (var detalle in pedido.DetallesPedido)
+                            {
+                                var filasDevueltas = await _context.Productos
+                                    .Where(p => p.ProductoId == detalle.ProductoId)
+                                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock + detalle.Cantidad), ct);
+
+                                if (filasDevueltas == 0)
+                                {
+                                    _logger.LogWarning("No se pudo devolver stock del producto {ProductoId} por el reembolso del pedido {PedidoId}.", detalle.ProductoId, pedido.PedidoId);
+                                    continue;
+                                }
+
+                                movimientosADevolver.Add((detalle.Producto, detalle.Cantidad));
+                            }
+
+                            foreach (var movimiento in movimientosADevolver)
+                            {
+                                if (movimiento.Producto == null) continue;
+
+                                _movimientoStockCommandService.GenerarMovimiento(
+                                    movimiento.Producto,
+                                    movimiento.Cantidad,
+                                    TipoMovimiento.CancelacionPedido,
+                                    pedido.PedidoId,
+                                    $"Devolución por reembolso de MercadoPago del Pedido #{pedido.PedidoId}");
+                            }
+
+                            _logger.LogInformation("Pedido {PedidoId} cancelado por reembolso de MercadoPago; stock devuelto.", pedido.PedidoId);
+                        }
+
+                        // Espejo del claim en la entidad tracked: el SaveChanges de
+                        // abajo re-escribe lo que la entidad diga.
                         pedido.EstadoPago = EstadoPago.Reembolsado;
                         pedido.TransaccionPagoId = infoPago.TransaccionId;
+                        if (canceladoPorReembolso)
+                        {
+                            pedido.Estado = EstadoPedido.Cancelado;
+                            pedido.FechaCancelado = DateTime.Now;
+                        }
                         resultadoEfectivo = true;
                         tipoEmailAEnviar = "reembolsado";
                         // Devolución que nace en MercadoPago (webhook): contra-asiento
@@ -294,6 +373,9 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
 
             if (pedido.EstadoPago == EstadoPago.Aprobado)
                 throw new PedidoNoCancelableException("Este pedido ya ha sido pagado.");
+
+            if (pedido.EstadoPago == EstadoPago.Reembolsado)
+                throw new PedidoNoCancelableException("Este pedido ya fue reembolsado: no admite nuevos pagos.");
 
             if (pedido.Estado == EstadoPedido.Cancelado || pedido.EstaVencido())
                 throw new PedidoNoCancelableException("Este pedido ya no admite nuevos intentos de pago.");
