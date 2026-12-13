@@ -1,4 +1,4 @@
-# Build, test, publish y deploy automático a MonsterASP.NET (ex-somee).
+# Formato, CVEs, tests, publish y deploy automático a MonsterASP.NET (ex-somee).
 # Se dispara en cada push a main (y se puede correr a mano desde la pestaña Actions).
 # Los pushes de solo documentación (README, *.md) no deployan: el código de la
 # app no cambió y el sitio sería idéntico; para redeploy sin cambios, usar la
@@ -13,7 +13,7 @@
 #   SERVER_PASSWORD        la contraseña del Web Deploy
 # Docs: https://help.monsterasp.net/websites/git-deploy/github-actions
 
-name: Deploy a MonsterASP.NET
+name: CI + Deploy TiendaOnline
 
 on:
   push:
@@ -55,19 +55,37 @@ jobs:
         shell: pwsh
         run: dotnet tool install -g Microsoft.Web.LibraryManager.Cli; libman restore
 
+      # Mismo gate que el CI (dotnet-tests.yml) y que Tesorería: un push a main
+      # no puede publicar código que el CI rechazaría por formato.
+      - name: 5. Formato (dotnet format)
+        run: dotnet format TiendaOnline.sln --verify-no-changes --no-restore
+
+      # Gate de CVEs: falla el deploy si algún paquete (directo o transitivo)
+      # de la sln tiene vulnerabilidad publicada.
+      - name: 6. Audit de paquetes vulnerables
+        shell: pwsh
+        run: |
+          $audit = dotnet list TiendaOnline.sln package --vulnerable --include-transitive --format json --no-restore | ConvertFrom-Json
+          $vulnerables = @($audit.projects.packages | Where-Object { $_.vulnerabilities })
+          if ($vulnerables.Count -gt 0) {
+            $vulnerables | ConvertTo-Json -Depth 6
+            throw "$($vulnerables.Count) paquete(s) vulnerable(s) en la sln de la tienda"
+          }
+          "OK: sin CVEs en la sln"
+
       # Gate: si los tests no pasan, no se publica ni se sube nada al servidor.
       # En Release: valida además que el código compila con la misma config del publish.
-      - name: 5. Ejecutar tests
+      - name: 7. Ejecutar tests
         run: dotnet test --no-restore --configuration Release --verbosity minimal
 
       # Solo el proyecto web, no la sln (las DLLs de tests no van a producción).
       # Framework-dependent (self-contained false): el runtime lo provee el server.
       # Si algún día devuelve HTTP 500.30 por falta de runtime .NET 10, cambiar a
       # --self-contained true y el paquete lleva el runtime adentro.
-      - name: 6. Publicar la app web
+      - name: 8. Publicar la app web
         run: dotnet publish TiendaOnline/TiendaOnline.csproj --configuration Release --self-contained false --output ./publish --runtime win-x86
 
-      - name: 7. Deploy a MonsterASP.NET vía Web Deploy
+      - name: 9. Deploy a MonsterASP.NET vía Web Deploy
         uses: rasmusbuchholdt/simply-web-deploy@2.1.0
         with:
           website-name: ${{ secrets.WEBSITE_NAME }}
@@ -80,7 +98,7 @@ jobs:
       # caída también falla el run — señal temprana en vez de enterarse por
       # un cliente. Sirve además de target para un monitor externo (UptimeRobot).
       # Si algún día cambia la URL pública del sitio, editar acá.
-      - name: 8. Verificar health check del sitio
+      - name: 10. Verificar health check del sitio
         shell: pwsh
         run: |
           $url = "https://techstoreargentina.runasp.net/health"

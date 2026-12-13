@@ -33,18 +33,18 @@ Probá la aplicación acá: [http://techstoreargentina.runasp.net](http://techst
 ## Arquitectura y calidad
 * **Service Layer Pattern:** la lógica de negocio vive en servicios inyectados; los controladores quedan delgados (*thin controllers*).
 * **Clean Architecture** en capas: Domain, Application, Infrastructure, Web y Tests.
-* **Tests:** 482 casos (flujo de dinero, carrito, autenticación, favoritos, 2FA, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
+* **Tests:** 488 casos (flujo de dinero, carrito, autenticación, favoritos, 2FA, envíos, ofertas, reparto y tracking) que corren en CI y como gate del deploy.
 
 ---
 
 ## CI/CD
-Cada push a `main` ejecuta el pipeline de GitHub Actions (`.github/workflows/publish.yml`):
+Cada push a `main` ejecuta el pipeline de GitHub Actions (`.github/workflows/publish.yml`, *CI + Deploy TiendaOnline*):
 
-1. Build del proyecto y corrida de los 482 tests; si fallan, no se publica nada.
+1. Gate de calidad: formato (`dotnet format`), audit de CVEs y los 488 tests; si algo falla, no se publica nada.
 2. Publish del proyecto web en Release (win-x86, framework-dependent).
 3. Upload a producción vía Web Deploy; el sitio queda actualizado en menos de 3 minutos.
 
-Para redeployar sin cambiar código: pestaña *Actions* → *Deploy a MonsterASP.NET* → **Run workflow**, o **Re-run all jobs** sobre un run anterior. Las credenciales del deploy están en secrets del repositorio, no en el código.
+Para redeployar sin cambiar código: pestaña *Actions* → *CI + Deploy TiendaOnline* → **Run workflow**, o **Re-run all jobs** sobre un run anterior. Las credenciales del deploy están en secrets del repositorio, no en el código.
 
 ---
 
