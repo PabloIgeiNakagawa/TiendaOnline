@@ -95,7 +95,7 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
 
         public async Task<PagedResult<UsuarioListadoDto>> ObtenerUsuariosPaginadosAsync(int pagina, int cantidad, string? buscar, string? rol, bool? activo, CancellationToken ct = default)
         {
-            var query = _context.Usuarios.AsQueryable();
+            var query = _context.Usuarios.AsNoTracking().AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(buscar))
                 query = query.Where(u => u.Nombre.Contains(buscar) || u.Apellido.Contains(buscar) || u.Email.Contains(buscar));
@@ -110,10 +110,16 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
 
             var total = await query.CountAsync(ct);
 
+            // La página y el tamaño llegan del query string: sin saneo, un
+            // ?pagina=0 genera OFFSET negativo (500 en SQL Server) y un
+            // ?cantidad=0 deja TotalPaginas sin base. Se acota a valores razonables.
+            var paginaSegura = pagina <= 0 ? 1 : pagina;
+            var cantidadSegura = cantidad <= 0 ? 10 : Math.Min(cantidad, 100);
+
             var items = await query
                 .OrderBy(u => u.Apellido)
-                .Skip((pagina - 1) * cantidad)
-                .Take(cantidad)
+                .Skip((paginaSegura - 1) * cantidadSegura)
+                .Take(cantidadSegura)
                 .Select(u => new UsuarioListadoDto
                 {
                     UsuarioId = u.UsuarioId,
@@ -124,7 +130,7 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
                 })
                 .ToListAsync(ct);
 
-            return new PagedResult<UsuarioListadoDto>(items, total, pagina, cantidad);
+            return new PagedResult<UsuarioListadoDto>(items, total, paginaSegura, cantidadSegura);
         }
 
         public async Task<List<RepartidorResumenDto>> ObtenerRepartidoresActivosAsync(CancellationToken ct = default)

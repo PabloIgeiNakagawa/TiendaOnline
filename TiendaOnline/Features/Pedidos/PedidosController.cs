@@ -330,18 +330,31 @@ namespace TiendaOnline.Features.Pedidos
                 var infoPago = await _paymentService.ObtenerDetallesPagoAsync(payment_id, HttpContext.RequestAborted);
                 if (infoPago != null && infoPago.Estado == "approved")
                 {
-                    var resultadoPago = await _confirmacionPagoService.ConfirmarPagoAsync(infoPago, HttpContext.RequestAborted);
-                    // Confirmado y YaConfirmado son las dos únicas salidas en las que el pago está aprobado acá.
-                    if (resultadoPago.Confirmado)
+                    // El pago tiene que ser del pedido que el retorno declara: si el
+                    // external_reference no coincide con el del pago, no se confirma
+                    // nada (evita confirmar el pedido de otro con un payment_id ajeno).
+                    if (!int.TryParse(external_reference, out var pedidoDeLaReferencia)
+                        || pedidoDeLaReferencia != infoPago.PedidoId)
                     {
-                        await _carritoService.VaciarAsync();
-                        TempData.SetMensajeExito(resultadoPago.Motivo == MotivoPago.YaConfirmado
-                            ? "Tu pago ya estaba confirmado."
-                            : "¡Pago confirmado exitosamente!");
+                        _logger.LogWarning(
+                            "Pago {PaymentId} del pedido {PedidoId} no coincide con external_reference {ExternalReference}; no se confirma.",
+                            payment_id, infoPago.PedidoId, external_reference);
                     }
                     else
                     {
-                        TempData.SetMensajeError(MotivoPagoALegible(resultadoPago.Motivo));
+                        var resultadoPago = await _confirmacionPagoService.ConfirmarPagoAsync(infoPago, HttpContext.RequestAborted);
+                        // Confirmado y YaConfirmado son las dos únicas salidas en las que el pago está aprobado acá.
+                        if (resultadoPago.Confirmado)
+                        {
+                            await _carritoService.VaciarAsync();
+                            TempData.SetMensajeExito(resultadoPago.Motivo == MotivoPago.YaConfirmado
+                                ? "Tu pago ya estaba confirmado."
+                                : "¡Pago confirmado exitosamente!");
+                        }
+                        else
+                        {
+                            TempData.SetMensajeError(MotivoPagoALegible(resultadoPago.Motivo));
+                        }
                     }
                 }
             }

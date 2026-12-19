@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using TiendaOnline.Application.Common.Interfaces;
 using TiendaOnline.Application.Productos.Commands;
 using TiendaOnline.Domain.Entities;
@@ -11,15 +12,17 @@ namespace TiendaOnline.Infrastructure.Services.Productos
     {
         private readonly TiendaContext _context;
         private readonly IImagenService _imagenService;
+        private readonly ILogger<ProductoCommandService> _logger;
 
         // Tope de la galería (principal + extras): cada imagen consume capacidad
         // del plan de Cloudinary, igual que el clamp de dimensiones de subida.
         private const int MaxImagenesPorProducto = 6;
 
-        public ProductoCommandService(TiendaContext context, IImagenService imagenService)
+        public ProductoCommandService(TiendaContext context, IImagenService imagenService, ILogger<ProductoCommandService> logger)
         {
             _context = context;
             _imagenService = imagenService;
+            _logger = logger;
         }
 
         public async Task AgregarProductoAsync(AgregarProductoDto dto, CancellationToken ct = default)
@@ -93,16 +96,19 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             await SincronizarCaracteristicasAsync(producto, dto.CategoriaId, dto.Caracteristicas,
                 dto.SincronizarCaracteristicas, ct);
 
+            // La nueva se sube ANTES de borrar la vieja: si la subida falla o
+            // devuelve null, la vigente (URL y archivo en Cloudinary) queda intacta.
+            string? publicIdViejo = null;
             if (dto.ImagenStream != null)
             {
-                if (!string.IsNullOrEmpty(producto.ImagenUrl) && !producto.ImagenUrl.Contains("no-image.png"))
+                var urlNueva = await _imagenService.SubirImagenAsync(dto.ImagenStream, dto.NombreArchivo ?? "producto", "Productos", 800, 800, ct);
+                if (!string.IsNullOrEmpty(urlNueva))
                 {
-                    string publicIdViejo = _imagenService.ExtraerPublicIdDesdeUrl(producto.ImagenUrl);
-                    await _imagenService.BorrarImagenAsync(publicIdViejo, ct);
-                }
+                    if (!string.IsNullOrEmpty(producto.ImagenUrl) && !producto.ImagenUrl.Contains("no-image.png"))
+                        publicIdViejo = _imagenService.ExtraerPublicIdDesdeUrl(producto.ImagenUrl);
 
-                producto.ImagenUrl = await _imagenService.SubirImagenAsync(dto.ImagenStream, dto.NombreArchivo ?? "producto", "Productos", 800, 800, ct)
-                    ?? producto.ImagenUrl;
+                    producto.ImagenUrl = urlNueva;
+                }
             }
 
             // Extras nuevas: se suman a la galería sin tocar las existentes.
@@ -123,6 +129,21 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             producto.CategoriaId = dto.CategoriaId;
 
             await _context.SaveChangesAsync(ct);
+
+            // La baja en Cloudinary va después del commit y es best-effort: si falla,
+            // la fila ya apunta a la imagen nueva (el archivo viejo puede quedar huérfano).
+            if (!string.IsNullOrEmpty(publicIdViejo))
+            {
+                try
+                {
+                    await _imagenService.BorrarImagenAsync(publicIdViejo, ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "No se pudo borrar la imagen anterior ({PublicId}) del producto {ProductoId}", publicIdViejo, producto.ProductoId);
+                }
+            }
         }
 
         /// <summary>
@@ -215,19 +236,30 @@ namespace TiendaOnline.Infrastructure.Services.Productos
                 throw new ImagenNoValidaException("La imagen no existe o no pertenece a este producto.");
 
             var publicId = _imagenService.ExtraerPublicIdDesdeUrl(imagen.Url);
-            if (!string.IsNullOrEmpty(publicId))
-                await _imagenService.BorrarImagenAsync(publicId, ct);
 
             _context.ImagenesProducto.Remove(imagen);
             await _context.SaveChangesAsync(ct);
+
+            // La baja en Cloudinary va después del commit y es best-effort: si falla,
+            // la fila ya no existe y la galería no queda con una imagen rota.
+            if (!string.IsNullOrEmpty(publicId))
+            {
+                try
+                {
+                    await _imagenService.BorrarImagenAsync(publicId, ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "No se pudo borrar la imagen {PublicId} del producto {ProductoId} en Cloudinary", publicId, productoId);
+                }
+            }
         }
 
         public async Task DarAltaProductoAsync(int productoId, CancellationToken ct = default)
         {
             var producto = await _context.Productos.FindAsync(productoId, ct);
             if (producto == null) throw new ProductoNoEncontradoException("El producto indicado no existe.");
-
-            var estadoAnterior = new { producto.ProductoId, producto.Nombre, producto.Activo };
 
             producto.Activo = true;
 
@@ -238,8 +270,6 @@ namespace TiendaOnline.Infrastructure.Services.Productos
         {
             var producto = await _context.Productos.FindAsync(productoId, ct);
             if (producto == null) throw new ProductoNoEncontradoException("El producto indicado no existe.");
-
-            var estadoAnterior = new { producto.ProductoId, producto.Nombre, producto.Activo };
 
             producto.Activo = false;
 

@@ -174,6 +174,25 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                             return ResultadoPago.Fallo(MotivoPago.EstadoIncoherente);
                         }
 
+                        // Claim condicional (mismo patrón que la aprobación): dos
+                        // señales simultáneas no pueden pisarse la transacción ni
+                        // encolar dos avisos; el perdedor corta sin tocar nada.
+                        var filasRechazado = await _context.Pedidos
+                            .Where(p => p.PedidoId == pedido.PedidoId
+                                && p.EstadoPago == EstadoPago.Pendiente
+                                && p.Estado != EstadoPedido.Cancelado)
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(p => p.EstadoPago, EstadoPago.Rechazado)
+                                .SetProperty(p => p.TransaccionPagoId, infoPago.TransaccionId), ct);
+
+                        if (filasRechazado == 0)
+                        {
+                            _logger.LogInformation("El pedido {PedidoId} cambió de estado durante el rechazo: otro request ya lo procesó.", infoPago.PedidoId);
+                            return ResultadoPago.Fallo(MotivoPago.EstadoIncoherente);
+                        }
+
+                        // Espejo del claim en la entidad tracked: el SaveChanges de
+                        // abajo re-escribe lo que la entidad diga.
                         pedido.EstadoPago = EstadoPago.Rechazado;
                         pedido.TransaccionPagoId = infoPago.TransaccionId;
                         resultadoEfectivo = true;
@@ -199,6 +218,27 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                             return ResultadoPago.Fallo(MotivoPago.EstadoIncoherente);
                         }
 
+                        // Cancelar un pago rechazado antes sigue siendo válido (el
+                        // pedido queda Cancelado); lo que no puede tocar es un pedido
+                        // ya cancelado, aprobado o reembolsado.
+                        var filasCancelado = await _context.Pedidos
+                            .Where(p => p.PedidoId == pedido.PedidoId
+                                && p.Estado != EstadoPedido.Cancelado
+                                && p.EstadoPago != EstadoPago.Aprobado
+                                && p.EstadoPago != EstadoPago.Reembolsado)
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(p => p.EstadoPago, EstadoPago.Rechazado)
+                                .SetProperty(p => p.Estado, EstadoPedido.Cancelado)
+                                .SetProperty(p => p.FechaCancelado, DateTime.Now)
+                                .SetProperty(p => p.TransaccionPagoId, infoPago.TransaccionId), ct);
+
+                        if (filasCancelado == 0)
+                        {
+                            _logger.LogInformation("El pedido {PedidoId} cambió de estado durante la cancelación: otro request ya lo procesó.", infoPago.PedidoId);
+                            return ResultadoPago.Fallo(MotivoPago.EstadoIncoherente);
+                        }
+
+                        // Espejo del claim en la entidad tracked.
                         pedido.EstadoPago = EstadoPago.Rechazado;
                         pedido.Estado = EstadoPedido.Cancelado;
                         pedido.FechaCancelado = DateTime.Now;

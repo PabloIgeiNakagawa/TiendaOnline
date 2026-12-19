@@ -92,7 +92,8 @@ namespace TiendaOnline.Tests.TestSupport
         public static Infrastructure.Services.Productos.ProductoCommandService ProductoCommand(
             TiendaContext ctx,
             Mock<IImagenService>? imagen = null)
-            => new(ctx, imagen?.Object ?? Mock.Of<IImagenService>());
+            => new(ctx, imagen?.Object ?? Mock.Of<IImagenService>(),
+                NullLogger<Infrastructure.Services.Productos.ProductoCommandService>.Instance);
 
         public static Infrastructure.Services.Categorias.CategoriaCommandService CategoriaCommand(TiendaContext ctx)
             => new(ctx);

@@ -22,15 +22,17 @@ namespace TiendaOnline.Features.Pedidos
         private readonly ICarritoService _carritoService;
         private readonly IDireccionService _direccionService;
         private readonly ICreacionPedidoService _creacionPedidoService;
+        private readonly IEstadosPedidoService _estadosPedidoService;
         private readonly IPaymentService _paymentService;
         private readonly IEnvioQueryService _envioQueryService;
         private readonly ILogger<CheckoutController> _logger;
 
-        public CheckoutController(ICarritoService carritoService, IDireccionService direccionService, ICreacionPedidoService creacionPedidoService, IPaymentService paymentService, IEnvioQueryService envioQueryService, ILogger<CheckoutController> logger)
+        public CheckoutController(ICarritoService carritoService, IDireccionService direccionService, ICreacionPedidoService creacionPedidoService, IEstadosPedidoService estadosPedidoService, IPaymentService paymentService, IEnvioQueryService envioQueryService, ILogger<CheckoutController> logger)
         {
             _carritoService = carritoService;
             _direccionService = direccionService;
             _creacionPedidoService = creacionPedidoService;
+            _estadosPedidoService = estadosPedidoService;
             _paymentService = paymentService;
             _envioQueryService = envioQueryService;
             _logger = logger;
@@ -206,8 +208,8 @@ namespace TiendaOnline.Features.Pedidos
 
             try
             {
-                var pedido = await _creacionPedidoService.CrearPedidoYPrepararPagoAsync(dto, HttpContext.RequestAborted);
-
+                // La dirección nueva se guarda ANTES de crear el pedido: si falla,
+                // no queda un pedido huérfano que el usuario cree que no se hizo.
                 // Solo la dirección cargada nueva se guarda en el perfil; la guardada ya vive ahí.
                 if (entrega != null && entrega.EsNueva)
                 {
@@ -225,9 +227,24 @@ namespace TiendaOnline.Features.Pedidos
                     }, HttpContext.RequestAborted);
                 }
 
+                var pedido = await _creacionPedidoService.CrearPedidoYPrepararPagoAsync(dto, HttpContext.RequestAborted);
+
                 if (model.MetodoPagoId == MetodoPago.MercadoPago)
                 {
-                    var urlPago = await _paymentService.GenerarPreferenciaPagoAsync(pedido, HttpContext.RequestAborted);
+                    string urlPago;
+                    try
+                    {
+                        urlPago = await _paymentService.GenerarPreferenciaPagoAsync(pedido, HttpContext.RequestAborted);
+                    }
+                    catch (Exception ex)
+                    {
+                        // El pedido ya existe: sin preferencia de pago quedaría activo
+                        // y descontando stock sin que el cliente pueda pagarlo. Se
+                        // cancela (compensación) y el carrito queda intacto.
+                        await CompensarPedidoSinPreferenciaAsync(pedido.PedidoId, usuarioId, ex);
+                        throw;
+                    }
+
                     return Redirect(urlPago);
                 }
 
@@ -247,6 +264,26 @@ namespace TiendaOnline.Features.Pedidos
                 _logger.LogError(ex, "Fallo el checkout para el usuario {UsuarioId}", usuarioId);
                 TempData.SetMensajeError("No pudimos generar el pedido. Revisá tu carrito e intentá de nuevo.");
                 return RedirectToAction("Index", "Carritos");
+            }
+        }
+
+        // Compensación best-effort: si la preferencia de MP no se pudo generar, el
+        // pedido recién creado se cancela. El token del request puede venir abortado
+        // (fue justamente el fallo): la limpieza usa CancellationToken.None.
+        private async Task CompensarPedidoSinPreferenciaAsync(int pedidoId, int usuarioId, Exception causa)
+        {
+            try
+            {
+                await _estadosPedidoService.PedidoCanceladoAsync(pedidoId, CancellationToken.None);
+                _logger.LogWarning(causa,
+                    "No se pudo generar la preferencia de pago del pedido {PedidoId}; se canceló el pedido y el carrito queda intacto (usuario {UsuarioId})",
+                    pedidoId, usuarioId);
+            }
+            catch (Exception exCompensacion)
+            {
+                _logger.LogError(exCompensacion,
+                    "Falló la cancelación compensatoria del pedido {PedidoId} (usuario {UsuarioId}): el pedido pudo quedar activo sin preferencia de pago",
+                    pedidoId, usuarioId);
             }
         }
 

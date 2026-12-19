@@ -105,17 +105,30 @@ namespace TiendaOnline.Infrastructure.Services.MercadoPago
 
         public async Task<InfoPagoDto?> ObtenerDetallesPagoAsync(string paymentId, CancellationToken ct = default)
         {
+            if (!long.TryParse(paymentId, out var pagoIdNumerico))
+            {
+                _logger.LogWarning("payment_id no numérico recibido al consultar MP: {PaymentId}", paymentId);
+                return null;
+            }
+
             try
             {
                 var client = new PaymentClient();
-                var payment = await client.GetAsync(long.Parse(paymentId), CrearRequestOptions(), ct);
+                var payment = await client.GetAsync(pagoIdNumerico, CrearRequestOptions(), ct);
 
                 if (payment == null || string.IsNullOrEmpty(payment.ExternalReference))
                     return null;
 
+                if (!int.TryParse(payment.ExternalReference, out var pedidoId))
+                {
+                    _logger.LogWarning("El pago {PaymentId} de MP tiene external_reference no numérico: {ExternalReference}",
+                        paymentId, payment.ExternalReference);
+                    return null;
+                }
+
                 return new InfoPagoDto
                 {
-                    PedidoId = int.Parse(payment.ExternalReference),
+                    PedidoId = pedidoId,
                     MontoPagado = payment.TransactionAmount ?? 0,
                     Estado = payment.Status ?? string.Empty,
                     TransaccionId = payment.Id?.ToString() ?? string.Empty

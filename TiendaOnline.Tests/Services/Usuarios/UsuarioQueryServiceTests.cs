@@ -123,5 +123,45 @@ namespace TiendaOnline.Tests.Services.Usuarios
 
             Assert.Null(resumen);
         }
+
+        [Fact]
+        public async Task ObtenerUsuariosPaginados_PaginaYCantidadInvalidas_SaneaYNoTrackea()
+        {
+            using var db = new TestDatabase();
+            await using (var seed = db.CreateContext())
+            {
+                TestDatabase.SeedUsuario(seed, "listado-1@test.local");
+                TestDatabase.SeedUsuario(seed, "listado-2@test.local");
+            }
+            await using var ctx = db.CreateContext();
+            var sut = new UsuarioQueryService(ctx);
+
+            var resultado = await sut.ObtenerUsuariosPaginadosAsync(0, 0, null, null, null);
+
+            Assert.Equal(1, resultado.PaginaActual);
+            Assert.Equal(10, resultado.RegistrosPorPagina);
+            Assert.Equal(2, resultado.TotalRegistros);
+            Assert.Equal(2, resultado.Items.Count());
+            Assert.Empty(ctx.ChangeTracker.Entries()); // AsNoTracking: la query no deja entidades trackeadas
+        }
+
+        [Fact]
+        public async Task ObtenerUsuariosPaginados_CantidadExcesiva_AcotaAlTope()
+        {
+            using var db = new TestDatabase();
+            await using (var seed = db.CreateContext())
+            {
+                TestDatabase.SeedUsuario(seed, "listado-tope@test.local");
+            }
+            await using var ctx = db.CreateContext();
+            var sut = new UsuarioQueryService(ctx);
+
+            var resultado = await sut.ObtenerUsuariosPaginadosAsync(-3, 500, null, null, null);
+
+            Assert.Equal(1, resultado.PaginaActual);
+            Assert.Equal(100, resultado.RegistrosPorPagina);
+            Assert.Single(resultado.Items);
+            Assert.Empty(ctx.ChangeTracker.Entries());
+        }
     }
 }

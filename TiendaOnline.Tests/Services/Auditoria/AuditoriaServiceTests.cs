@@ -126,5 +126,43 @@ namespace TiendaOnline.Tests.Services.Auditoria
             Assert.Contains("Enviado", detalle.DatosAnteriores);
             Assert.Contains("Entregado", detalle.DatosNuevos);
         }
+
+        [Fact]
+        public async Task ObtenerAuditoriasPaginadas_PaginaYTamanoInvalidos_Sanea()
+        {
+            using (var seed = _db.CreateContext())
+            {
+                var admin = TestDatabase.SeedUsuario(seed);
+                TestDatabase.SeedAuditoria(seed, admin, "Envió Pedido", "Pedido", "1");
+                TestDatabase.SeedAuditoria(seed, admin, "Entregó Pedido", "Pedido", "2");
+            }
+
+            using var context = _db.CreateContext();
+            var resultado = await new ServicioDeAuditoria(context)
+                .ObtenerAuditoriasPaginadasAsync(new ObtenerLogsRequest { Pagina = 0, TamanoPagina = 0 });
+
+            Assert.Equal(1, resultado.PaginaActual);
+            Assert.Equal(10, resultado.RegistrosPorPagina);
+            Assert.Equal(2, resultado.TotalRegistros);
+            Assert.Equal(2, resultado.Items.Count());
+            Assert.Empty(context.ChangeTracker.Entries()); // AsNoTracking
+        }
+
+        [Fact]
+        public async Task ObtenerAuditoriasPaginadas_TamanoExcesivo_AcotaAlTope()
+        {
+            using (var seed = _db.CreateContext())
+            {
+                TestDatabase.SeedAuditoria(seed, usuario: null, accion: "Sistema", entidadId: "9");
+            }
+
+            using var context = _db.CreateContext();
+            var resultado = await new ServicioDeAuditoria(context)
+                .ObtenerAuditoriasPaginadasAsync(new ObtenerLogsRequest { Pagina = -2, TamanoPagina = 500 });
+
+            Assert.Equal(1, resultado.PaginaActual);
+            Assert.Equal(100, resultado.RegistrosPorPagina);
+            Assert.Single(resultado.Items);
+        }
     }
 }

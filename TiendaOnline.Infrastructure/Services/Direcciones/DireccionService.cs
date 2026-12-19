@@ -22,6 +22,7 @@ namespace TiendaOnline.Infrastructure.Services.Direcciones
         public async Task<List<DireccionDto>> ObtenerDireccionesAsync(int usuarioId, CancellationToken ct = default)
         {
             return await _context.Direcciones
+                .AsNoTracking()
                 .Where(d => d.UsuarioId == usuarioId && d.Activo)
                 .Select(d => new DireccionDto
                 {
@@ -48,6 +49,7 @@ namespace TiendaOnline.Infrastructure.Services.Direcciones
             // policy handler de ownership niega). El mensaje curado va en los
             // writes, que sí son DomainException.
             return await _context.Direcciones
+                .AsNoTracking()
                 .Where(d => d.DireccionId == direccionId)
                 .Select(d => new DireccionDto
                 {
@@ -77,6 +79,7 @@ namespace TiendaOnline.Infrastructure.Services.Direcciones
         public async Task<DireccionDto?> ObtenerDelUsuarioAsync(int direccionId, int usuarioId, CancellationToken ct = default)
         {
             return await _context.Direcciones
+                .AsNoTracking()
                 .Where(d => d.DireccionId == direccionId && d.UsuarioId == usuarioId)
                 .Select(d => new DireccionDto
                 {

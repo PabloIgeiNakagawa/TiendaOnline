@@ -263,6 +263,121 @@ namespace TiendaOnline.Tests.Services.Pedidos
         }
 
         [Fact]
+        public async Task ConfirmarPago_RechazadoDosVeces_ElSegundoNoPisaLaTransaccion()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 5);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2);
+            var sut = Sut.ConfirmacionPago(ctx);
+
+            var primera = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "rejected", 200m, transaccion: "tx-1"));
+            var reintento = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "rejected", 200m, transaccion: "tx-2"));
+
+            Assert.True(primera.Confirmado);
+            Assert.False(reintento.Confirmado);
+            Assert.Equal(MotivoPago.EstadoIncoherente, reintento.Motivo);
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPago.Rechazado, pedidoDb.EstadoPago);
+            Assert.Equal("tx-1", pedidoDb.TransaccionPagoId);
+        }
+
+        [Fact]
+        public async Task ConfirmarPago_RechazadoSobreAprobado_FallaEstadoIncoherente()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 5);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2,
+                estado: EstadoPedido.EnPreparacion, estadoPago: EstadoPago.Aprobado, transaccionId: "tx-ok");
+            var sut = Sut.ConfirmacionPago(ctx);
+
+            var resultado = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "declined", 200m, transaccion: "tx-rechazo"));
+
+            Assert.False(resultado.Confirmado);
+            Assert.Equal(MotivoPago.EstadoIncoherente, resultado.Motivo);
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPago.Aprobado, pedidoDb.EstadoPago);
+            Assert.Equal("tx-ok", pedidoDb.TransaccionPagoId);
+        }
+
+        [Fact]
+        public async Task ConfirmarPago_CancelledDosVeces_ElSegundoNoTocaNada()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 5);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2);
+            var sut = Sut.ConfirmacionPago(ctx);
+
+            var primera = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "cancelled", 200m, transaccion: "tx-1"));
+            var reintento = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "cancelled", 200m, transaccion: "tx-2"));
+
+            Assert.True(primera.Confirmado);
+            Assert.False(reintento.Confirmado);
+            Assert.Equal(MotivoPago.EstadoIncoherente, reintento.Motivo);
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPedido.Cancelado, pedidoDb.Estado);
+            Assert.Equal(EstadoPago.Rechazado, pedidoDb.EstadoPago);
+            Assert.Equal("tx-1", pedidoDb.TransaccionPagoId);
+        }
+
+        [Fact]
+        public async Task ConfirmarPago_CancelledSobreRechazado_IgualCancelaElPedido()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 5);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2);
+            var sut = Sut.ConfirmacionPago(ctx);
+
+            var rechazo = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "rejected", 200m, transaccion: "tx-rechazo"));
+            var cancelacion = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "cancelled", 200m, transaccion: "tx-cancel"));
+
+            Assert.True(rechazo.Confirmado);
+            Assert.True(cancelacion.Confirmado);
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPedido.Cancelado, pedidoDb.Estado);
+            Assert.Equal(EstadoPago.Rechazado, pedidoDb.EstadoPago);
+            Assert.Equal("tx-cancel", pedidoDb.TransaccionPagoId);
+            Assert.NotNull(pedidoDb.FechaCancelado);
+        }
+
+        [Fact]
+        public async Task ConfirmarPago_CancelledSobreAprobado_FallaEstadoIncoherente()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 5);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2,
+                estado: EstadoPedido.EnPreparacion, estadoPago: EstadoPago.Aprobado, transaccionId: "tx-ok");
+            var sut = Sut.ConfirmacionPago(ctx);
+
+            var resultado = await sut.ConfirmarPagoAsync(Info(pedido.PedidoId, "cancelled", 200m));
+
+            Assert.False(resultado.Confirmado);
+            Assert.Equal(MotivoPago.EstadoIncoherente, resultado.Motivo);
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPedido.EnPreparacion, pedidoDb.Estado);
+            Assert.Equal(EstadoPago.Aprobado, pedidoDb.EstadoPago);
+        }
+
+        [Fact]
         public async Task ConfirmarPago_Refunded_SobrePedidoNoAprobado_FallaEstadoIncoherente()
         {
             using var db = new TestDatabase();

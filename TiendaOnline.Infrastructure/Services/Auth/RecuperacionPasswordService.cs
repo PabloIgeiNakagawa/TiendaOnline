@@ -99,12 +99,32 @@ namespace TiendaOnline.Infrastructure.Services.Auth
 
         public async Task<bool> ResetPasswordAsync(string token, string nuevaPassword, CancellationToken ct = default)
         {
-            var usuarioId = await ValidarTokenResetAsync(token, ct);
-            if (usuarioId is null) return false;
+            var partes = DesarmarPayload(token);
+            if (partes is null) return false;
 
-            var usuario = await _context.Usuarios.FirstAsync(u => u.UsuarioId == usuarioId, ct);
-            usuario.Contrasena = _passwordHasher.HashPassword(usuario, nuevaPassword);
-            await _context.SaveChangesAsync(ct);
+            var (expiraUtcTicks, usuarioId, huella) = partes.Value;
+            if (DateTimeOffset.UtcNow.UtcTicks >= expiraUtcTicks) return false;
+
+            var usuario = await _context.Usuarios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => u.UsuarioId == usuarioId && u.Activo, ct);
+            if (usuario is null) return false;
+
+            // Huella del hash vigente: si la contraseña cambió (otro reset o el
+            // perfil) el token murió aunque la ventana de 30 minutos siga viva.
+            if (!string.Equals(huella, HuellaDelHash(usuario.Contrasena), StringComparison.Ordinal))
+                return false;
+
+            var hashAnterior = usuario.Contrasena;
+            var hashNuevo = _passwordHasher.HashPassword(usuario, nuevaPassword);
+
+            // Claim atómico: el UPDATE solo aplica si el hash sigue siendo el que
+            // firmó el token. Dos resets simultáneos con el mismo token → uno gana
+            // y el otro ve 0 filas (no hay doble uso ni doble aviso).
+            var filas = await _context.Usuarios
+                .Where(u => u.UsuarioId == usuarioId && u.Activo && u.Contrasena == hashAnterior)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.Contrasena, hashNuevo), ct);
+            if (filas == 0) return false;
 
             // El cambio ya está en la base: el aviso es best-effort (regla de la
             // casa — el email va después del commit, un fallo no deshace nada).

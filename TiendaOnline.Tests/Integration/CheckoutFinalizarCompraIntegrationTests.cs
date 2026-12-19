@@ -306,6 +306,38 @@ namespace TiendaOnline.Tests.Integration
         }
 
         [Fact]
+        public async Task FinalizarCompra_MercadoPagoFallaPreferencia_CancelaPedidoYConservaCarrito()
+        {
+            // Arrange: la preferencia de MP explota después de crear el pedido. Sin
+            // compensación, el pedido quedaría activo descontando stock sin link de pago.
+            _app.ResetMocks();
+            var usuario = _app.WithDb(ctx => TestDatabase.SeedUsuario(ctx, "checkout-mp-falla@test.local"));
+            SetupCarritoValido();
+            SetupCrearPedido(pedidoIdDevuelto: 103);
+            _app.EstadosPedido
+                .Setup(x => x.PedidoCanceladoAsync(103, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+            _app.Payment
+                .Setup(x => x.GenerarPreferenciaPagoAsync(It.IsAny<PedidoPagoDto>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("MP no disponible"));
+
+            var client = _app.CreateClientAs(usuario.UsuarioId);
+            var token = await IrAlCheckoutYTomarTokenAsync(client);
+
+            var form = FormBase(token, "0", "1"); // RetiroLocal, MercadoPago
+            var response = await client.PostAsync("/Checkout/FinalizarCompra", new FormUrlEncodedContent(form));
+
+            // Assert: vuelve al carrito con error, el pedido se canceló y el carrito
+            // sigue intacto para reintentar.
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+            Assert.StartsWith("/Carrito", response.Headers.Location?.ToString() ?? string.Empty);
+            _app.EstadosPedido.Verify(
+                x => x.PedidoCanceladoAsync(103, It.IsAny<CancellationToken>()),
+                Times.Once);
+            _app.Carrito.Verify(x => x.VaciarAsync(), Times.Never);
+        }
+
+        [Fact]
         public async Task FinalizarCompra_SinTokenAntiforgery_NoCreaPedido()
         {
             // Arrange: POST directo con form válido pero sin __RequestVerificationToken

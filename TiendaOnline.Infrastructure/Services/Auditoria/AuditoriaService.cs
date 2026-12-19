@@ -25,13 +25,20 @@ namespace TiendaOnline.Infrastructure.Services.Auditoria
 
             // El COUNT va sobre la query base, no sobre la proyección al DTO.
             var totalRegistros = await filtradas.CountAsync(ct);
+
+            // La página y el tamaño llegan del query string: sin saneo, un
+            // ?pagina=0 genera OFFSET negativo (500 en SQL Server) y un tamaño 0
+            // deja TotalPaginas sin base. Se acota a valores razonables.
+            var pagina = request.Pagina <= 0 ? 1 : request.Pagina;
+            var tamanoPagina = request.TamanoPagina <= 0 ? 10 : Math.Min(request.TamanoPagina, 100);
+
             var items = await ProyectarLista(filtradas)
                 .OrderByDescending(a => a.Fecha)
-                .Skip((request.Pagina - 1) * request.TamanoPagina)
-                .Take(request.TamanoPagina)
+                .Skip((pagina - 1) * tamanoPagina)
+                .Take(tamanoPagina)
                 .ToListAsync(ct);
 
-            return new PagedResult<AuditoriaListaDto>(items, totalRegistros, request.Pagina, request.TamanoPagina);
+            return new PagedResult<AuditoriaListaDto>(items, totalRegistros, pagina, tamanoPagina);
         }
 
         public async Task<List<AuditoriaListaDto>> ObtenerAuditoriasParaExportarAsync(ObtenerLogsRequest request, CancellationToken ct = default)

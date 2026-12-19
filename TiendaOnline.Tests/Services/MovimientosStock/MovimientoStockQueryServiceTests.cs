@@ -1,3 +1,4 @@
+using TiendaOnline.Application.MovimientosStock.Queries;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Infrastructure.Persistence;
 using TiendaOnline.Infrastructure.Services.MovimientosStock;
@@ -76,6 +77,77 @@ namespace TiendaOnline.Tests.Services.MovimientosStock
 
             Assert.NotNull(datos);
             Assert.False(datos.AdmiteDevolucion);
+        }
+
+        [Fact]
+        public async Task ObtenerMovimientosPaginados_PaginaYCantidadInvalidas_Sanea()
+        {
+            using var db = new TestDatabase();
+            await using (var seed = db.CreateContext())
+            {
+                var producto = TestDatabase.SeedProducto(seed);
+                seed.MovimientosStock.AddRange(
+                    new MovimientoStock
+                    {
+                        ProductoId = producto.ProductoId,
+                        Cantidad = 3,
+                        Tipo = TipoMovimiento.EntradaStock,
+                        Fecha = DateTime.Now.AddMinutes(-2),
+                        Observaciones = "Alta"
+                    },
+                    new MovimientoStock
+                    {
+                        ProductoId = producto.ProductoId,
+                        Cantidad = -1,
+                        Tipo = TipoMovimiento.SalidaVenta,
+                        Fecha = DateTime.Now.AddMinutes(-1),
+                        Observaciones = "Venta"
+                    });
+                await seed.SaveChangesAsync();
+            }
+            await using var ctx = db.CreateContext();
+
+            var resultado = await Sut(ctx).ObtenerMovimientosPaginadosAsync(new MovimientoFiltrosDto
+            {
+                Pagina = 0,
+                RegistrosPorPagina = 0
+            });
+
+            Assert.Equal(1, resultado.PaginaActual);
+            Assert.Equal(20, resultado.RegistrosPorPagina);
+            Assert.Equal(2, resultado.TotalRegistros);
+            Assert.Equal(2, resultado.Items.Count());
+            Assert.Empty(ctx.ChangeTracker.Entries()); // AsNoTracking
+        }
+
+        [Fact]
+        public async Task ObtenerMovimientosPaginados_CantidadExcesiva_AcotaAlTope()
+        {
+            using var db = new TestDatabase();
+            await using (var seed = db.CreateContext())
+            {
+                var producto = TestDatabase.SeedProducto(seed);
+                seed.MovimientosStock.Add(new MovimientoStock
+                {
+                    ProductoId = producto.ProductoId,
+                    Cantidad = 1,
+                    Tipo = TipoMovimiento.EntradaStock,
+                    Fecha = DateTime.Now,
+                    Observaciones = "Alta"
+                });
+                await seed.SaveChangesAsync();
+            }
+            await using var ctx = db.CreateContext();
+
+            var resultado = await Sut(ctx).ObtenerMovimientosPaginadosAsync(new MovimientoFiltrosDto
+            {
+                Pagina = -4,
+                RegistrosPorPagina = 500
+            });
+
+            Assert.Equal(1, resultado.PaginaActual);
+            Assert.Equal(100, resultado.RegistrosPorPagina);
+            Assert.Single(resultado.Items);
         }
 
         [Fact]

@@ -114,6 +114,7 @@ namespace TiendaOnline.Infrastructure.Services.Auth
             // compara con tiempo constante para no filtrar el código por timing.
             var hashBuscado = Convert.FromHexString(CodigoDeRecuperacion.Hashear(codigo));
             var codigos = await _context.CodigosRecuperacion
+                .AsNoTracking()
                 .Where(c => c.UsuarioId == usuarioId && !c.Usado)
                 .ToListAsync(ct);
 
@@ -126,10 +127,15 @@ namespace TiendaOnline.Infrastructure.Services.Auth
 
             if (usado is null) return false;
 
-            usado.Usado = true;
-            usado.FechaUso = DateTime.Now;
-            await _context.SaveChangesAsync(ct);
-            return true;
+            // Claim atómico del código: dos logins simultáneos con el mismo código
+            // de recuperación no pueden pasar los dos; el que llega segundo actualiza
+            // 0 filas y queda rechazado.
+            var filas = await _context.CodigosRecuperacion
+                .Where(c => c.CodigoRecuperacionId == usado.CodigoRecuperacionId && !c.Usado)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.Usado, true)
+                    .SetProperty(c => c.FechaUso, DateTime.Now), ct);
+            return filas > 0;
         }
     }
 }

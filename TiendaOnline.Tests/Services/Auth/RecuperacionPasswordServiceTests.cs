@@ -187,6 +187,65 @@ namespace TiendaOnline.Tests.Services.Auth
         }
 
         [Fact]
+        public async Task ResetPassword_HashCambiadoAntesDelClaim_NoAplicaNiNotifica()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx, email: "reset-carrera@test.local");
+            var token = await PedirResetYCapturarTokenAsync(ctx, "reset-carrera@test.local");
+
+            // Otro reset/perfil cambia el hash entre la validación y el claim: el
+            // UPDATE condicional del servicio no debe pisar ese cambio ni avisar.
+            _hasher.Setup(x => x.HashPassword(It.IsAny<Usuario>(), It.IsAny<string>()))
+                .Callback(() =>
+                {
+                    using var otro = db.CreateContext();
+                    var fila = otro.Usuarios.Single(u => u.UsuarioId == usuario.UsuarioId);
+                    fila.Contrasena = "hash-cambiado-en-paralelo";
+                    otro.SaveChanges();
+                })
+                .Returns("hash-nuevo");
+
+            var sut = CrearServicio(ctx);
+
+            var cambio = await sut.ResetPasswordAsync(token!, "NuevaClave123!");
+
+            Assert.False(cambio);
+            using var verify = db.CreateContext();
+            var guardado = await verify.Usuarios.AsNoTracking().SingleAsync(u => u.UsuarioId == usuario.UsuarioId);
+            Assert.Equal("hash-cambiado-en-paralelo", guardado.Contrasena);
+            _email.Verify(
+                x => x.EnviarEmailPasswordCambiadaAsync(It.IsAny<string>(), It.IsAny<string>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public async Task ResetPassword_MismoTokenDosVeces_SegundoFallaYNoReenviaAviso()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx, email: "reset-unico@test.local");
+            var token = await PedirResetYCapturarTokenAsync(ctx, "reset-unico@test.local");
+
+            _hasher.Setup(x => x.HashPassword(It.IsAny<Usuario>(), It.IsAny<string>()))
+                .Returns("hash-nuevo");
+            var sut = CrearServicio(ctx);
+
+            var primero = await sut.ResetPasswordAsync(token!, "NuevaClave123!");
+            var segundo = await sut.ResetPasswordAsync(token!, "OtraClave123!");
+
+            Assert.True(primero);
+            Assert.False(segundo);
+            _hasher.Verify(x => x.HashPassword(It.IsAny<Usuario>(), It.IsAny<string>()), Times.Once);
+            _email.Verify(
+                x => x.EnviarEmailPasswordCambiadaAsync("reset-unico@test.local", usuario.Nombre),
+                Times.Once);
+            using var verify = db.CreateContext();
+            var guardado = await verify.Usuarios.AsNoTracking().SingleAsync(u => u.UsuarioId == usuario.UsuarioId);
+            Assert.Equal("hash-nuevo", guardado.Contrasena);
+        }
+
+        [Fact]
         public async Task ResetPassword_TokenInvalido_NoTocaLaBase()
         {
             using var db = new TestDatabase();

@@ -23,7 +23,7 @@ namespace TiendaOnline.Tests.Services.Auth
         // ------------------------------------------------------------------
 
         [Fact]
-        public async Task ValidarCredenciales_UsuarioInexistente_RetornaNullSinVerificarHash()
+        public async Task ValidarCredenciales_UsuarioInexistente_RetornaNullYVerificaHashDummy()
         {
             using var db = new TestDatabase();
             await using var ctx = db.CreateContext();
@@ -33,10 +33,11 @@ namespace TiendaOnline.Tests.Services.Auth
             var resultado = await sut.ValidarCredencialesAsync("nadie@test.local", Password);
 
             Assert.Null(resultado);
-            // No recae en el hasher si el email no existe (no hay nadie a quien verificar).
+            // Verifica contra el hash dummy para igualar el tiempo de respuesta
+            // con un login real (anti-enumeración por timing).
             hasher.Verify(
                 x => x.VerifyHashedPassword(It.IsAny<Usuario>(), It.IsAny<string>(), It.IsAny<string>()),
-                Times.Never);
+                Times.Once);
         }
 
         [Fact]
@@ -138,9 +139,65 @@ namespace TiendaOnline.Tests.Services.Auth
             var resultado = await sut.ValidarCredencialesAsync("inactivo@test.local", Password);
 
             Assert.Null(resultado); // el usuario deshabilitado no loguea (ni por password, ni por Google)
+            // Inactivo e inexistente son indistinguibles: ambos pagan el hash dummy.
             hasher.Verify(
                 x => x.VerifyHashedPassword(It.IsAny<Usuario>(), It.IsAny<string>(), It.IsAny<string>()),
-                Times.Never);
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task ValidarCredenciales_EmailConMayusculasYEspacios_NormalizaYEntra()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx, email: "normalizado@test.local");
+            var hasher = new Mock<IPasswordHasher<Usuario>>();
+            hasher.Setup(x => x.VerifyHashedPassword(It.IsAny<Usuario>(), It.IsAny<string>(), It.IsAny<string>()))
+                .Returns(PasswordVerificationResult.Success);
+            var sut = new AuthService(ctx, hasher.Object);
+
+            var resultado = await sut.ValidarCredencialesAsync("  NORMALIZADO@Test.LOCAL ", Password);
+
+            Assert.NotNull(resultado);
+            Assert.Equal(usuario.UsuarioId, resultado.UsuarioId);
+        }
+
+        [Fact]
+        public async Task ObtenerUsuarioPorEmail_EmailConMayusculasYEspacios_Normaliza()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx, email: "buscar@test.local");
+            var sut = new AuthService(ctx, new Mock<IPasswordHasher<Usuario>>().Object);
+
+            var resultado = await sut.ObtenerUsuarioPorEmailAsync("  BUSCAR@Test.LOCAL ");
+
+            Assert.NotNull(resultado);
+            Assert.Equal(usuario.UsuarioId, resultado.UsuarioId);
+        }
+
+        [Fact]
+        public async Task Register_EmailDuplicadoPorCarrera_LanzaEmailDuplicadoException()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var hasher = new Mock<IPasswordHasher<Usuario>>();
+            hasher.Setup(x => x.HashPassword(It.IsAny<Usuario>(), It.IsAny<string>()))
+                .Callback(() =>
+                {
+                    // Otro request gana la carrera entre el pre-check y el INSERT:
+                    // el índice único de Email es la última barrera.
+                    using var otro = db.CreateContext();
+                    TestDatabase.SeedUsuario(otro, email: "carrera@test.local");
+                })
+                .Returns("hash-registrado");
+            var sut = new AuthService(ctx, hasher.Object);
+
+            await Assert.ThrowsAsync<EmailDuplicadoException>(() => sut.RegisterAsync(Dto("carrera@test.local")));
+
+            using var verify = db.CreateContext();
+            Assert.Equal(1, await verify.Usuarios.AsNoTracking()
+                .CountAsync(u => u.Email == "carrera@test.local"));
         }
 
         [Fact]

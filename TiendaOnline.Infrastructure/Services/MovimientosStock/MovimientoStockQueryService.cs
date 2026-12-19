@@ -49,10 +49,16 @@ namespace TiendaOnline.Infrastructure.Services.MovimientosStock
 
             int totalElementos = await query.CountAsync(ct);
 
+            // La página y el tamaño llegan del query string: sin saneo, un
+            // ?pagina=0 genera OFFSET negativo (500 en SQL Server) y un tamaño 0
+            // deja TotalPaginas sin base. Se acota a valores razonables.
+            var pagina = filtros.Pagina <= 0 ? 1 : filtros.Pagina;
+            var registrosPorPagina = filtros.RegistrosPorPagina <= 0 ? 20 : Math.Min(filtros.RegistrosPorPagina, 100);
+
             var items = await query
                 .OrderByDescending(m => m.Fecha)
-                .Skip((filtros.Pagina - 1) * filtros.RegistrosPorPagina)
-                .Take(filtros.RegistrosPorPagina)
+                .Skip((pagina - 1) * registrosPorPagina)
+                .Take(registrosPorPagina)
                 .Select(m => new
                 {
                     m.MovimientoStockId,
@@ -78,7 +84,7 @@ namespace TiendaOnline.Infrastructure.Services.MovimientosStock
                 PedidoId = m.PedidoId
             }).ToList();
 
-            return new PagedResult<MovimientosDto>(resultado, totalElementos, filtros.Pagina, filtros.RegistrosPorPagina);
+            return new PagedResult<MovimientosDto>(resultado, totalElementos, pagina, registrosPorPagina);
         }
 
         public async Task<IEnumerable<TipoMovimientoDto>> ObtenerTiposMovimientoAsync(CancellationToken ct = default)

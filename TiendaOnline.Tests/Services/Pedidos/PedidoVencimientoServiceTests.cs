@@ -28,7 +28,30 @@ namespace TiendaOnline.Tests.Services.Pedidos
             using var verify = db.CreateContext();
             var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
             Assert.Equal(EstadoPedido.Cancelado, pedidoDb.Estado);
+            Assert.Equal(EstadoPago.Rechazado, pedidoDb.EstadoPago);
             Assert.NotNull(pedidoDb.FechaCancelado);
+        }
+
+        [Fact]
+        public async Task CancelarPedidosVencidos_PedidoReembolsado_MantieneEstadoPagoReembolsado()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, stock: 5);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 1,
+                estadoPago: EstadoPago.Reembolsado,
+                fechaPedido: DateTime.Now.AddHours(-25));
+            var sut = Sut.PedidoVencimiento(ctx);
+
+            var cantidadCancelados = await sut.CancelarPedidosVencidosAsync();
+
+            Assert.Equal(1, cantidadCancelados);
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPedido.Cancelado, pedidoDb.Estado);
+            Assert.Equal(EstadoPago.Reembolsado, pedidoDb.EstadoPago); // no se pisa con Rechazado
         }
 
         [Fact]
@@ -105,6 +128,7 @@ namespace TiendaOnline.Tests.Services.Pedidos
             Assert.Null(fila.UsuarioId);
             Assert.Contains("\"EstadoPago\":\"Pendiente\"", fila.DatosAnteriores);
             Assert.Contains("\"Estado\":\"Cancelado\"", fila.DatosNuevos);
+            Assert.Contains("\"EstadoPago\":\"Rechazado\"", fila.DatosNuevos);
         }
     }
 }

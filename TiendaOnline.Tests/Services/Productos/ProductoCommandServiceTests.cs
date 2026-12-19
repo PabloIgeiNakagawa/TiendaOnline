@@ -164,6 +164,137 @@ namespace TiendaOnline.Tests.Services.Productos
         }
 
         [Fact]
+        public async Task Editar_CambioDePrincipal_SubidaDevuelveNull_ConservaLaImagenYBorraNada()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var producto = TestDatabase.SeedProducto(ctx);
+            var dto = new EditarProductoDto
+            {
+                ProductoId = producto.ProductoId,
+                Nombre = producto.Nombre,
+                Descripcion = producto.Descripcion,
+                Precio = producto.Precio,
+                CategoriaId = producto.CategoriaId,
+                ImagenStream = Stream.Null,
+                NombreArchivo = "nueva.png"
+            };
+            var imagen = new Mock<IImagenService>();
+            imagen.Setup(x => x.SubirImagenAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(),
+                    It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((string?)null);
+            var sut = Sut.ProductoCommand(ctx, imagen);
+
+            await sut.EditarProductoAsync(dto);
+
+            using var verify = db.CreateContext();
+            var guardado = await verify.Productos.AsNoTracking().SingleAsync(p => p.ProductoId == producto.ProductoId);
+            Assert.Equal("https://img.test/producto.png", guardado.ImagenUrl);
+            imagen.Verify(x => x.ExtraerPublicIdDesdeUrl(It.IsAny<string>()), Times.Never);
+            imagen.Verify(x => x.BorrarImagenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Editar_CambioDePrincipal_SubidaLanza_ConservaLaImagenYBorraNada()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var producto = TestDatabase.SeedProducto(ctx);
+            var dto = new EditarProductoDto
+            {
+                ProductoId = producto.ProductoId,
+                Nombre = producto.Nombre,
+                Descripcion = producto.Descripcion,
+                Precio = producto.Precio,
+                CategoriaId = producto.CategoriaId,
+                ImagenStream = Stream.Null,
+                NombreArchivo = "nueva.png"
+            };
+            var imagen = new Mock<IImagenService>();
+            imagen.Setup(x => x.SubirImagenAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(),
+                    It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("Cloudinary caído"));
+            var sut = Sut.ProductoCommand(ctx, imagen);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => sut.EditarProductoAsync(dto));
+
+            using var verify = db.CreateContext();
+            var guardado = await verify.Productos.AsNoTracking().SingleAsync(p => p.ProductoId == producto.ProductoId);
+            Assert.Equal("https://img.test/producto.png", guardado.ImagenUrl);
+            imagen.Verify(x => x.BorrarImagenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Editar_CambioDePrincipal_BorraLaViejaDespuesDelCommit()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var producto = TestDatabase.SeedProducto(ctx);
+            var dto = new EditarProductoDto
+            {
+                ProductoId = producto.ProductoId,
+                Nombre = "Editado",
+                Descripcion = producto.Descripcion,
+                Precio = producto.Precio,
+                CategoriaId = producto.CategoriaId,
+                ImagenStream = Stream.Null,
+                NombreArchivo = "nueva.png"
+            };
+            string? urlEnElMomentoDelBorrado = null;
+            var imagen = new Mock<IImagenService>();
+            imagen.Setup(x => x.SubirImagenAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(),
+                    It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync("https://img.test/producto-nuevo.png");
+            imagen.Setup(x => x.ExtraerPublicIdDesdeUrl("https://img.test/producto.png")).Returns("producto");
+            imagen.Setup(x => x.BorrarImagenAsync("producto", It.IsAny<CancellationToken>()))
+                .Callback(() =>
+                {
+                    using var fresco = db.CreateContext();
+                    urlEnElMomentoDelBorrado = fresco.Productos.AsNoTracking()
+                        .Single(p => p.ProductoId == producto.ProductoId).ImagenUrl;
+                })
+                .ReturnsAsync(true);
+            var sut = Sut.ProductoCommand(ctx, imagen);
+
+            await sut.EditarProductoAsync(dto);
+
+            Assert.Equal("https://img.test/producto-nuevo.png", urlEnElMomentoDelBorrado);
+            imagen.Verify(x => x.BorrarImagenAsync("producto", It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Editar_CambioDePrincipal_FalloAlBorrarLaVieja_NoRompeLaEdicion()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var producto = TestDatabase.SeedProducto(ctx);
+            var dto = new EditarProductoDto
+            {
+                ProductoId = producto.ProductoId,
+                Nombre = producto.Nombre,
+                Descripcion = producto.Descripcion,
+                Precio = producto.Precio,
+                CategoriaId = producto.CategoriaId,
+                ImagenStream = Stream.Null,
+                NombreArchivo = "nueva.png"
+            };
+            var imagen = new Mock<IImagenService>();
+            imagen.Setup(x => x.SubirImagenAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(),
+                    It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync("https://img.test/producto-nuevo.png");
+            imagen.Setup(x => x.ExtraerPublicIdDesdeUrl(It.IsAny<string>())).Returns("producto");
+            imagen.Setup(x => x.BorrarImagenAsync("producto", It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("Cloudinary caído"));
+            var sut = Sut.ProductoCommand(ctx, imagen);
+
+            await sut.EditarProductoAsync(dto); // no propaga: la baja es best-effort post-commit
+
+            using var verify = db.CreateContext();
+            var guardado = await verify.Productos.AsNoTracking().SingleAsync(p => p.ProductoId == producto.ProductoId);
+            Assert.Equal("https://img.test/producto-nuevo.png", guardado.ImagenUrl);
+        }
+
+        [Fact]
         public async Task Editar_ExcedeElTope_SumandoExtras_Lanza()
         {
             using var db = new TestDatabase();
@@ -206,6 +337,54 @@ namespace TiendaOnline.Tests.Services.Productos
 
             imagen.Verify(x => x.BorrarImagenAsync("id-extra", It.IsAny<CancellationToken>()), Times.Once);
             Assert.Empty(await ctx.ImagenesProducto.Where(i => i.ProductoId == producto.ProductoId).ToListAsync());
+        }
+
+        [Fact]
+        public async Task EliminarImagen_PersisteLaFilaAntesDeCloudinary()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var producto = TestDatabase.SeedProducto(ctx);
+            var fila = new ProductoImagen { ProductoId = producto.ProductoId, Url = "https://img.test/extra.png", Orden = 1 };
+            ctx.ImagenesProducto.Add(fila);
+            ctx.SaveChanges();
+            var filasEnElMomentoDelBorrado = -1;
+            var imagen = new Mock<IImagenService>();
+            imagen.Setup(x => x.ExtraerPublicIdDesdeUrl("https://img.test/extra.png")).Returns("id-extra");
+            imagen.Setup(x => x.BorrarImagenAsync("id-extra", It.IsAny<CancellationToken>()))
+                .Callback(() =>
+                {
+                    using var fresco = db.CreateContext();
+                    filasEnElMomentoDelBorrado = fresco.ImagenesProducto
+                        .Count(i => i.ProductoImagenId == fila.ProductoImagenId);
+                })
+                .ReturnsAsync(true);
+            var sut = Sut.ProductoCommand(ctx, imagen);
+
+            await sut.EliminarImagenAsync(producto.ProductoId, fila.ProductoImagenId);
+
+            Assert.Equal(0, filasEnElMomentoDelBorrado);
+        }
+
+        [Fact]
+        public async Task EliminarImagen_FalloCloudinary_IgualBorraLaFila()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var producto = TestDatabase.SeedProducto(ctx);
+            var fila = new ProductoImagen { ProductoId = producto.ProductoId, Url = "https://img.test/extra.png", Orden = 1 };
+            ctx.ImagenesProducto.Add(fila);
+            ctx.SaveChanges();
+            var imagen = new Mock<IImagenService>();
+            imagen.Setup(x => x.ExtraerPublicIdDesdeUrl("https://img.test/extra.png")).Returns("id-extra");
+            imagen.Setup(x => x.BorrarImagenAsync("id-extra", It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("Cloudinary caído"));
+            var sut = Sut.ProductoCommand(ctx, imagen);
+
+            await sut.EliminarImagenAsync(producto.ProductoId, fila.ProductoImagenId); // best-effort
+
+            using var verify = db.CreateContext();
+            Assert.False(await verify.ImagenesProducto.AnyAsync(i => i.ProductoImagenId == fila.ProductoImagenId));
         }
 
         [Fact]

@@ -12,18 +12,31 @@ namespace TiendaOnline.Infrastructure.Services.Auth
         private readonly TiendaContext _context;
         private readonly IPasswordHasher<Usuario> _passwordHasher;
 
+        // Hash válido generado una sola vez: el login de un email inexistente
+        // verifica contra él para que el tiempo de respuesta no delate cuentas.
+        private static readonly Lazy<string> HashDummy = new(() =>
+            new PasswordHasher<Usuario>().HashPassword(new Usuario(), "timing-equalization-dummy"));
+
         public AuthService(TiendaContext context, IPasswordHasher<Usuario> passwordHasher)
         {
             _context = context;
             _passwordHasher = passwordHasher;
         }
 
+        private static string NormalizarEmail(string email) => email.Trim().ToLowerInvariant();
+
         public async Task<UsuarioDto?> ValidarCredencialesAsync(string email, string password, CancellationToken ct = default)
         {
+            var emailNormalizado = NormalizarEmail(email);
             var usuario = await _context.Usuarios
                 .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Email == email && u.Activo, ct);
-            if (usuario == null) return null;
+                .FirstOrDefaultAsync(u => u.Email == emailNormalizado && u.Activo, ct);
+            if (usuario == null)
+            {
+                // Mismo trabajo de hashing que un login real (anti-enumeración por timing).
+                _passwordHasher.VerifyHashedPassword(new Usuario(), HashDummy.Value, password);
+                return null;
+            }
 
             var resultado = _passwordHasher.VerifyHashedPassword(usuario, usuario.Contrasena, password);
             if (resultado == PasswordVerificationResult.Failed) return null;
@@ -33,7 +46,7 @@ namespace TiendaOnline.Infrastructure.Services.Auth
 
         public async Task RegisterAsync(RegisterDto model, bool permitirRolPersonalizado = false, CancellationToken ct = default)
         {
-            model.Email = model.Email.Trim().ToLowerInvariant();
+            model.Email = NormalizarEmail(model.Email);
 
             if (await _context.Usuarios.AnyAsync(u => u.Email == model.Email, ct))
                 throw new EmailDuplicadoException(model.Email);
@@ -54,14 +67,28 @@ namespace TiendaOnline.Infrastructure.Services.Auth
             nuevoUsuario.Contrasena = _passwordHasher.HashPassword(nuevoUsuario, model.Contrasena);
 
             _context.Usuarios.Add(nuevoUsuario);
-            await _context.SaveChangesAsync(ct);
+            try
+            {
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                // Carrera entre el pre-check y el INSERT: el índice único de Email
+                // es la última palabra. Si el email ya existe, es un duplicado de
+                // negocio; cualquier otro fallo de base se propaga intacto.
+                _context.Entry(nuevoUsuario).State = EntityState.Detached;
+                if (await _context.Usuarios.AnyAsync(u => u.Email == model.Email, ct))
+                    throw new EmailDuplicadoException(model.Email);
+                throw;
+            }
         }
 
         public async Task<UsuarioDto?> ObtenerUsuarioPorEmailAsync(string email, CancellationToken ct = default)
         {
+            var emailNormalizado = NormalizarEmail(email);
             var usuario = await _context.Usuarios
                 .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Email == email, ct);
+                .FirstOrDefaultAsync(u => u.Email == emailNormalizado, ct);
             if (usuario == null) return null;
 
             return Mapear(usuario);

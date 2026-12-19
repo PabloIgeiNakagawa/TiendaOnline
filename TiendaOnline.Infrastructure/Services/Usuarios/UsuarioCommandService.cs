@@ -30,14 +30,6 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
             var usuario = await _context.Usuarios.FindAsync(usuarioId, ct);
             if (usuario == null) throw new UsuarioNoEncontradoException("El usuario indicado no existe.");
 
-            var estadoAnterior = new
-            {
-                usuario.UsuarioId,
-                usuario.Email,
-                usuario.Activo,
-                usuario.UltimaFechaBaja
-            };
-
             usuario.Activo = false;
             usuario.UltimaFechaBaja = DateTime.Now;
 
@@ -48,14 +40,6 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
         {
             var usuario = await _context.Usuarios.FindAsync(usuarioId, ct);
             if (usuario == null) throw new UsuarioNoEncontradoException("El usuario indicado no existe.");
-
-            var estadoAnterior = new
-            {
-                usuario.UsuarioId,
-                usuario.Email,
-                usuario.Activo,
-                usuario.UltimaFechaAlta
-            };
 
             usuario.Activo = true;
             usuario.UltimaFechaAlta = DateTime.Now;

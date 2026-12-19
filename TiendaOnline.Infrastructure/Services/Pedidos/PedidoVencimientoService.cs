@@ -60,7 +60,12 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 {
                     // El UPDATE condicional repite todas las precondiciones del
                     // snapshot: si entre el snapshot y acá el pedido ganó un pago o
-                    // cambió de estado, 0 filas y el pedido queda intacto.
+                    // cambió de estado, 0 filas y el pedido queda intacto. El pago
+                    // Pendiente pasa a Rechazado; otros estados no-Pendiente
+                    // (Rechazado/Reembolsado) se conservan tal cual.
+                    var estadoPagoNuevo = candidato.EstadoPago == EstadoPago.Pendiente
+                        ? EstadoPago.Rechazado
+                        : candidato.EstadoPago;
                     var filas = await _context.Pedidos
                         .Where(p => p.PedidoId == candidato.PedidoId
                             && p.Estado == EstadoPedido.Nuevo
@@ -68,7 +73,8 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                             && p.FechaPedido <= fechaLimite)
                         .ExecuteUpdateAsync(s => s
                             .SetProperty(p => p.Estado, EstadoPedido.Cancelado)
-                            .SetProperty(p => p.FechaCancelado, p => p.FechaCancelado ?? DateTime.Now));
+                            .SetProperty(p => p.FechaCancelado, p => p.FechaCancelado ?? DateTime.Now)
+                            .SetProperty(p => p.EstadoPago, p => p.EstadoPago == EstadoPago.Pendiente ? EstadoPago.Rechazado : p.EstadoPago));
 
                     if (filas == 0)
                     {
@@ -82,7 +88,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                         nameof(Pedido),
                         candidato.PedidoId.ToString(),
                         new { Estado = EstadoPedido.Nuevo, EstadoPago = candidato.EstadoPago },
-                        new { Estado = EstadoPedido.Cancelado });
+                        new { Estado = EstadoPedido.Cancelado, EstadoPago = estadoPagoNuevo });
 
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
