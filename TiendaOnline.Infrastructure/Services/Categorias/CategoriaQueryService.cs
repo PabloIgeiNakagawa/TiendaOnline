@@ -114,11 +114,16 @@ namespace TiendaOnline.Infrastructure.Services.Categorias
 
             var total = await query.CountAsync(ct);
 
+            // La página y el tamaño llegan del query string: un valor no positivo
+            // genera OFFSET negativo y una página enorme desborda el producto.
+            var paginaSegura = pagina <= 0 ? 1 : pagina;
+            var cantidadSegura = cantidad <= 0 ? 10 : Math.Min(cantidad, 100);
+
             var items = await query
                 .OrderBy(c => c.CategoriaPadreId)
                 .ThenBy(c => c.Nombre)
-                .Skip((pagina - 1) * cantidad)
-                .Take(cantidad)
+                .Skip(Paginacion.CalcularSkip(paginaSegura, cantidadSegura))
+                .Take(cantidadSegura)
                 .Select(c => new CategoriaListadoDto
                 {
                     CategoriaId = c.CategoriaId,
@@ -131,7 +136,7 @@ namespace TiendaOnline.Infrastructure.Services.Categorias
                 })
                 .ToListAsync(ct);
 
-            return new PagedResult<CategoriaListadoDto>(items, total, pagina, cantidad);
+            return new PagedResult<CategoriaListadoDto>(items, total, paginaSegura, cantidadSegura);
         }
 
         public async Task<bool> ExisteNombreAsync(string nombre, CancellationToken ct = default)

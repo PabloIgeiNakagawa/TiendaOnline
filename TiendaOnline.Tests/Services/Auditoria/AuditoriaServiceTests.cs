@@ -164,5 +164,23 @@ namespace TiendaOnline.Tests.Services.Auditoria
             Assert.Equal(100, resultado.RegistrosPorPagina);
             Assert.Single(resultado.Items);
         }
+
+        [Fact]
+        public async Task ObtenerAuditoriasPaginadas_PaginaEnorme_NoDesbordaYDevuelveVacio()
+        {
+            using (var seed = _db.CreateContext())
+            {
+                TestDatabase.SeedAuditoria(seed, usuario: null, accion: "Sistema", entidadId: "77");
+            }
+
+            using var context = _db.CreateContext();
+            var resultado = await new ServicioDeAuditoria(context)
+                .ObtenerAuditoriasPaginadasAsync(new ObtenerLogsRequest { Pagina = int.MaxValue, TamanoPagina = 10 });
+
+            Assert.Empty(resultado.Items);
+            Assert.Equal(int.MaxValue, resultado.PaginaActual);
+            Assert.Equal(int.MaxValue, resultado.DesdeRegistro);
+            Assert.Equal(1, resultado.HastaRegistro);
+        }
     }
 }

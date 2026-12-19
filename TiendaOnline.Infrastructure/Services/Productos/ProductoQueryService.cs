@@ -116,7 +116,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
 
             var items = await query
                 .OrderByDescending(p => p.ProductoId)
-                .Skip((request.Pagina - 1) * request.TamanoPagina)
+                .Skip(Paginacion.CalcularSkip(request.Pagina, request.TamanoPagina))
                 .Take(request.TamanoPagina)
                 .Select(p => new ProductoListaDto
                 {
@@ -209,7 +209,7 @@ namespace TiendaOnline.Infrastructure.Services.Productos
             var cantidad = request.Cantidad <= 0 ? 10 : Math.Min(request.Cantidad, 100);
 
             var items = await query
-                .Skip((pagina - 1) * cantidad)
+                .Skip(Paginacion.CalcularSkip(pagina, cantidad))
                 .Take(cantidad)
                 .Select(p => new ProductoDto
                 {

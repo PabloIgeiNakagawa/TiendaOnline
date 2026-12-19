@@ -1,3 +1,4 @@
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using TiendaOnline.Application.Pedidos.Commands;
 using TiendaOnline.Domain.Entities;
@@ -147,6 +148,60 @@ namespace TiendaOnline.Tests.Services.Pedidos
             Assert.Equal(50m, pedidoDb.CostoEnvio);
             Assert.True(pedidoDb.EsEnvioADomicilio);
             Assert.Equal(50m, pago.CostoEnvio); // el costo viaja a la preferencia para el ítem "Envío"
+        }
+
+        [Fact]
+        public async Task CrearPedido_NoEncolaLaConfirmacion_LaDecideElCheckout()
+        {
+            // La creación puede compensarse después (falla la preferencia de pago):
+            // el aviso al cliente se encola recién cuando el checkout cierra el flujo.
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 10);
+            var sut = Sut.CreacionPedido(ctx);
+
+            var api = JobStorage.Current.GetMonitoringApi();
+            int confirmaciones() => api.EnqueuedJobs("default", 0, int.MaxValue)
+                .Count(j => j.Value.Job.Method.Name == "EnviarConfirmacionPedidoAsync");
+            var antes = confirmaciones();
+
+            await sut.CrearPedidoYPrepararPagoAsync(Dto(
+                usuario.UsuarioId, MetodoPago.MercadoPago,
+                new CrearPedidoDetalleDto { ProductoId = producto.ProductoId, Cantidad = 1, PrecioUnitario = 100m }));
+
+            Assert.Equal(antes, confirmaciones());
+        }
+
+        [Fact]
+        public async Task EncolarConfirmacionPedido_EncolaElAvisoConElTotalDelPedido()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 10);
+            var sut = Sut.CreacionPedido(ctx);
+
+            var dto = Dto(usuario.UsuarioId, MetodoPago.Transferencia,
+                new CrearPedidoDetalleDto { ProductoId = producto.ProductoId, Cantidad = 2, PrecioUnitario = 100m });
+            dto.CostoEnvio = 50m;
+            var pago = await sut.CrearPedidoYPrepararPagoAsync(dto);
+
+            var api = JobStorage.Current.GetMonitoringApi();
+            int confirmaciones() => api.EnqueuedJobs("default", 0, int.MaxValue)
+                .Count(j => j.Value.Job.Method.Name == "EnviarConfirmacionPedidoAsync");
+            var antes = confirmaciones();
+
+            sut.EncolarConfirmacionPedido(pago);
+
+            Assert.Equal(antes + 1, confirmaciones());
+
+            var job = api.EnqueuedJobs("default", 0, int.MaxValue)
+                .Single(j => j.Value.Job.Method.Name == "EnviarConfirmacionPedidoAsync").Value.Job;
+            Assert.Equal(usuario.Email, job.Args[0]);
+            Assert.Equal(usuario.Nombre, job.Args[1]);
+            Assert.Equal(pago.PedidoId, Convert.ToInt32(job.Args[2]));
+            Assert.Equal(250m, Convert.ToDecimal(job.Args[3])); // 2 × 100 + 50 de envío
         }
     }
 }

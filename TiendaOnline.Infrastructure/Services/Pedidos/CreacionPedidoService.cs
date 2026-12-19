@@ -104,21 +104,11 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
 
                 if (pedidoCompleto == null) throw new InvalidOperationException("El pedido no se pudo recuperar tras crearse.");
 
-                // Enviar email de confirmación usando Hangfire (Persistente y con reintentos)
-                var subtotal = pedidoCompleto.DetallesPedido.Sum(d => d.Cantidad * d.PrecioUnitario);
-                var total = subtotal + pedidoCompleto.CostoEnvio;
-
-                BackgroundJob.Enqueue<IEmailService>(x => x.EnviarConfirmacionPedidoAsync(
-                    pedidoCompleto.Usuario.Email,
-                    pedidoCompleto.Usuario.Nombre,
-                    pedidoCompleto.PedidoId,
-                    total
-                ));
-
                 return new PedidoPagoDto
                 {
                     PedidoId = pedidoCompleto.PedidoId,
                     EmailUsuario = pedidoCompleto.Usuario.Email,
+                    NombreUsuario = pedidoCompleto.Usuario.Nombre,
                     // La preferencia de MercadoPago suma el ítem "Envío" cuando
                     // CostoEnvio > 0: el cobro matchea el total (subtotal + envío)
                     // que valida ConfirmarPagoAsync.
@@ -137,6 +127,20 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 await TransaccionSegura.RevertirAsync(transaction, _logger, ct);
                 throw;
             }
+        }
+
+        public void EncolarConfirmacionPedido(PedidoPagoDto pedido)
+        {
+            // Hangfire persistente y con reintentos: la confirmación se encola
+            // cuando el flujo del checkout ya decidió que el pedido sigue en pie.
+            var total = pedido.Items.Sum(i => i.Cantidad * i.PrecioUnitario) + pedido.CostoEnvio;
+
+            BackgroundJob.Enqueue<IEmailService>(x => x.EnviarConfirmacionPedidoAsync(
+                pedido.EmailUsuario,
+                pedido.NombreUsuario,
+                pedido.PedidoId,
+                total
+            ));
         }
     }
 }

@@ -34,7 +34,7 @@ namespace TiendaOnline.Infrastructure.Services.Auditoria
 
             var items = await ProyectarLista(filtradas)
                 .OrderByDescending(a => a.Fecha)
-                .Skip((pagina - 1) * tamanoPagina)
+                .Skip(Paginacion.CalcularSkip(pagina, tamanoPagina))
                 .Take(tamanoPagina)
                 .ToListAsync(ct);
 

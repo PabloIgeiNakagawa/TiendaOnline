@@ -151,6 +151,37 @@ namespace TiendaOnline.Tests.Services.MovimientosStock
         }
 
         [Fact]
+        public async Task ObtenerMovimientosPaginados_PaginaEnorme_NoDesbordaYDevuelveVacio()
+        {
+            using var db = new TestDatabase();
+            await using (var seed = db.CreateContext())
+            {
+                var producto = TestDatabase.SeedProducto(seed);
+                seed.MovimientosStock.Add(new MovimientoStock
+                {
+                    ProductoId = producto.ProductoId,
+                    Cantidad = 1,
+                    Tipo = TipoMovimiento.EntradaStock,
+                    Fecha = DateTime.Now,
+                    Observaciones = "Alta"
+                });
+                await seed.SaveChangesAsync();
+            }
+            await using var ctx = db.CreateContext();
+
+            var resultado = await Sut(ctx).ObtenerMovimientosPaginadosAsync(new MovimientoFiltrosDto
+            {
+                Pagina = int.MaxValue,
+                RegistrosPorPagina = 10
+            });
+
+            Assert.Empty(resultado.Items);
+            Assert.Equal(int.MaxValue, resultado.PaginaActual);
+            Assert.Equal(int.MaxValue, resultado.DesdeRegistro);
+            Assert.Equal(1, resultado.HastaRegistro);
+        }
+
+        [Fact]
         public async Task ObtenerDatosDeDevolucion_PedidoInexistente_DevuelveNull()
         {
             using var db = new TestDatabase();

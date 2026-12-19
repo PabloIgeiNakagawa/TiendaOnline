@@ -157,6 +157,12 @@ namespace TiendaOnline.Tests.Integration
             _app.Payment.Verify(
                 x => x.GenerarPreferenciaPagoAsync(It.IsAny<PedidoPagoDto>(), It.IsAny<CancellationToken>()),
                 Times.Never);
+
+            // La confirmación sale con la creación: la transferencia no tiene un paso
+            // externo posterior que pueda compensar el pedido.
+            _app.CreacionPedido.Verify(
+                x => x.EncolarConfirmacionPedido(It.IsAny<PedidoPagoDto>()),
+                Times.Once);
         }
 
         [Fact]
@@ -303,6 +309,12 @@ namespace TiendaOnline.Tests.Integration
             Assert.Equal(urlPreferencia, response.Headers.Location?.ToString());
 
             _app.Carrito.Verify(x => x.VaciarAsync(), Times.Never);
+
+            // Recién con la preferencia generada el pedido queda en pie y el cliente
+            // recibe la confirmación.
+            _app.CreacionPedido.Verify(
+                x => x.EncolarConfirmacionPedido(It.IsAny<PedidoPagoDto>()),
+                Times.Once);
         }
 
         [Fact]
@@ -335,6 +347,12 @@ namespace TiendaOnline.Tests.Integration
                 x => x.PedidoCanceladoAsync(103, It.IsAny<CancellationToken>()),
                 Times.Once);
             _app.Carrito.Verify(x => x.VaciarAsync(), Times.Never);
+
+            // Pedido compensado: el cliente no recibe la confirmación de un pedido
+            // que se canceló.
+            _app.CreacionPedido.Verify(
+                x => x.EncolarConfirmacionPedido(It.IsAny<PedidoPagoDto>()),
+                Times.Never);
         }
 
         [Fact]

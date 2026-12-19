@@ -9,5 +9,12 @@ namespace TiendaOnline.Application.Pedidos.Commands
     public interface ICreacionPedidoService
     {
         Task<PedidoPagoDto> CrearPedidoYPrepararPagoAsync(CrearPedidoDto dto, CancellationToken ct = default);
+
+        /// <summary>
+        /// Encola la confirmación de pedido recién cuando el checkout verificó que
+        /// el pedido sigue en pie: si la creación se compensa (falla la preferencia
+        /// de pago), el cliente no recibe el aviso de un pedido cancelado.
+        /// </summary>
+        void EncolarConfirmacionPedido(PedidoPagoDto pedido);
     }
 }

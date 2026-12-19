@@ -118,7 +118,7 @@ namespace TiendaOnline.Infrastructure.Services.Usuarios
 
             var items = await query
                 .OrderBy(u => u.Apellido)
-                .Skip((paginaSegura - 1) * cantidadSegura)
+                .Skip(Paginacion.CalcularSkip(paginaSegura, cantidadSegura))
                 .Take(cantidadSegura)
                 .Select(u => new UsuarioListadoDto
                 {

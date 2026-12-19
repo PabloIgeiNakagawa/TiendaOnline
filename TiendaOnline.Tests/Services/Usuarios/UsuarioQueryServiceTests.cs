@@ -163,5 +163,26 @@ namespace TiendaOnline.Tests.Services.Usuarios
             Assert.Single(resultado.Items);
             Assert.Empty(ctx.ChangeTracker.Entries());
         }
+
+        [Fact]
+        public async Task ObtenerUsuariosPaginados_PaginaEnorme_NoDesbordaYDevuelveVacio()
+        {
+            using var db = new TestDatabase();
+            await using (var seed = db.CreateContext())
+            {
+                TestDatabase.SeedUsuario(seed, "listado-enorme@test.local");
+            }
+            await using var ctx = db.CreateContext();
+            var sut = new UsuarioQueryService(ctx);
+
+            // (int.MaxValue - 1) * 10 desborda int: sin el saneo el OFFSET negativo
+            // vuelve a traer la primera página (o rompe SQL Server).
+            var resultado = await sut.ObtenerUsuariosPaginadosAsync(int.MaxValue, 10, null, null, null);
+
+            Assert.Empty(resultado.Items);
+            Assert.Equal(int.MaxValue, resultado.PaginaActual);
+            Assert.Equal(int.MaxValue, resultado.DesdeRegistro);
+            Assert.Equal(1, resultado.HastaRegistro);
+        }
     }
 }

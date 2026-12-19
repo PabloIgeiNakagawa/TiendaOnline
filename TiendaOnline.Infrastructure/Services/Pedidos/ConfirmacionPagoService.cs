@@ -424,6 +424,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
             {
                 PedidoId = pedido.PedidoId,
                 EmailUsuario = pedido.Usuario.Email,
+                NombreUsuario = pedido.Usuario.Nombre,
                 // El reintento arma la preferencia con el ítem de envío: mismo total
                 // (subtotal + envío) que la creación, el que valida ConfirmarPagoAsync.
                 CostoEnvio = pedido.CostoEnvio,

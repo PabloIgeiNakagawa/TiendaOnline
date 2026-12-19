@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using System.Reflection;
 using TiendaOnline.Application.AdminOverview;
+using TiendaOnline.Application.Common;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Infrastructure.Persistence;
 
@@ -207,16 +208,20 @@ namespace TiendaOnline.Infrastructure.Services.AdminOverview
             var ahora = DateTime.Now;
             var query = PedidosQuePidenAtencion(ahora);
 
+            // La página llega del query string del panel: sin saneo, 0 deja OFFSET
+            // negativo y una página enorme desborda el producto.
+            var paginaSegura = pagina <= 0 ? 1 : pagina;
+
             var totalRegistros = await query.CountAsync(ct);
             var totalPaginas = (int)Math.Ceiling(totalRegistros / (double)tamanoPagina);
 
             var pedidos = await MapearPedidosQuePidenAtencionAsync(
-                query.Skip((pagina - 1) * tamanoPagina).Take(tamanoPagina), ahora, ct);
+                query.Skip(Paginacion.CalcularSkip(paginaSegura, tamanoPagina)).Take(tamanoPagina), ahora, ct);
 
             return new PedidosEstancadosPaginadoDto
             {
                 Pedidos = pedidos,
-                PaginaActual = pagina,
+                PaginaActual = paginaSegura,
                 TotalPaginas = totalPaginas,
                 TotalRegistros = totalRegistros
             };

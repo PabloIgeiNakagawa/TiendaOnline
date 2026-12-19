@@ -57,7 +57,7 @@ namespace TiendaOnline.Infrastructure.Services.MovimientosStock
 
             var items = await query
                 .OrderByDescending(m => m.Fecha)
-                .Skip((pagina - 1) * registrosPorPagina)
+                .Skip(Paginacion.CalcularSkip(pagina, registrosPorPagina))
                 .Take(registrosPorPagina)
                 .Select(m => new
                 {

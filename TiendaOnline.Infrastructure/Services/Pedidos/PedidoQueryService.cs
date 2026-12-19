@@ -274,7 +274,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
 
             var filas = await ProyectarListado(query
                 .OrderByDescending(p => p.FechaPedido)
-                .Skip((pagina - 1) * cantidad)
+                .Skip(Paginacion.CalcularSkip(pagina, cantidad))
                 .Take(cantidad))
                 .ToListAsync(ct);
 

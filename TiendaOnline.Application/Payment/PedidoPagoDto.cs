@@ -4,6 +4,7 @@ namespace TiendaOnline.Application.Payment
     {
         public int PedidoId { get; set; }
         public string EmailUsuario { get; set; } = string.Empty;
+        public string NombreUsuario { get; set; } = string.Empty;
         public List<ItemPagoDto> Items { get; set; } = new();
         public decimal CostoEnvio { get; set; }
     }

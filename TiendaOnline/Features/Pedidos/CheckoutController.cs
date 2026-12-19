@@ -245,8 +245,16 @@ namespace TiendaOnline.Features.Pedidos
                         throw;
                     }
 
+                    // Recién con la preferencia generada el pedido queda en pie: un
+                    // pedido compensado no dispara la confirmación al cliente.
+                    _creacionPedidoService.EncolarConfirmacionPedido(pedido);
+
                     return Redirect(urlPago);
                 }
+
+                // La transferencia no tiene un paso externo posterior que pueda
+                // compensar el pedido: la confirmación sale con la creación.
+                _creacionPedidoService.EncolarConfirmacionPedido(pedido);
 
                 await _carritoService.VaciarAsync();
                 TempData.SetMensajeExito("¡Pedido realizado con éxito!");

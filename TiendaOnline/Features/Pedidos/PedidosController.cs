@@ -325,6 +325,11 @@ namespace TiendaOnline.Features.Pedidos
         [HttpGet("[action]")]
         public async Task<IActionResult> PagoExitoso([FromQuery] string external_reference, [FromQuery] string payment_id)
         {
+            // La vista de éxito se renderiza SOLO con la confirmación aplicada: el
+            // query string es input del navegador y un pago no aprobado, ajeno o
+            // todavía no visible en MP no puede terminar en "¡Gracias por tu compra!".
+            var pagoConfirmado = false;
+
             if (!string.IsNullOrEmpty(payment_id))
             {
                 var infoPago = await _paymentService.ObtenerDetallesPagoAsync(payment_id, HttpContext.RequestAborted);
@@ -339,6 +344,7 @@ namespace TiendaOnline.Features.Pedidos
                         _logger.LogWarning(
                             "Pago {PaymentId} del pedido {PedidoId} no coincide con external_reference {ExternalReference}; no se confirma.",
                             payment_id, infoPago.PedidoId, external_reference);
+                        TempData.SetMensajeError("No pudimos verificar que el pago corresponda a este pedido. Si te cobraron, contactanos.");
                     }
                     else
                     {
@@ -346,6 +352,7 @@ namespace TiendaOnline.Features.Pedidos
                         // Confirmado y YaConfirmado son las dos únicas salidas en las que el pago está aprobado acá.
                         if (resultadoPago.Confirmado)
                         {
+                            pagoConfirmado = true;
                             await _carritoService.VaciarAsync();
                             TempData.SetMensajeExito(resultadoPago.Motivo == MotivoPago.YaConfirmado
                                 ? "Tu pago ya estaba confirmado."
@@ -357,10 +364,18 @@ namespace TiendaOnline.Features.Pedidos
                         }
                     }
                 }
+                else
+                {
+                    // Sin detalle de MP o con un estado no aprobado todavía no hay
+                    // éxito que mostrar: el webhook es la fuente de verdad y el pedido
+                    // se actualiza solo cuando el pago se acredite.
+                    TempData.SetMensajeError("Todavía no pudimos confirmar tu pago. Si ya lo hiciste, se va a acreditar automáticamente.");
+                }
             }
 
             ViewBag.PedidoId = external_reference;
             ViewBag.PagoId = payment_id;
+            ViewBag.PagoConfirmado = pagoConfirmado;
 
             return View();
         }
