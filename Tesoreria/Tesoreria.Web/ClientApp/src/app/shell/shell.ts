@@ -24,6 +24,12 @@ export class Shell {
   protected readonly auth = inject(AuthService);
   private router = inject(Router);
 
+  /** Link al panel admin de la tienda (la URL base sale de /api/auth/me). */
+  protected get tiendaAdminUrl(): string {
+    const base = this.auth.usuario()?.tiendaUrl;
+    return base ? `${base}/admin` : '';
+  }
+
   protected async salir(): Promise<void> {
     await this.auth.cerrarSesion();
     await this.router.navigate(['/sin-acceso']);

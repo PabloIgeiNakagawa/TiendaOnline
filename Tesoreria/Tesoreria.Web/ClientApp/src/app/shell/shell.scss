@@ -54,6 +54,15 @@
   flex: 1;
 }
 
+.btn-tienda {
+  flex-shrink: 0;
+  white-space: nowrap;
+
+  mat-icon {
+    margin-right: 0.35rem;
+  }
+}
+
 .usuario {
   display: flex;
   align-items: center;
@@ -85,6 +94,18 @@
   padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 3rem;
   max-width: 1320px;
   margin: 0 auto;
+}
+
+@media (max-width: 1100px) {
+  .btn-tienda {
+    .btn-tienda-texto {
+      display: none;
+    }
+
+    mat-icon {
+      margin-right: 0;
+    }
+  }
 }
 
 @media (max-width: 720px) {

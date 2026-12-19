@@ -3,6 +3,7 @@ export interface UsuarioSesion {
   nombre: string;
   email: string;
   rol: string;
+  tiendaUrl: string;
 }
 
 export interface AsientoResumen {

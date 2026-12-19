@@ -20,6 +20,7 @@ namespace Tesoreria.Tests.TestSupport
     public sealed class TestApp : WebApplicationFactory<Program>
     {
         public const string ApiKey = "clave-de-tests";
+        public const string TiendaUrl = "https://tienda.test";
 
         private readonly SqliteConnection _connection;
 
@@ -52,7 +53,8 @@ namespace Tesoreria.Tests.TestSupport
             builder.ConfigureAppConfiguration((_, config) =>
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["Tesoreria:ApiKey"] = ApiKey
+                    ["Tesoreria:ApiKey"] = ApiKey,
+                    ["Tienda:BaseUrl"] = TiendaUrl
                 }));
 
             builder.ConfigureTestServices(services =>

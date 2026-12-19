@@ -56,6 +56,7 @@ namespace Tesoreria.Tests.Integration
             Assert.NotNull(me);
             Assert.Equal("Pablo", me.Nombre);
             Assert.Equal("Aprobador", me.Rol);
+            Assert.Equal(TestApp.TiendaUrl, me.TiendaUrl);
         }
 
         [Fact]

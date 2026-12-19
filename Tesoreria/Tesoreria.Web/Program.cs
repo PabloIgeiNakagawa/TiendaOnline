@@ -65,6 +65,9 @@ builder.Services.AddDbContext<TesoreriaContext>(options =>
 // Clave compartida con la tienda: ingesta de eventos y firma del token de SSO (fail closed).
 builder.Services.Configure<TesoreriaApiSettings>(builder.Configuration.GetSection("Tesoreria"));
 
+// URL de la tienda para el botón "Volver a la tienda" del backoffice (la expone /api/auth/me).
+builder.Services.Configure<TiendaSettings>(builder.Configuration.GetSection("Tienda"));
+
 builder.Services.AddScoped<IEventoIngestaService, EventoIngestaService>();
 builder.Services.AddScoped<IAsientoQueryService, AsientoQueryService>();
 builder.Services.AddSingleton<ICsvDeMovimientos, CsvDeMovimientos>();

@@ -13,7 +13,8 @@ npm start     # dev server con proxy a https://localhost:7103 para /api y /sso
 
 Levantá antes la API: `dotnet run --project ../../Tesoreria.Web` (HTTPS en el puerto 7103).
 La sesión se abre desde la tienda: un admin entra por el menú *Tesorería* del panel y el
-redirect del SSO deja la cookie `Tesoreria.Auth` en este origen.
+redirect del SSO deja la cookie `Tesoreria.Auth` en este origen. La URL del botón *Volver
+a la tienda* sale de `Tienda:BaseUrl` (app .NET) y viaja en `/api/auth/me`.
 
 ## Build
 
