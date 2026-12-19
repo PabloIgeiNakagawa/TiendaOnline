@@ -59,6 +59,10 @@ namespace TiendaOnline.E2E
 
         public async Task InitializeAsync()
         {
+            // El esquema se arma antes de que arranque el host: así el seed de
+            // Program.cs (settings + zonas) encuentra las tablas y no falla.
+            App.CrearEsquema();
+
             using var scope = App.Services.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<TiendaContext>();
             context.Database.EnsureCreated();
