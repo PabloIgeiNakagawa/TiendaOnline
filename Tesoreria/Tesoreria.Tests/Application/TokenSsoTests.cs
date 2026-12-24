@@ -26,6 +26,7 @@ namespace Tesoreria.Tests.Application
         private static string PayloadValido(long exp, int sub = 7)
             => JsonSerializer.Serialize(new
             {
+                jti = "nonce-123",
                 sub,
                 nombre = "Pablo",
                 email = "p@test.com",
@@ -38,7 +39,8 @@ namespace Tesoreria.Tests.Application
         [Fact]
         public void Validar_TokenValido_DevuelveLaIdentidad()
         {
-            var token = Firmar(PayloadValido(EnDosMinutos));
+            var exp = EnDosMinutos;
+            var token = Firmar(PayloadValido(exp));
 
             var claims = TokenSso.Validar(token, Clave);
 
@@ -47,6 +49,8 @@ namespace Tesoreria.Tests.Application
             Assert.Equal("Pablo", claims.Nombre);
             Assert.Equal("p@test.com", claims.Email);
             Assert.Equal("Aprobador", claims.Rol);
+            Assert.Equal("nonce-123", claims.TokenId);
+            Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(exp), claims.Expiracion);
         }
 
         [Fact]
@@ -100,9 +104,44 @@ namespace Tesoreria.Tests.Application
         {
             var payload = JsonSerializer.Serialize(new
             {
+                jti = "nonce-123",
                 sub = 1,
                 nombre = "Pablo",
                 email = "p@test.com",
+                exp = EnDosMinutos
+            });
+
+            Assert.Null(TokenSso.Validar(Firmar(payload), Clave));
+        }
+
+        [Fact]
+        public void Validar_SinJti_DevuelveNull()
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                sub = 1,
+                nombre = "Pablo",
+                email = "p@test.com",
+                rol = "Aprobador",
+                exp = EnDosMinutos
+            });
+
+            Assert.Null(TokenSso.Validar(Firmar(payload), Clave));
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData(null)]
+        public void Validar_JtiVacio_DevuelveNull(string? jti)
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                jti,
+                sub = 1,
+                nombre = "Pablo",
+                email = "p@test.com",
+                rol = "Aprobador",
                 exp = EnDosMinutos
             });
 

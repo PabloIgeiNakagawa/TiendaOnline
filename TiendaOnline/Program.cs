@@ -121,9 +121,9 @@ app.UseSerilogRequestLogging();
 
 app.UseRouting();
 
-app.UseRateLimiter(); // Rate limiting antes de auth
 app.UseSession(); // Para el carrito
 app.UseAuthentication();
+app.UseRateLimiter(); // Límites por usuario logueado o IP (necesita el User ya autenticado)
 app.UseAuthorization();
 
 app.UseHangfireDashboard("/hangfire", new DashboardOptions

@@ -11,7 +11,8 @@ namespace TiendaOnline.Infrastructure.Services.Tesoreria
     /// Firma el token de acceso al backoffice: base64url(payload).base64url(HMAC-SHA256).
     /// El payload viaja legible (no lleva datos sensibles) y la firma con la clave
     /// compartida garantiza que solo la tienda puede emitirlo. Vida corta: el token
-    /// se usa una vez, en el redirect, y muere a los 2 minutos.
+    /// se usa una vez, en el redirect, y muere a los 2 minutos. Cada token lleva un
+    /// nonce (jti) que Tesorería consume al validarlo: reusarlo no vuelve a abrir sesión.
     /// </summary>
     public class TesoreriaSsoService : ITesoreriaSsoService
     {
@@ -31,6 +32,7 @@ namespace TiendaOnline.Infrastructure.Services.Tesoreria
 
             var payload = JsonSerializer.Serialize(new
             {
+                jti = Guid.NewGuid().ToString("N"),
                 sub = usuarioId,
                 nombre,
                 email,

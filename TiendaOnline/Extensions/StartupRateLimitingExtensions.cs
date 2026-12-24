@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 
 namespace TiendaOnline.Extensions
@@ -20,42 +22,57 @@ namespace TiendaOnline.Extensions
 
             services.AddRateLimiter(options =>
             {
-                options.AddFixedWindowLimiter("login", opt =>
+                // Cada política lleva su propio contador por cliente: el usuario
+                // autenticado (UseRateLimiter corre después de UseAuthentication)
+                // o la IP remota si no hay sesión. Un bucket global por política
+                // dejaría que un cliente agote el cupo de todos los demás.
+                void LimitarPorCliente(string politica, int techo)
                 {
-                    opt.PermitLimit = Techo(10);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
+                    options.AddPolicy(politica, httpContext =>
+                    {
+                        var particion = ClaveDeParticion(httpContext);
+                        return RateLimitPartition.GetFixedWindowLimiter(particion, _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = Techo(techo),
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        });
+                    });
+                }
 
-                options.AddFixedWindowLimiter("registro", opt =>
-                {
-                    opt.PermitLimit = Techo(5);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                options.AddFixedWindowLimiter("checkout", opt =>
-                {
-                    opt.PermitLimit = Techo(5);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                options.AddFixedWindowLimiter("carrito", opt =>
-                {
-                    opt.PermitLimit = Techo(30);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
+                LimitarPorCliente("login", 10);
+                LimitarPorCliente("registro", 5);
+                LimitarPorCliente("checkout", 5);
+                LimitarPorCliente("carrito", 30);
 
                 // Corazón de favoritos: mismo techo que el carrito (un usuario
                 // navegando toca varios corazones por minuto).
-                options.AddFixedWindowLimiter("favoritos", opt =>
-                {
-                    opt.PermitLimit = Techo(30);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
+                LimitarPorCliente("favoritos", 30);
+
+                LimitarPorCliente("comprobante", 10);
+                LimitarPorCliente("subir-comprobante", 5);
+                LimitarPorCliente("olvide-password", 5);
+
+                // Cambio de contraseña desde el perfil: 5 por minuto (fuerza bruta
+                // contra la contraseña actual: el form verifica el hash viejo en cada envío)
+                LimitarPorCliente("cambiar-password", 5);
+
+                // Latido GPS del repartidor: el cliente manda una posición cada 30 s
+                // mientras comparte ubicación (una pestaña abierta gasta ~2/min).
+                LimitarPorCliente("ubicacion", 20);
+
+                // Código 2FA del login admin: 5 intentos por minuto (fuerza bruta
+                // contra 6 dígitos con ventana de 90 s no tiene margen real).
+                LimitarPorCliente("dos-factores", 5);
+
+                // Validación en vivo del código de gift card en el checkout: 10 por
+                // minuto por cliente (el código es material de canje con 60 bits de
+                // entropía, pero el techo corta cualquier barrido automatizado).
+                LimitarPorCliente("tarjeta-regalo-validar", 10);
+
+                // Compra online de gift cards (POST /gift-card/comprar): mismo techo
+                // que el checkout (5 por minuto).
+                LimitarPorCliente("tarjeta-regalo-compra", 5);
 
                 options.RejectionStatusCode = 429;
                 options.OnRejected = (context, token) =>
@@ -74,76 +91,9 @@ namespace TiendaOnline.Extensions
                     return new ValueTask();
                 };
 
-                options.AddFixedWindowLimiter("comprobante", opt =>
-                {
-                    opt.PermitLimit = Techo(10);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                options.AddFixedWindowLimiter("subir-comprobante", opt =>
-                {
-                    opt.PermitLimit = Techo(5);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                options.AddFixedWindowLimiter("olvide-password", opt =>
-                {
-                    opt.PermitLimit = Techo(5);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                // Cambio de contraseña desde el perfil: 5 por minuto por IP (fuerza bruta
-                // contra la contraseña actual: el form verifica el hash viejo en cada envío)
-                options.AddFixedWindowLimiter("cambiar-password", opt =>
-                {
-                    opt.PermitLimit = Techo(5);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                // Latido GPS del repartidor: el cliente manda una posición cada 30 s
-                // mientras comparte ubicación (una pestaña abierta gasta ~2/min).
-                options.AddFixedWindowLimiter("ubicacion", opt =>
-                {
-                    opt.PermitLimit = Techo(20);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                // Código 2FA del login admin: 5 intentos por minuto (fuerza bruta
-                // contra 6 dígitos con ventana de 90 s no tiene margen real).
-                options.AddFixedWindowLimiter("dos-factores", opt =>
-                {
-                    opt.PermitLimit = Techo(5);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                // Validación en vivo del código de gift card en el checkout: 10 por
-                // minuto por IP (el código es material de canje con 60 bits de entropía,
-                // pero el techo corta cualquier barrido automatizado).
-                options.AddFixedWindowLimiter("tarjeta-regalo-validar", opt =>
-                {
-                    opt.PermitLimit = Techo(10);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
-                // Compra online de gift cards (POST /gift-card/comprar): mismo techo
-                // que el checkout (5 por minuto).
-                options.AddFixedWindowLimiter("tarjeta-regalo-compra", opt =>
-                {
-                    opt.PermitLimit = Techo(5);
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueLimit = 0;
-                });
-
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        ClaveDeIp(httpContext),
                         _ => new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = Techo(100),
@@ -153,5 +103,23 @@ namespace TiendaOnline.Extensions
 
             return services;
         }
+
+        /// <summary>
+        /// Clave que particiona los límites de cada endpoint: el usuario
+        /// autenticado cuando hay sesión y la IP remota para anónimos.
+        /// </summary>
+        public static string ClaveDeParticion(HttpContext httpContext)
+        {
+            var usuarioId = httpContext.User.Identity?.IsAuthenticated == true
+                ? httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                : null;
+
+            return !string.IsNullOrWhiteSpace(usuarioId)
+                ? $"usuario:{usuarioId}"
+                : $"ip:{ClaveDeIp(httpContext)}";
+        }
+
+        public static string ClaveDeIp(HttpContext httpContext)
+            => httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
     }
 }

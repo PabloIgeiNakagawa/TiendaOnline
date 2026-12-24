@@ -53,6 +53,7 @@ namespace TiendaOnline.Tests.Services.Tesoreria
             Assert.Equal("Pablo", payload.RootElement.GetProperty("nombre").GetString());
             Assert.Equal("p@test.com", payload.RootElement.GetProperty("email").GetString());
             Assert.Equal("Aprobador", payload.RootElement.GetProperty("rol").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(payload.RootElement.GetProperty("jti").GetString()));
             Assert.True(payload.RootElement.GetProperty("exp").GetInt64() > DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
             var firmaEsperada = HMACSHA256.HashData(
@@ -73,6 +74,24 @@ namespace TiendaOnline.Tests.Services.Tesoreria
                 Encoding.UTF8.GetBytes(partes[0]));
 
             Assert.NotEqual(firmaConLaClaveCompartida, Decodificar(partes[1]));
+        }
+
+        [Fact]
+        public void ArmarUrlDeAcceso_DosLlamadas_GeneranNoncesDistintos()
+        {
+            var sut = Crear();
+
+            var primero = sut.ArmarUrlDeAcceso(1, "Pablo", "p@test.com", "Aprobador")!;
+            var segundo = sut.ArmarUrlDeAcceso(1, "Pablo", "p@test.com", "Aprobador")!;
+
+            string Jti(string url)
+            {
+                var token = Uri.UnescapeDataString(url.Substring(url.IndexOf("token=", StringComparison.Ordinal) + "token=".Length));
+                using var payload = JsonDocument.Parse(Decodificar(token.Split('.')[0]));
+                return payload.RootElement.GetProperty("jti").GetString()!;
+            }
+
+            Assert.NotEqual(Jti(primero), Jti(segundo));
         }
 
         private static byte[] Decodificar(string base64Url)

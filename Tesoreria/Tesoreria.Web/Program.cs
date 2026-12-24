@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Tesoreria.Application.Common;
 using Tesoreria.Application.Conciliacion;
@@ -10,7 +12,9 @@ using Tesoreria.Infrastructure.Persistence;
 using Tesoreria.Infrastructure.Services.Conciliacion;
 using Tesoreria.Infrastructure.Services.Contabilidad;
 using Tesoreria.Infrastructure.Services.Eventos;
+using Tesoreria.Web.Extensions;
 using Tesoreria.Web.Middleware;
+using Tesoreria.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,6 +77,51 @@ builder.Services.AddScoped<IAsientoQueryService, AsientoQueryService>();
 builder.Services.AddSingleton<ICsvDeMovimientos, CsvDeMovimientos>();
 builder.Services.AddScoped<IConciliacionService, ConciliacionService>();
 
+// Nonces de SSO ya consumidos (en memoria del proceso): cada token abre
+// sesión una sola vez.
+builder.Services.AddSingleton<RegistroTokensSso>();
+
+// Límite por IP del único endpoint anónimo del backoffice: /sso. El techo se
+// puede ajustar por configuración (RateLimiting:SsoPermitLimit); el host de
+// tests sube el default para que la suite no choque con el límite real y lo
+// baja en el test dedicado al 429.
+var limiteSso = builder.Environment.IsEnvironment("Testing") ? 1000 : 10;
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("sso", httpContext =>
+    {
+        var limite = httpContext.RequestServices
+            .GetRequiredService<IConfiguration>()
+            .GetValue<int?>("RateLimiting:SsoPermitLimit") ?? limiteSso;
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limite,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var httpContext = context.HttpContext;
+        var logger = httpContext.RequestServices
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Tesoreria.RateLimit");
+        logger.LogWarning("Rate limit excedido: {Path} desde {IP}",
+            httpContext.Request.Path,
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+
+        httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        httpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await httpContext.Response.WriteAsync("Demasiados intentos de acceso. Probá de nuevo en un minuto.", cancellationToken);
+    };
+});
+
 var app = builder.Build();
 
 // Migraciones automáticas en el deploy (mismo patrón que la tienda). En
@@ -102,10 +151,20 @@ catch (Exception ex)
     app.Logger.LogError(ex, "Seed del plan de cuentas falló al arrancar (DB no disponible). Se reintenta en el próximo boot.");
 }
 
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseSecurityHeaders();
+
 // El backoffice Angular se sirve desde wwwroot (build en CI, sin Node en el hosting).
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -127,15 +186,17 @@ app.MapGet("/health", async (TesoreriaContext db, CancellationToken ct) =>
     }
 });
 
-// SSO desde la tienda: valida el token firmado, abre la cookie del backoffice y
-// entra al panel. Sin token válido no hay sesión: vuelve a la pantalla de acceso.
+// SSO desde la tienda: valida el token firmado, consume su nonce, abre la cookie
+// del backoffice y entra al panel. Sin token válido (o reusado) no hay sesión:
+// vuelve a la pantalla de acceso.
 app.MapGet("/sso", async (
     string? token,
     HttpContext http,
-    Microsoft.Extensions.Options.IOptions<TesoreriaApiSettings> settings) =>
+    Microsoft.Extensions.Options.IOptions<TesoreriaApiSettings> settings,
+    RegistroTokensSso registro) =>
 {
     var claims = TokenSso.Validar(token, settings.Value.ApiKey);
-    if (claims is null)
+    if (claims is null || !registro.RegistrarUso(claims.TokenId, claims.Expiracion))
         return Results.Redirect("/sin-acceso");
 
     var identidad = new ClaimsIdentity(new[]
@@ -148,7 +209,7 @@ app.MapGet("/sso", async (
 
     await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
     return Results.Redirect("/");
-});
+}).RequireRateLimiting("sso");
 
 // SPA: cualquier ruta del backoffice cae en index.html; /api y /health nunca
 // devuelven el shell (un endpoint inexistente sigue siendo 404).
