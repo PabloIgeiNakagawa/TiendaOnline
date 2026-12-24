@@ -49,6 +49,11 @@ namespace TiendaOnline.Extensions
                 // navegando toca varios corazones por minuto).
                 LimitarPorCliente("favoritos", 30);
 
+                // Reseñas de producto (POST /Resenas/Guardar): 5 por minuto. El
+                // comentario es texto libre: el techo corta el spam sin molestar
+                // a quien publica o edita su reseña.
+                LimitarPorCliente("resenas", 5);
+
                 LimitarPorCliente("comprobante", 10);
                 LimitarPorCliente("subir-comprobante", 5);
                 LimitarPorCliente("olvide-password", 5);

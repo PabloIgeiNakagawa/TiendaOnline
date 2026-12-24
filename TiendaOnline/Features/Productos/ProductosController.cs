@@ -3,6 +3,7 @@ using System.Security.Claims;
 using TiendaOnline.Application.Categorias.Queries;
 using TiendaOnline.Application.Favoritos.Queries;
 using TiendaOnline.Application.Productos.Queries;
+using TiendaOnline.Application.Resenas.Queries;
 
 namespace TiendaOnline.Features.Productos
 {
@@ -12,15 +13,18 @@ namespace TiendaOnline.Features.Productos
         private readonly IProductoQueryService _productoQueryService;
         private readonly ICategoriaQueryService _categoriaQueryService;
         private readonly IFavoritoQueryService _favoritoQueryService;
+        private readonly IResenaQueryService _resenaQueryService;
 
         public ProductosController(
             IProductoQueryService productoQueryService,
             ICategoriaQueryService categoriaQueryService,
-            IFavoritoQueryService favoritoQueryService)
+            IFavoritoQueryService favoritoQueryService,
+            IResenaQueryService resenaQueryService)
         {
             _productoQueryService = productoQueryService;
             _categoriaQueryService = categoriaQueryService;
             _favoritoQueryService = favoritoQueryService;
+            _resenaQueryService = resenaQueryService;
         }
 
         [HttpGet]
@@ -81,6 +85,13 @@ namespace TiendaOnline.Features.Productos
             if (producto is null)
                 return NotFound();
 
+            var usuarioActual = UsuarioId;
+            var resumenResenas = await _resenaQueryService
+                .ObtenerResumenAsync(producto.ProductoId, HttpContext.RequestAborted);
+            var estadoResenas = usuarioActual is int usuarioId
+                ? await _resenaQueryService.ObtenerEstadoUsuarioAsync(usuarioId, producto.ProductoId, HttpContext.RequestAborted)
+                : null;
+
             var vm = new DetallesViewModel
             {
                 ProductoId = producto.ProductoId,
@@ -95,8 +106,17 @@ namespace TiendaOnline.Features.Productos
                 CategoriaNombre = producto.CategoriaNombre,
                 CategoriaId = producto.CategoriaId,
                 Caracteristicas = producto.Caracteristicas,
-                EsFavorito = UsuarioId is int usuarioId
-                    && await _favoritoQueryService.EsFavoritoAsync(usuarioId, producto.ProductoId, HttpContext.RequestAborted)
+                EsFavorito = usuarioActual is int usuarioFavorito
+                    && await _favoritoQueryService.EsFavoritoAsync(usuarioFavorito, producto.ProductoId, HttpContext.RequestAborted),
+                Resenas = new ResenasDeProductoViewModel
+                {
+                    ProductoId = producto.ProductoId,
+                    Promedio = resumenResenas.Promedio,
+                    Total = resumenResenas.Total,
+                    Resenas = resumenResenas.Resenas,
+                    PuedeResenar = estadoResenas?.PuedeResenar ?? false,
+                    MiResena = estadoResenas?.MiResena
+                }
             };
             return View(vm);
         }

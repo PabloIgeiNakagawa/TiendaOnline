@@ -38,5 +38,6 @@ namespace TiendaOnline.Domain.Entities
         public virtual ICollection<ProductoImagen> Imagenes { get; set; } = new List<ProductoImagen>();
         public virtual ICollection<CaracteristicaProducto> Caracteristicas { get; set; } = new List<CaracteristicaProducto>();
         public virtual ICollection<FavoritoUsuario> Favoritos { get; set; } = new List<FavoritoUsuario>();
+        public virtual ICollection<ResenaProducto> Resenas { get; set; } = new List<ResenaProducto>();
     }
 }

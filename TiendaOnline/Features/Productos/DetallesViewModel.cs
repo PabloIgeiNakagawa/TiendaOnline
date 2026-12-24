@@ -17,5 +17,6 @@ namespace TiendaOnline.Features.Productos
         public int CategoriaId { get; set; }
         public List<CaracteristicaFichaDto> Caracteristicas { get; set; } = new();
         public bool EsFavorito { get; set; }
+        public ResenasDeProductoViewModel Resenas { get; set; } = new();
     }
 }

@@ -16,3 +16,42 @@
 .dropdown-item {
     transition: all 0.2s;
 }
+
+/* Reseñas de la ficha: los radios van en orden inverso (5→1) para que
+   :checked ~ label pinte también las estrellas anteriores; el input queda
+   visually-hidden pero focusable para teclado. */
+.resenas-estrellas {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: .25rem;
+}
+
+.resenas-estrellas label {
+    cursor: pointer;
+    color: var(--bs-secondary-color);
+    font-size: 1.75rem;
+    line-height: 1;
+}
+
+.resenas-estrellas input:checked ~ label,
+.resenas-estrellas label:hover,
+.resenas-estrellas label:hover ~ label {
+    color: var(--bs-warning);
+}
+
+.resenas-estrellas input:focus-visible + label {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+    border-radius: .25rem;
+}
+
+.resena-estrellas {
+    display: inline-flex;
+    gap: .15rem;
+    font-size: 1.1rem;
+}
+
+.resena-comentario {
+    white-space: pre-line;
+}

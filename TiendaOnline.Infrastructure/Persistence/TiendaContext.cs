@@ -242,6 +242,7 @@ namespace TiendaOnline.Infrastructure.Persistence
         public DbSet<CaracteristicaProducto> CaracteristicasProducto { get; set; }
         public DbSet<UbicacionRepartidor> UbicacionesRepartidor { get; set; }
         public DbSet<FavoritoUsuario> FavoritosUsuarios { get; set; }
+        public DbSet<ResenaProducto> ResenasProducto { get; set; }
         public DbSet<CodigoRecuperacion> CodigosRecuperacion { get; set; }
         public DbSet<EventoOutbox> EventosOutbox { get; set; }
         public DbSet<MontoTarjetaRegalo> MontosTarjetaRegalo { get; set; }
@@ -368,6 +369,37 @@ namespace TiendaOnline.Infrastructure.Persistence
                       .IsUnique();
 
                 entity.HasIndex(f => f.ProductoId);
+            });
+
+            // Reseñas de producto: una fila por (usuario, producto). Hijo del
+            // usuario y del producto (se va con cualquiera de los dos, como el
+            // favorito); el pedido que la habilitó es contexto opcional (SetNull).
+            modelBuilder.Entity<ResenaProducto>(entity =>
+            {
+                entity.ToTable("ResenasProducto");
+
+                entity.Property(r => r.Comentario)
+                      .HasMaxLength(1000);
+
+                entity.HasOne(r => r.Usuario)
+                      .WithMany(u => u.Resenas)
+                      .HasForeignKey(r => r.UsuarioId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(r => r.Producto)
+                      .WithMany(p => p.Resenas)
+                      .HasForeignKey(r => r.ProductoId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(r => r.Pedido)
+                      .WithMany()
+                      .HasForeignKey(r => r.PedidoId)
+                      .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasIndex(r => new { r.UsuarioId, r.ProductoId })
+                      .IsUnique();
+
+                entity.HasIndex(r => r.ProductoId);
             });
 
             // Códigos de recuperación del 2FA: material de seguridad, hijo del

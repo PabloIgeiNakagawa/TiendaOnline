@@ -815,6 +815,48 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.ToTable("ImagenesProducto");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.ResenaProducto", b =>
+                {
+                    b.Property<int>("ResenaProductoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ResenaProductoId"));
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaEdicion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("PedidoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Puntuacion")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ResenaProductoId");
+
+                    b.HasIndex("PedidoId");
+
+                    b.HasIndex("ProductoId");
+
+                    b.HasIndex("UsuarioId", "ProductoId")
+                        .IsUnique();
+
+                    b.ToTable("ResenasProducto", (string)null);
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.TarjetaRegalo", b =>
                 {
                     b.Property<int>("TarjetaRegaloId")
@@ -1228,6 +1270,32 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Producto");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.ResenaProducto", b =>
+                {
+                    b.HasOne("TiendaOnline.Domain.Entities.Pedido", "Pedido")
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TiendaOnline.Domain.Entities.Producto", "Producto")
+                        .WithMany("Resenas")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TiendaOnline.Domain.Entities.Usuario", "Usuario")
+                        .WithMany("Resenas")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pedido");
+
+                    b.Navigation("Producto");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.TarjetaRegalo", b =>
                 {
                     b.HasOne("TiendaOnline.Domain.Entities.CompraTarjetaRegalo", "Compra")
@@ -1293,6 +1361,8 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Movimientos");
 
                     b.Navigation("Ofertas");
+
+                    b.Navigation("Resenas");
                 });
 
             modelBuilder.Entity("TiendaOnline.Domain.Entities.TarjetaRegalo", b =>
@@ -1311,6 +1381,8 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Favoritos");
 
                     b.Navigation("Pedidos");
+
+                    b.Navigation("Resenas");
 
                     b.Navigation("TarjetasRegaloCompradas");
                 });

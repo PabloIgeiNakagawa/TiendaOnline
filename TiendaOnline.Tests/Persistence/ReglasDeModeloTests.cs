@@ -258,6 +258,45 @@ namespace TiendaOnline.Tests.Persistence
             Assert.Equal(18, pedido.FindProperty(nameof(Pedido.MontoConTarjetaRegalo))!.GetPrecision());
         }
 
+        [Fact]
+        public void Resenas_FKCascadeConUsuarioYProducto_SetNullPedido_UnicaPorUsuarioYProducto()
+        {
+            using var context = _db.CreateContext();
+
+            var resena = context.Model.FindEntityType(typeof(ResenaProducto))!;
+            Assert.Equal("ResenasProducto", resena.GetTableName());
+            Assert.Equal(1000, resena.FindProperty(nameof(ResenaProducto.Comentario))!.GetMaxLength());
+
+            // Hijo del usuario y del producto (como el favorito): se va con
+            // cualquiera de los dos. El pedido que la habilitó es contexto
+            // opcional: si desaparece, la reseña sigue viva.
+            Assert.Equal(3, resena.GetForeignKeys().Count());
+
+            var fkUsuario = Assert.Single(resena.GetForeignKeys(),
+                f => f.PrincipalEntityType.ClrType == typeof(Usuario));
+            Assert.True(fkUsuario.IsRequired);
+            Assert.Equal(DeleteBehavior.Cascade, fkUsuario.DeleteBehavior);
+
+            var fkProducto = Assert.Single(resena.GetForeignKeys(),
+                f => f.PrincipalEntityType.ClrType == typeof(Producto));
+            Assert.True(fkProducto.IsRequired);
+            Assert.Equal(DeleteBehavior.Cascade, fkProducto.DeleteBehavior);
+
+            var fkPedido = Assert.Single(resena.GetForeignKeys(),
+                f => f.PrincipalEntityType.ClrType == typeof(Pedido));
+            Assert.False(fkPedido.IsRequired);
+            Assert.Equal(DeleteBehavior.SetNull, fkPedido.DeleteBehavior);
+
+            // Una fila por (usuario, producto): un segundo guardado edita la misma.
+            var unico = Assert.Single(resena.GetIndexes(), i => i.IsUnique);
+            Assert.Equal(new[] { nameof(ResenaProducto.UsuarioId), nameof(ResenaProducto.ProductoId) },
+                unico.Properties.Select(p => p.Name));
+
+            // El listado público de la ficha filtra por producto.
+            Assert.Contains(resena.GetIndexes(),
+                i => !i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(new[] { nameof(ResenaProducto.ProductoId) }));
+        }
+
         private static void AssertConversionATexto(Microsoft.EntityFrameworkCore.Metadata.IReadOnlyProperty propiedad)
         {
             // La conversión se declara por tipo (HasConversion<string>): EF arma el

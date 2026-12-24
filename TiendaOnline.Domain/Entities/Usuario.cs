@@ -55,6 +55,7 @@ namespace TiendaOnline.Domain.Entities
         public ICollection<Pedido> Pedidos { get; set; } = new List<Pedido>();
         public virtual ICollection<Direccion> Direcciones { get; set; } = new List<Direccion>();
         public virtual ICollection<FavoritoUsuario> Favoritos { get; set; } = new List<FavoritoUsuario>();
+        public virtual ICollection<ResenaProducto> Resenas { get; set; } = new List<ResenaProducto>();
         public virtual ICollection<CodigoRecuperacion> CodigosRecuperacion { get; set; } = new List<CodigoRecuperacion>();
         public virtual ICollection<TarjetaRegalo> TarjetasRegaloCompradas { get; set; } = new List<TarjetaRegalo>();
         public virtual ICollection<CompraTarjetaRegalo> ComprasTarjetasRegalo { get; set; } = new List<CompraTarjetaRegalo>();

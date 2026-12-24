@@ -348,5 +348,28 @@ namespace TiendaOnline.Tests.TestSupport
             ctx.SaveChanges();
             return tarjeta;
         }
+
+        public static ResenaProducto SeedResena(
+            TiendaContext ctx,
+            Usuario usuario,
+            Producto producto,
+            int puntuacion = 5,
+            string? comentario = "Muy bueno",
+            Pedido? pedido = null,
+            DateTime? fechaCreacion = null)
+        {
+            var resena = new ResenaProducto
+            {
+                UsuarioId = usuario.UsuarioId,
+                ProductoId = producto.ProductoId,
+                PedidoId = pedido?.PedidoId,
+                Puntuacion = puntuacion,
+                Comentario = comentario,
+                FechaCreacion = fechaCreacion ?? DateTime.Now
+            };
+            ctx.ResenasProducto.Add(resena);
+            ctx.SaveChanges();
+            return resena;
+        }
     }
 }

@@ -1,0 +1,109 @@
+@using TiendaOnline.Features.Productos
+@model ResenasDeProductoViewModel
+@{
+    var autenticado = User.Identity?.IsAuthenticated == true;
+    var estrellasPromedio = (int)Math.Round(Model.Promedio, 0, MidpointRounding.AwayFromZero);
+    var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+}
+
+<div class="row mt-4" id="resenas">
+    <div class="col-12">
+        <div class="card rounded-4 border-0 shadow-sm">
+            <div class="card-header bg-body-tertiary border-0 py-3">
+                <h5 class="mb-0 fw-bold">
+                    <i class="bi bi-star-fill text-warning me-2"></i>Reseñas de clientes
+                </h5>
+            </div>
+            <div class="card-body">
+                @if (Model.Total > 0)
+                {
+                    <div class="d-flex align-items-center gap-3 mb-4">
+                        <span class="fs-2 fw-bold">@Model.Promedio.ToString("0.0", cultura)</span>
+                        <div>
+                            <div class="resena-estrellas" aria-label="@Model.Promedio.ToString("0.0", cultura) de 5 estrellas">
+                                @for (var i = 1; i <= 5; i++)
+                                {
+                                    <i class="bi @(i <= estrellasPromedio ? "bi-star-fill text-warning" : "bi-star text-body-secondary")"></i>
+                                }
+                            </div>
+                            <small class="text-body-secondary">@Model.Total reseña@(Model.Total == 1 ? "" : "s")</small>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-body-secondary mb-4">Este producto todavía no tiene reseñas.</p>
+                }
+
+                @if (autenticado && Model.PuedeResenar)
+                {
+                    <form asp-controller="Resenas" asp-action="Guardar" method="post" class="border rounded-3 p-3 mb-4 bg-body-tertiary">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productoId" value="@Model.ProductoId" />
+                        <h6 class="fw-bold mb-1">@(Model.MiResena is null ? "Dejá tu reseña" : "Editá tu reseña")</h6>
+                        <p class="small text-body-secondary mb-3">Compraste este producto: contanos qué te pareció.</p>
+                        <fieldset class="mb-3">
+                            <legend class="form-label small fw-semibold mb-1">Puntuación</legend>
+                            <div class="resenas-estrellas">
+                                @for (var n = 5; n >= 1; n--)
+                                {
+                                    var id = $"puntuacion-{n}";
+                                    var etiqueta = $"{n} estrella{(n == 1 ? "" : "s")}";
+                                    <input class="visually-hidden" type="radio" name="puntuacion" id="@id" value="@n" required checked="@(Model.MiResena?.Puntuacion == n)" />
+                                    <label for="@id" title="@etiqueta" aria-label="@etiqueta"><i class="bi bi-star-fill"></i></label>
+                                }
+                            </div>
+                        </fieldset>
+                        <div class="mb-2">
+                            <label for="comentario" class="form-label small fw-semibold mb-1">Comentario (opcional)</label>
+                            <textarea id="comentario" name="comentario" class="form-control" rows="3" maxlength="1000" placeholder="Contá cómo te fue con el producto">@Model.MiResena?.Comentario</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send me-1"></i>@(Model.MiResena is null ? "Publicar reseña" : "Guardar cambios")
+                        </button>
+                    </form>
+                }
+                else if (autenticado)
+                {
+                    <p class="small text-body-secondary border rounded-3 p-3 mb-4 bg-body-tertiary">
+                        <i class="bi bi-info-circle me-1"></i>Solo pueden reseñar quienes compraron y recibieron este producto.
+                    </p>
+                }
+                else
+                {
+                    <p class="small text-body-secondary border rounded-3 p-3 mb-4 bg-body-tertiary">
+                        <i class="bi bi-person me-1"></i>
+                        <a asp-controller="Accounts" asp-action="Login" class="fw-semibold">Iniciá sesión</a>
+                        para dejar tu reseña. Solo pueden reseñar quienes compraron y recibieron el producto.
+                    </p>
+                }
+
+                @foreach (var resena in Model.Resenas)
+                {
+                    <div class="border-top py-3">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="small">
+                                    @for (var i = 1; i <= 5; i++)
+                                    {
+                                        <i class="bi @(i <= resena.Puntuacion ? "bi-star-fill text-warning" : "bi-star text-body-secondary")"></i>
+                                    }
+                                </span>
+                                <strong class="small">@resena.Autor</strong>
+                            </div>
+                            <small class="text-body-secondary text-nowrap">@resena.FechaCreacion.ToString("dd/MM/yyyy", cultura)</small>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(resena.Comentario))
+                        {
+                            <p class="mb-0 mt-2 resena-comentario">@resena.Comentario</p>
+                        }
+                        else
+                        {
+                            <p class="mb-0 mt-2 small fst-italic text-body-secondary">Sin comentario.</p>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

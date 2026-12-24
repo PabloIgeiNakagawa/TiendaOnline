@@ -16,6 +16,8 @@ using TiendaOnline.Application.Direcciones;
 using TiendaOnline.Application.Envios;
 using TiendaOnline.Application.Favoritos.Commands;
 using TiendaOnline.Application.Favoritos.Queries;
+using TiendaOnline.Application.Resenas.Commands;
+using TiendaOnline.Application.Resenas.Queries;
 using TiendaOnline.Application.Geo;
 using TiendaOnline.Application.MovimientosStock.Commands;
 using TiendaOnline.Application.MovimientosStock.Queries;
@@ -46,6 +48,7 @@ using TiendaOnline.Infrastructure.Services.Direcciones;
 using TiendaOnline.Infrastructure.Services.Email;
 using TiendaOnline.Infrastructure.Services.Envios;
 using TiendaOnline.Infrastructure.Services.Favoritos;
+using TiendaOnline.Infrastructure.Services.Resenas;
 using TiendaOnline.Infrastructure.Services.Geo;
 using Resend;
 using TiendaOnline.Infrastructure.Services.MercadoPago;
@@ -104,6 +107,8 @@ namespace TiendaOnline.Extensions
             services.AddScoped<IOfertaCommandService, OfertaCommandService>();
             services.AddScoped<IFavoritoQueryService, FavoritoQueryService>();
             services.AddScoped<IFavoritoCommandService, FavoritoCommandService>();
+            services.AddScoped<IResenaQueryService, ResenaQueryService>();
+            services.AddScoped<IResenaCommandService, ResenaCommandService>();
             // El carrito reside según quién mira: logueado → BD (sobrevive la sesión),
             // anónimo → session. Al loguear, la fusión de sesión→BD la arma el migrador.
             services.AddScoped<SessionCarritoStorage>();
