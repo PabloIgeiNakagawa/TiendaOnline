@@ -1,12 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 using System.Security.Claims;
 using TiendaOnline.Application.Envios;
 using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Features.Shared;
 using TiendaOnline.Features.Shared.Controllers;
+using TiendaOnline.ModelBinding;
 
 namespace TiendaOnline.Features.Envios.Admin
 {
@@ -126,9 +126,8 @@ namespace TiendaOnline.Features.Envios.Admin
             };
         }
 
-        // El input type="number" del navegador envía punto decimal (formato invariant)
-        // aunque la cultura global del server sea es-AR: el binder de decimal leería
-        // "500.00" como 50000. Se acepta también coma decimal (es-AR) como fallback.
+        // El POST recibe el monto como texto para controlar el rango con mensaje
+        // propio: el parseo invariant con fallback es-AR es el mismo del binder global.
         private static bool TryParsearMonto(string? texto, out decimal monto)
         {
             var valor = texto?.Trim() ?? string.Empty;
@@ -138,11 +137,7 @@ namespace TiendaOnline.Features.Envios.Admin
                 return false;
             }
 
-            var cultura = valor.Contains(',')
-                ? CultureInfo.GetCultureInfo("es-AR")
-                : CultureInfo.InvariantCulture;
-
-            return decimal.TryParse(valor, NumberStyles.Number, cultura, out monto);
+            return DecimalModelBinder.TryParsear(valor, out monto);
         }
     }
 }

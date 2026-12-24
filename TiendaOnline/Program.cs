@@ -5,6 +5,7 @@ using TiendaOnline.Filters;
 using TiendaOnline.Hangfire;
 using TiendaOnline.Health;
 using TiendaOnline.Infrastructure.Persistence;
+using TiendaOnline.ModelBinding;
 using Hangfire;
 using TiendaOnline.Application.Auditoria;
 using TiendaOnline.Infrastructure.Services.Outbox;
@@ -45,7 +46,13 @@ builder.Host.UseSerilog((context, loggerConfiguration) => loggerConfiguration
 
 // Busca las vistas en Features. El filtro global traduce las DomainException no
 // manejadas a mensaje + redirect (ver Filters/DomainExceptionFilter).
-builder.Services.AddControllersWithViews(o => o.Filters.Add<DomainExceptionFilter>()).AddFeatureFolders();
+// El binder de decimal acepta el punto invariant de los <input type="number">
+// sin caer en la lectura es-AR (que toma el punto como separador de miles).
+builder.Services.AddControllersWithViews(o =>
+{
+    o.Filters.Add<DomainExceptionFilter>();
+    o.ModelBinderProviders.Insert(0, new DecimalModelBinderProvider());
+}).AddFeatureFolders();
 
 // HttpContext  
 builder.Services.AddHttpContextAccessor();

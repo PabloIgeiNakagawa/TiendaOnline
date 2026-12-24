@@ -19,6 +19,8 @@
     const textoTarjeta = document.getElementById('textoTarjetaRegalo');
     let envioActual = null; // null = envío sin cotizar
     let tarjetaAplicada = { valida: false, montoAplicable: 0 };
+    let cotizacionEnCurso = null; // AbortController de la cotización en vuelo
+    let validacionTarjetaEnCurso = null; // AbortController de la validación en vuelo
 
     const btnContinuar = document.getElementById('btnContinuarAlPago');
     const btnConfirmar = document.getElementById('btnConfirmarCompra');
@@ -134,21 +136,36 @@
         renderTotal();
     }
 
+    function cancelarValidacionTarjeta() {
+        if (validacionTarjetaEnCurso) {
+            validacionTarjetaEnCurso.abort();
+            validacionTarjetaEnCurso = null;
+        }
+    }
+
     async function validarTarjetaRegalo() {
         const codigo = inputTarjeta?.value.trim() ?? "";
         if (!codigo) {
+            cancelarValidacionTarjeta();
             limpiarTarjetaAplicada();
             mostrarMensajeTarjeta("", false);
             return;
         }
 
+        cancelarValidacionTarjeta();
+        const controller = new AbortController();
+        validacionTarjetaEnCurso = controller;
+
         const totalDisplay = subtotal + (envioActual ?? 0);
         try {
             const response = await fetch(
-                `/Checkout/ValidarTarjetaRegalo?codigo=${encodeURIComponent(codigo)}&total=${encodeURIComponent(totalDisplay)}`);
+                `/Checkout/ValidarTarjetaRegalo?codigo=${encodeURIComponent(codigo)}&total=${encodeURIComponent(totalDisplay)}`,
+                { signal: controller.signal });
             if (!response.ok) throw new Error("Error en servidor");
 
             const data = await response.json();
+            if (validacionTarjetaEnCurso !== controller) return;
+            validacionTarjetaEnCurso = null;
             if (data.valida && data.montoAplicable > 0) {
                 tarjetaAplicada = { valida: true, montoAplicable: data.montoAplicable };
                 if (filaTarjeta && textoTarjeta) {
@@ -167,6 +184,9 @@
                 mostrarMensajeTarjeta(data.mensaje || "La tarjeta no está disponible.", true);
             }
         } catch (error) {
+            if (error.name === "AbortError") return;
+            if (validacionTarjetaEnCurso !== controller) return;
+            validacionTarjetaEnCurso = null;
             console.error("Error al validar tarjeta de regalo:", error);
             limpiarTarjetaAplicada();
             mostrarMensajeTarjeta("No pudimos validar la tarjeta. Intentá de nuevo.", true);
@@ -194,6 +214,7 @@
                 cargarProvincias();
             }
         } else if (radioLocal && radioLocal.checked) {
+            cancelarCotizacionEnvio();
             seccionDir.classList.add('d-none');
             infoRetiro?.classList.remove('d-none');
             textoEnvio.innerText = "Sin costo";
@@ -201,6 +222,7 @@
             setTotal(0);
         } else {
             // Sin entrega elegida todavía
+            cancelarCotizacionEnvio();
             seccionDir.classList.add('d-none');
             infoRetiro?.classList.add('d-none');
             textoEnvio.innerText = "A calcular";
@@ -211,15 +233,31 @@
     }
 
     // --- 3b. COTIZACIÓN EN VIVO (el precio real lo fija igual el server al finalizar) ---
+    function cancelarCotizacionEnvio() {
+        if (cotizacionEnCurso) {
+            cotizacionEnCurso.abort();
+            cotizacionEnCurso = null;
+        }
+    }
+
     async function cotizarEnvio(provincia) {
         if (!textoEnvio) return;
+        // Una respuesta lenta de la provincia anterior no puede pisar la actual:
+        // se aborta la cotización en vuelo y se descarta si llega tarde igual.
+        cancelarCotizacionEnvio();
+        const controller = new AbortController();
+        cotizacionEnCurso = controller;
+
         textoEnvio.innerText = "Calculando...";
         try {
             const response = await fetch(
-                `/Checkout/CotizarEnvio?provincia=${encodeURIComponent(provincia)}&subtotal=${encodeURIComponent(subtotal)}`);
+                `/Checkout/CotizarEnvio?provincia=${encodeURIComponent(provincia)}&subtotal=${encodeURIComponent(subtotal)}`,
+                { signal: controller.signal });
             if (!response.ok) throw new Error("Error en servidor");
 
             const data = await response.json();
+            if (cotizacionEnCurso !== controller) return;
+            cotizacionEnCurso = null;
             if (data.permitida) {
                 textoEnvio.innerText = data.costo === 0 ? "Gratis" : formatearMonto(data.costo);
                 setTotal(data.costo);
@@ -238,6 +276,9 @@
                 setTotal(null);
             }
         } catch (error) {
+            if (error.name === "AbortError") return;
+            if (cotizacionEnCurso !== controller) return;
+            cotizacionEnCurso = null;
             console.error("Error al cotizar envío:", error);
             textoEnvio.innerText = "A calcular";
             ocultarAvisoEnvioGratis();
@@ -257,6 +298,7 @@
             } else {
                 bloqueNuevaDireccion.classList.remove('d-none');
                 if (radioEnvio && radioEnvio.checked) {
+                    cancelarCotizacionEnvio();
                     textoEnvio.innerText = "Elegí una provincia";
                     setTotal(null);
                     mostrarAvisoEnvioGratisSinProvincia();
@@ -297,6 +339,7 @@
                 if (valorElegido) {
                     cotizarEnvio(valorElegido);
                 } else {
+                    cancelarCotizacionEnvio();
                     textoEnvio.innerText = "Elegí una provincia";
                     setTotal(null);
                     mostrarAvisoEnvioGratisSinProvincia();
@@ -352,6 +395,7 @@
             }
         });
         inputTarjeta.addEventListener('input', function () {
+            cancelarValidacionTarjeta();
             if (tarjetaAplicada.valida) limpiarTarjetaAplicada();
             if (!this.value.trim()) mostrarMensajeTarjeta("", false);
         });
