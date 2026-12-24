@@ -10,7 +10,7 @@
 
 .hover-lift:hover {
     transform: translateY(-2px);
-    color: #0d6efd !important;
+    color: var(--bs-primary) !important;
 }
 
 .dropdown-item {
@@ -74,8 +74,8 @@
 
 /* Hover sutil para links del sidebar admin (más suave que active) */
 .sidebar nav .nav-link:not(.active):hover {
-    background-color: rgba(13, 110, 253, 0.08);
-    color: #0d6efd !important;
+    background-color: rgba(var(--bs-primary-rgb), 0.08);
+    color: var(--bs-primary) !important;
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 

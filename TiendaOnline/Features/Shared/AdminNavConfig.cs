@@ -28,7 +28,7 @@ namespace TiendaOnline.Features.Shared
         {
             new() { Controller = "AppSettings", Action = "Estetica", Icon = "bi-gear", Text = "Apariencia" },
             new() { Controller = "AppSettings", Action = "Index", Icon = "bi-chat-dots", Text = "Contacto", GroupName = "Contacto" },
-            new() { Controller = "AppSettings", Action = "Index", Icon = "bi-search", Text = "SEO", GroupName = "SEO" },
+            new() { Controller = "AppSettings", Action = "Index", Icon = "bi-search", Text = "SEO", GroupName = "Seo" },
             new() { Controller = "AppSettings", Action = "Index", Icon = "bi-credit-card", Text = "Pagos", GroupName = "Pagos" }
         };
     }

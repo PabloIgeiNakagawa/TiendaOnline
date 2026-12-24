@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TiendaOnline.Application.AppSettings;
@@ -71,10 +70,8 @@ namespace TiendaOnline.Infrastructure.Services.Envios
 
         private decimal LeerEnvioGratisDesde()
         {
-            var valor = _appSettings.GetValue(AppSettingsKeys.EnviosEnvioGratisDesde, "0");
-            return decimal.TryParse(valor?.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var monto) && monto > 0m
-                ? monto
-                : 0m;
+            var valor = _appSettings.GetValue(AppSettingsKeys.EnviosEnvioGratisDesde, UmbralEnvioGratis.ValorDeshabilitado);
+            return UmbralEnvioGratis.Leer(valor);
         }
     }
 }

@@ -38,14 +38,14 @@ if (typeof Chart === "undefined") {
                 datasets: [{
                     label: 'Ventas',
                     data: datos.map(v => v.totalVentas),
-                    borderColor: '#0d6efd',
-                    backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                    borderColor: '#7c3aed',
+                    backgroundColor: 'rgba(124, 58, 237, 0.1)',
                     borderWidth: 3,
                     fill: true,
                     tension: 0.4,
                     pointRadius: 4,
                     pointHoverRadius: 6,
-                    pointBackgroundColor: '#0d6efd',
+                    pointBackgroundColor: '#7c3aed',
                     pointBorderColor: '#fff',
                     pointBorderWidth: 2
                 }]
@@ -119,7 +119,7 @@ if (typeof Chart === "undefined") {
                     backgroundColor: [
                         '#6c757d',      // Nuevo (secondary)
                         '#0dcaf0',      // En Preparación (info)
-                        '#0d6efd',      // Enviado (primary)
+                        '#7c3aed',      // Enviado (primary)
                         '#198754',      // Entregado (success)
                         '#dc3545'       // Cancelado (danger)
                     ],
@@ -169,7 +169,7 @@ if (typeof Chart === "undefined") {
         if (!hayDatos(datos)) return;
 
         const coloresMetodoPago = [
-            '#0d6efd',  // primary
+            '#7c3aed',  // primary
             '#198754',  // success
             '#0dcaf0',  // info
             '#ffc107',  // warning
@@ -276,7 +276,7 @@ if (typeof Chart === "undefined") {
                     {
                         label: 'Noche (18-00)',
                         data: diasOrdenados.map(d => d.noche),
-                        backgroundColor: '#0d6efd',
+                        backgroundColor: '#7c3aed',
                         borderRadius: 4
                     }
                 ]

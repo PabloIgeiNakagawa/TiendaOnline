@@ -7,6 +7,27 @@
     // oculto si no hay valor — nada apunta a un número falso.
     var whatsappTexto = AppSettings.GetValue(AppSettingsKeys.TiendaWhatsapp) ?? "";
     var whatsappDigits = new string(whatsappTexto.Where(char.IsDigit).ToArray());
+
+    var emailContacto = AppSettings.GetValue(AppSettingsKeys.TiendaEmailDeContacto);
+    var telefono = AppSettings.GetValue(AppSettingsKeys.TiendaTelefono);
+    var telefonoLink = new string((telefono ?? "").Where(c => char.IsDigit(c) || c == '+').ToArray());
+    var horario = AppSettings.GetValue(AppSettingsKeys.TiendaHorarioDeAtencion);
+    var direccionPartes = new[]
+    {
+        AppSettings.GetValue(AppSettingsKeys.UbicacionDireccion),
+        AppSettings.GetValue(AppSettingsKeys.UbicacionCiudad),
+        AppSettings.GetValue(AppSettingsKeys.UbicacionProvincia),
+        AppSettings.GetValue(AppSettingsKeys.UbicacionCodigoPostal)
+    }
+        .Where(parte => !string.IsNullOrWhiteSpace(parte))
+        .Select(parte => parte!.Trim())
+        .ToList();
+    var direccionCompleta = string.Join(", ", direccionPartes);
+
+    var hayOtrosCanales = telefonoLink.Length > 0
+        || !string.IsNullOrWhiteSpace(emailContacto)
+        || !string.IsNullOrWhiteSpace(horario)
+        || direccionCompleta.Length > 0;
 }
 
 <div class="container py-5">
@@ -55,6 +76,49 @@
                 </div>
             </div>
         </div>
+
+        @if (hayOtrosCanales)
+        {
+            <div class="col-12 col-lg-10">
+                <div class="card border-0 bg-body-tertiary rounded-4">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold mb-3">
+                            <i class="bi bi-person-lines-fill me-2 text-primary"></i>Otros canales
+                        </h5>
+                        <ul class="list-unstyled mb-0 d-grid gap-3">
+                            @if (telefonoLink.Length > 0)
+                            {
+                                <li class="d-flex align-items-center">
+                                    <i class="bi bi-telephone me-3 text-primary"></i>
+                                    <a href="tel:@telefonoLink" class="link-body-emphasis text-decoration-none">@telefono</a>
+                                </li>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(emailContacto))
+                            {
+                                <li class="d-flex align-items-center">
+                                    <i class="bi bi-envelope me-3 text-primary"></i>
+                                    <a href="mailto:@emailContacto" class="link-body-emphasis text-decoration-none">@emailContacto</a>
+                                </li>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(horario))
+                            {
+                                <li class="d-flex align-items-center">
+                                    <i class="bi bi-clock me-3 text-primary"></i>
+                                    <span>@horario</span>
+                                </li>
+                            }
+                            @if (direccionCompleta.Length > 0)
+                            {
+                                <li class="d-flex align-items-center">
+                                    <i class="bi bi-geo-alt me-3 text-primary"></i>
+                                    <span>@direccionCompleta</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        }
 
         <div class="col-12 col-lg-10">
             <div class="card border-0 bg-body-tertiary rounded-4">

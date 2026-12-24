@@ -48,9 +48,9 @@
         if (!marcador) {
             marcador = L.circleMarker([lat, lng], {
                 radius: 9,
-                color: '#0d6efd',
+                color: '#7c3aed',
                 weight: 3,
-                fillColor: '#0d6efd',
+                fillColor: '#7c3aed',
                 fillOpacity: 0.85
             }).addTo(mapa);
 
