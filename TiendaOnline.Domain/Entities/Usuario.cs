@@ -56,6 +56,8 @@ namespace TiendaOnline.Domain.Entities
         public virtual ICollection<Direccion> Direcciones { get; set; } = new List<Direccion>();
         public virtual ICollection<FavoritoUsuario> Favoritos { get; set; } = new List<FavoritoUsuario>();
         public virtual ICollection<CodigoRecuperacion> CodigosRecuperacion { get; set; } = new List<CodigoRecuperacion>();
+        public virtual ICollection<TarjetaRegalo> TarjetasRegaloCompradas { get; set; } = new List<TarjetaRegalo>();
+        public virtual ICollection<CompraTarjetaRegalo> ComprasTarjetasRegalo { get; set; } = new List<CompraTarjetaRegalo>();
 
         // Segundo factor (TOTP) del panel admin: el secreto Base32 vive solo acá
         // y el flag dice si el login lo exige. Excluido del JSON de auditoría.

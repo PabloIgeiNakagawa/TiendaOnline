@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using TiendaOnline.Application.AppSettings;
 using TiendaOnline.Application.Payment;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Application.Common.Settings;
 
 namespace TiendaOnline.Infrastructure.Services.MercadoPago
@@ -70,15 +71,85 @@ namespace TiendaOnline.Infrastructure.Services.MercadoPago
             return preference.InitPoint;
         }
 
+        public async Task<string> GenerarPreferenciaCompraTarjetaRegaloAsync(CompraTarjetaRegaloPagoDto compra, CancellationToken ct = default)
+        {
+            var client = new PreferenceClient();
+            var successUrl = _settings.BackUrls.Success;
+
+            if (string.IsNullOrEmpty(successUrl))
+                throw new InvalidOperationException("La URL de retorno (Success) no está configurada en MercadoPagoSettings");
+
+            // Las back URLs de gift card viven en el mismo origen que las del
+            // checkout: se derivan de la configurada, sin una clave nueva.
+            var origen = new Uri(successUrl).GetLeftPart(UriPartial.Authority);
+
+            var request = new PreferenceRequest
+            {
+                Items = new List<PreferenceItemRequest>
+                {
+                    new()
+                    {
+                        Title = "Tarjetas de regalo",
+                        Description = compra.Descripcion,
+                        Quantity = compra.Cantidad,
+                        UnitPrice = compra.MontoUnitario,
+                        CurrencyId = "ARS"
+                    }
+                },
+                Payer = new PreferencePayerRequest { Email = compra.EmailUsuario },
+                ExternalReference = $"GIFTCARD-{compra.CompraTarjetaRegaloId}",
+                NotificationUrl = _settings.NotificationUrl,
+                BackUrls = new PreferenceBackUrlsRequest
+                {
+                    Success = $"{origen}/gift-card/pago-exitoso",
+                    Failure = $"{origen}/gift-card/pago-fallido"
+                },
+                PaymentMethods = new PreferencePaymentMethodsRequest
+                {
+                    Installments = 12,
+                },
+                AutoReturn = "approved",
+                Expires = true,
+                ExpirationDateFrom = DateTime.Now,
+                ExpirationDateTo = DateTime.Now.AddHours(24),
+            };
+
+            var preference = await client.CreateAsync(request, CrearRequestOptions(), ct);
+            _logger.LogInformation("Preferencia de pago creada para compra de gift cards {CompraId}", compra.CompraTarjetaRegaloId);
+            return preference.InitPoint;
+        }
+
         /// <summary>
         /// Ítems de la preferencia de pago: los productos del pedido con el
         /// snapshot de precio cobrado, más un ítem "Envío" por el costo real
         /// cuando el pedido es envío a domicilio. Estático y puro para testear
         /// el armado sin cliente de la SDK. Retiro local (envío 0) arma la
         /// lista de siempre, sin ítem extra.
+        ///
+        /// Con gift card aplicada la preferencia cobra UN solo ítem por el neto:
+        /// MP no acepta ítems negativos y el desglose de la venta viaja en el
+        /// evento contable, no en la preferencia.
         /// </summary>
         public static List<PreferenceItemRequest> ArmarItemsDePreferencia(PedidoPagoDto pedidoDto, string nombreSitio)
         {
+            var subtotal = pedidoDto.Items.Sum(i => i.Cantidad * i.PrecioUnitario);
+            var neto = subtotal + pedidoDto.CostoEnvio - pedidoDto.MontoConTarjetaRegalo;
+
+            if (pedidoDto.MontoConTarjetaRegalo > 0m && neto > 0m)
+            {
+                return new List<PreferenceItemRequest>
+                {
+                    new()
+                    {
+                        Title = $"Pedido #{pedidoDto.PedidoId} - saldo a pagar",
+                        Description = $"Saldo restante con tarjeta de regalo aplicada - {nombreSitio}",
+                        Quantity = 1,
+                        UnitPrice = neto,
+                        CurrencyId = "ARS"
+                    }
+                };
+            }
+
             var items = pedidoDto.Items.Select(i => new PreferenceItemRequest
             {
                 Title = i.Nombre,
@@ -119,10 +190,16 @@ namespace TiendaOnline.Infrastructure.Services.MercadoPago
                 if (payment == null || string.IsNullOrEmpty(payment.ExternalReference))
                     return null;
 
-                if (!int.TryParse(payment.ExternalReference, out var pedidoId))
+                var referencia = payment.ExternalReference;
+                var pedidoId = 0;
+
+                // GIFTCARD-{id} rutea a la compra de gift cards; el resto es un
+                // pedido numérico (contrato de siempre).
+                if (!referencia.StartsWith("GIFTCARD-", StringComparison.Ordinal)
+                    && !int.TryParse(referencia, out pedidoId))
                 {
-                    _logger.LogWarning("El pago {PaymentId} de MP tiene external_reference no numérico: {ExternalReference}",
-                        paymentId, payment.ExternalReference);
+                    _logger.LogWarning("El pago {PaymentId} de MP tiene external_reference desconocido: {ExternalReference}",
+                        paymentId, referencia);
                     return null;
                 }
 
@@ -131,7 +208,8 @@ namespace TiendaOnline.Infrastructure.Services.MercadoPago
                     PedidoId = pedidoId,
                     MontoPagado = payment.TransactionAmount ?? 0,
                     Estado = payment.Status ?? string.Empty,
-                    TransaccionId = payment.Id?.ToString() ?? string.Empty
+                    TransaccionId = payment.Id?.ToString() ?? string.Empty,
+                    ExternalReference = referencia
                 };
             }
             catch (Exception ex)

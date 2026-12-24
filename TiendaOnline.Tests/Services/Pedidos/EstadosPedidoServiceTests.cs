@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using TiendaOnline.Application.Outbox;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Tests.TestSupport;
@@ -442,6 +444,166 @@ namespace TiendaOnline.Tests.Services.Pedidos
 
             using var verify = db.CreateContext();
             Assert.True(await verify.UbicacionesRepartidor.AnyAsync()); // todavía hay una entrega en curso
+        }
+
+        // ------------------------------------------------------------------
+        // Cancelación con gift card: devuelve el saldo y emite el reembolso
+        // ------------------------------------------------------------------
+
+        private static int EmailsDe(string metodo)
+            => JobStorage.Current.GetMonitoringApi()
+                .EnqueuedJobs("default", 0, int.MaxValue)
+                .Count(j => j.Value.Job.Method.Name == metodo);
+
+        [Fact]
+        public async Task PedidoCancelado_CobradoConGiftCard_RevierteSaldoYEncolaReembolsoConMontoGift()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 3);
+            var tarjeta = TestDatabase.SeedTarjetaRegalo(ctx, montoInicial: 10000m, saldo: 9000m);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2, costoEnvio: 50m,
+                estado: EstadoPedido.EnPreparacion, estadoPago: EstadoPago.Aprobado,
+                tarjetaRegaloId: tarjeta.TarjetaRegaloId, montoConTarjetaRegalo: 100m);
+            var sut = Sut.EstadosPedido(ctx);
+            var antes = EmailsDe("EnviarEmailPagoReembolsadoAsync");
+
+            var quedoReembolsado = await sut.PedidoCanceladoAsync(pedido.PedidoId);
+
+            Assert.True(quedoReembolsado);
+            Assert.Equal(antes + 1, EmailsDe("EnviarEmailPagoReembolsadoAsync"));
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPedido.Cancelado, pedidoDb.Estado);
+            Assert.Equal(EstadoPago.Reembolsado, pedidoDb.EstadoPago);
+
+            var stock = await verify.Productos.AsNoTracking()
+                .Where(p => p.ProductoId == producto.ProductoId).Select(p => p.Stock).SingleAsync();
+            Assert.Equal(5, stock);
+
+            var tarjetaDb = await verify.TarjetasRegalo.AsNoTracking()
+                .FirstAsync(t => t.TarjetaRegaloId == tarjeta.TarjetaRegaloId);
+            Assert.Equal(9100m, tarjetaDb.Saldo);
+            var reversion = await verify.MovimientosTarjetaRegalo.AsNoTracking().SingleAsync();
+            Assert.Equal(TipoMovimientoTarjetaRegalo.Reversion, reversion.Tipo);
+            Assert.Equal(100m, reversion.Monto);
+            Assert.Equal(9100m, reversion.SaldoResultante);
+            Assert.Equal(pedido.PedidoId, reversion.PedidoId);
+
+            var evento = await verify.EventosOutbox.AsNoTracking().SingleAsync();
+            Assert.Equal(EventosTesoreria.PagoReembolsado, evento.Tipo);
+            using var payload = JsonDocument.Parse(evento.Payload);
+            var raiz = payload.RootElement;
+            Assert.Equal(250m, raiz.GetProperty("monto").GetDecimal());
+            Assert.Equal(EventosTesoreria.MotivoCancelacion, raiz.GetProperty("motivo").GetString());
+            Assert.Equal(100m, raiz.GetProperty("montoConTarjetaRegalo").GetDecimal());
+        }
+
+        [Fact]
+        public async Task PedidoCancelado_CobradoConGiftCard_DobleClickRevierteUnaVez()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 3);
+            var tarjeta = TestDatabase.SeedTarjetaRegalo(ctx, montoInicial: 10000m, saldo: 9000m);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2,
+                estado: EstadoPedido.EnPreparacion, estadoPago: EstadoPago.Aprobado,
+                tarjetaRegaloId: tarjeta.TarjetaRegaloId, montoConTarjetaRegalo: 100m);
+            var sut = Sut.EstadosPedido(ctx);
+
+            await sut.PedidoCanceladoAsync(pedido.PedidoId);
+
+            await Assert.ThrowsAsync<PedidoNoCancelableException>(
+                () => sut.PedidoCanceladoAsync(pedido.PedidoId));
+
+            using var verify = db.CreateContext();
+            var tarjetaDb = await verify.TarjetasRegalo.AsNoTracking()
+                .FirstAsync(t => t.TarjetaRegaloId == tarjeta.TarjetaRegaloId);
+            Assert.Equal(9100m, tarjetaDb.Saldo); // no 9200
+            var reversiones = await verify.MovimientosTarjetaRegalo.AsNoTracking()
+                .Where(m => m.Tipo == TipoMovimientoTarjetaRegalo.Reversion).ToListAsync();
+            Assert.Single(reversiones);
+            Assert.Single(await verify.EventosOutbox.AsNoTracking().ToListAsync());
+        }
+
+        [Fact]
+        public async Task PedidoCancelado_CobradoConGiftCardAnulada_CreaNuevaYEncolaEmail()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 3);
+            var tarjeta = TestDatabase.SeedTarjetaRegalo(ctx, montoInicial: 10000m, saldo: 0m,
+                estado: EstadoTarjetaRegalo.Anulada, destinatarioNombre: "Ana",
+                destinatarioEmail: "ana@test.local", mensaje: "Para vos");
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 2,
+                estado: EstadoPedido.EnPreparacion, estadoPago: EstadoPago.Aprobado,
+                tarjetaRegaloId: tarjeta.TarjetaRegaloId, montoConTarjetaRegalo: 100m);
+            var sut = Sut.EstadosPedido(ctx);
+            var antes = EmailsDe("EnviarTarjetaRegaloAsync");
+
+            var quedoReembolsado = await sut.PedidoCanceladoAsync(pedido.PedidoId);
+
+            Assert.True(quedoReembolsado);
+            Assert.Equal(antes + 1, EmailsDe("EnviarTarjetaRegaloAsync"));
+
+            using var verify = db.CreateContext();
+            var original = await verify.TarjetasRegalo.AsNoTracking()
+                .FirstAsync(t => t.TarjetaRegaloId == tarjeta.TarjetaRegaloId);
+            Assert.Equal(EstadoTarjetaRegalo.Anulada, original.Estado);
+
+            var nueva = await verify.TarjetasRegalo.AsNoTracking()
+                .SingleAsync(t => t.TarjetaRegaloId != tarjeta.TarjetaRegaloId);
+            Assert.Equal(100m, nueva.Saldo);
+            Assert.Equal(EstadoTarjetaRegalo.Activa, nueva.Estado);
+            Assert.Equal("ana@test.local", nueva.DestinatarioEmail);
+            Assert.Equal("Para vos", nueva.Mensaje);
+            var movimiento = await verify.MovimientosTarjetaRegalo.AsNoTracking().SingleAsync();
+            Assert.Equal(TipoMovimientoTarjetaRegalo.Emision, movimiento.Tipo);
+            Assert.Equal(nueva.TarjetaRegaloId, movimiento.TarjetaRegaloId);
+            Assert.Equal(pedido.PedidoId, movimiento.PedidoId);
+        }
+
+        [Fact]
+        public async Task PedidoCancelado_SinPagarConGiftCard_RevierteSaldoSinEventoNiEmailReembolso()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+            var usuario = TestDatabase.SeedUsuario(ctx);
+            var producto = TestDatabase.SeedProducto(ctx, precio: 100m, stock: 10);
+            var tarjeta = TestDatabase.SeedTarjetaRegalo(ctx, montoInicial: 10000m, saldo: 9000m);
+            var pedido = TestDatabase.SeedPedido(ctx, usuario, producto, cantidad: 1,
+                estado: EstadoPedido.Nuevo, estadoPago: EstadoPago.Pendiente,
+                tarjetaRegaloId: tarjeta.TarjetaRegaloId, montoConTarjetaRegalo: 100m);
+            var sut = Sut.EstadosPedido(ctx);
+            var antes = EmailsDe("EnviarEmailPagoReembolsadoAsync");
+
+            var quedoReembolsado = await sut.PedidoCanceladoAsync(pedido.PedidoId);
+
+            Assert.False(quedoReembolsado);
+            Assert.Equal(antes, EmailsDe("EnviarEmailPagoReembolsadoAsync"));
+
+            using var verify = db.CreateContext();
+            var pedidoDb = await verify.Pedidos.AsNoTracking().FirstAsync(p => p.PedidoId == pedido.PedidoId);
+            Assert.Equal(EstadoPedido.Cancelado, pedidoDb.Estado);
+            Assert.Equal(EstadoPago.Rechazado, pedidoDb.EstadoPago);
+
+            var stock = await verify.Productos.AsNoTracking()
+                .Where(p => p.ProductoId == producto.ProductoId).Select(p => p.Stock).SingleAsync();
+            Assert.Equal(10, stock);
+            Assert.False(await verify.MovimientosStock.AnyAsync());
+
+            // La gift card se debitó al crear el pedido: cancelar sin pagar igual la devuelve.
+            var tarjetaDb = await verify.TarjetasRegalo.AsNoTracking()
+                .FirstAsync(t => t.TarjetaRegaloId == tarjeta.TarjetaRegaloId);
+            Assert.Equal(9100m, tarjetaDb.Saldo);
+            var reversion = await verify.MovimientosTarjetaRegalo.AsNoTracking().SingleAsync();
+            Assert.Equal(TipoMovimientoTarjetaRegalo.Reversion, reversion.Tipo);
+            Assert.Equal(pedido.PedidoId, reversion.PedidoId);
+            Assert.False(await verify.EventosOutbox.AnyAsync());
         }
     }
 }

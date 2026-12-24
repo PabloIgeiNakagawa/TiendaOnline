@@ -6,10 +6,12 @@ using TiendaOnline.Application.MovimientosStock.Commands;
 using TiendaOnline.Application.Common.Interfaces;
 using TiendaOnline.Application.Outbox;
 using TiendaOnline.Application.Pedidos.Commands;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Infrastructure.Persistence;
 using TiendaOnline.Infrastructure.Services.Outbox;
+using TiendaOnline.Infrastructure.Services.TarjetasRegalo;
 
 namespace TiendaOnline.Infrastructure.Services.Pedidos
 {
@@ -17,15 +19,24 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
     {
         private readonly TiendaContext _context;
         private readonly IMovimientoStockCommandService _movimientoStockCommandService;
+        private readonly ITarjetaRegaloCommandService _tarjetaRegaloCommandService;
         private readonly IImagenService _imagenService;
         private readonly IAppSettingsService _appSettings;
         private readonly IAuditoriaWriter _auditoriaWriter;
         private readonly ILogger<GestionTransferenciaService> _logger;
 
-        public GestionTransferenciaService(TiendaContext context, IMovimientoStockCommandService movimientoStockCommandService, IImagenService imagenService, IAppSettingsService appSettings, IAuditoriaWriter auditoriaWriter, ILogger<GestionTransferenciaService> logger)
+        public GestionTransferenciaService(
+            TiendaContext context,
+            IMovimientoStockCommandService movimientoStockCommandService,
+            ITarjetaRegaloCommandService tarjetaRegaloCommandService,
+            IImagenService imagenService,
+            IAppSettingsService appSettings,
+            IAuditoriaWriter auditoriaWriter,
+            ILogger<GestionTransferenciaService> logger)
         {
             _context = context;
             _movimientoStockCommandService = movimientoStockCommandService;
+            _tarjetaRegaloCommandService = tarjetaRegaloCommandService;
             _imagenService = imagenService;
             _appSettings = appSettings;
             _auditoriaWriter = auditoriaWriter;
@@ -191,6 +202,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
             string emailUsuario;
             string nombreCompletoUsuario;
             decimal totalCalculado;
+            TarjetaRegaloDto? tarjetaRepuesta = null;
 
             try
             {
@@ -250,6 +262,14 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                     new { Estado = pedido.Estado, EstadoPago = EstadoPago.Pendiente },
                     new { Estado = EstadoPedido.Cancelado, EstadoPago = EstadoPago.Rechazado });
 
+                // La parte de gift card ya se había debitado al crear el pedido:
+                // rechazar la transferencia la devuelve a la tarjeta.
+                if (pedido.TarjetaRegaloId.HasValue && pedido.MontoConTarjetaRegalo > 0)
+                {
+                    tarjetaRepuesta = await _tarjetaRegaloCommandService.RevertirCanjeAsync(
+                        pedido.TarjetaRegaloId.Value, pedidoId, pedido.MontoConTarjetaRegalo, ct);
+                }
+
                 await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
             }
@@ -257,6 +277,13 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
             {
                 await TransaccionSegura.RevertirAsync(transaction, _logger, ct);
                 throw;
+            }
+
+            // Si la tarjeta original estaba anulada, la reversión creó una nueva
+            // con su código: el aviso sale recién con el commit hecho.
+            if (tarjetaRepuesta is not null)
+            {
+                TarjetaRegaloEmails.Encolar(tarjetaRepuesta, new[] { tarjetaRepuesta.Codigo });
             }
 
             // La cancelación quedó en la base: del punto en adelante los efectos

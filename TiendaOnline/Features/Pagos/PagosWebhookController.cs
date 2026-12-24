@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 using TiendaOnline.Application.Payment;
 using TiendaOnline.Application.Pedidos.Commands;
+using TiendaOnline.Application.TarjetasRegalo;
 
 #if DEBUG
 using Microsoft.AspNetCore.Hosting;
@@ -14,25 +15,39 @@ namespace TiendaOnline.Features.Pagos
     [Route("api/pagos")]
     public class PagosWebhookController : ControllerBase
     {
+        private const string PrefijoGiftCard = "GIFTCARD-";
+
         private readonly IPaymentService _paymentService;
         private readonly ILogger<PagosWebhookController> _logger;
         private readonly IConfirmacionPagoService _confirmacionPagoService;
+        private readonly ICompraTarjetaRegaloService _compraTarjetaRegaloService;
 #if DEBUG
         private readonly IWebHostEnvironment _environment;
 
-        public PagosWebhookController(IPaymentService paymentService, ILogger<PagosWebhookController> logger, IConfirmacionPagoService confirmacionPagoService, IWebHostEnvironment environment)
+        public PagosWebhookController(
+            IPaymentService paymentService,
+            ILogger<PagosWebhookController> logger,
+            IConfirmacionPagoService confirmacionPagoService,
+            ICompraTarjetaRegaloService compraTarjetaRegaloService,
+            IWebHostEnvironment environment)
         {
             _paymentService = paymentService;
             _logger = logger;
             _confirmacionPagoService = confirmacionPagoService;
+            _compraTarjetaRegaloService = compraTarjetaRegaloService;
             _environment = environment;
         }
 #else
-        public PagosWebhookController(IPaymentService paymentService, ILogger<PagosWebhookController> logger, IConfirmacionPagoService confirmacionPagoService)
+        public PagosWebhookController(
+            IPaymentService paymentService,
+            ILogger<PagosWebhookController> logger,
+            IConfirmacionPagoService confirmacionPagoService,
+            ICompraTarjetaRegaloService compraTarjetaRegaloService)
         {
             _paymentService = paymentService;
             _logger = logger;
             _confirmacionPagoService = confirmacionPagoService;
+            _compraTarjetaRegaloService = compraTarjetaRegaloService;
         }
 #endif
 
@@ -75,22 +90,61 @@ namespace TiendaOnline.Features.Pagos
 
                 if (infoPago != null)
                 {
-                    // Delegamos todo el procesamiento al servicio, que ya maneja los estados:
-                    // approved, rejected, cancelled, refunded, etc.
-                    var procesado = await _confirmacionPagoService.ConfirmarPagoAsync(infoPago, HttpContext.RequestAborted);
-                    if (procesado.Confirmado)
+                    if (infoPago.ExternalReference.StartsWith(PrefijoGiftCard, StringComparison.Ordinal))
                     {
-                        _logger.LogInformation("Webhook efectivo para Pago {Id} con estado {Estado}. Motivo: {Motivo}.", finalId, infoPago.Estado, procesado.Motivo);
+                        await ProcesarPagoCompraTarjetaRegaloAsync(infoPago, finalId);
                     }
                     else
                     {
-                        _logger.LogWarning("Webhook sin efecto para Pago {Id} con estado {Estado}. Motivo: {Motivo}.", finalId, infoPago.Estado, procesado.Motivo);
+                        // Delegamos todo el procesamiento al servicio, que ya maneja los estados:
+                        // approved, rejected, cancelled, refunded, etc.
+                        var procesado = await _confirmacionPagoService.ConfirmarPagoAsync(infoPago, HttpContext.RequestAborted);
+                        if (procesado.Confirmado)
+                        {
+                            _logger.LogInformation("Webhook efectivo para Pago {Id} con estado {Estado}. Motivo: {Motivo}.", finalId, infoPago.Estado, procesado.Motivo);
+                        }
+                        else
+                        {
+                            _logger.LogWarning("Webhook sin efecto para Pago {Id} con estado {Estado}. Motivo: {Motivo}.", finalId, infoPago.Estado, procesado.Motivo);
+                        }
                     }
                 }
             }
 
             // SIEMPRE responder 200 a MP para evitar reintentos infinitos
             return Ok();
+        }
+
+        // Compra de tarjetas de regalo: el external_reference viaja como
+        // GIFTCARD-{id}. Solo el pago aprobado emite las tarjetas; un rechazo
+        // deja la compra Pendiente (el cliente puede reintentar) hasta que el
+        // job la vence a las 24 h.
+        private async Task ProcesarPagoCompraTarjetaRegaloAsync(InfoPagoDto infoPago, string paymentId)
+        {
+            var idTexto = infoPago.ExternalReference[PrefijoGiftCard.Length..];
+            if (!int.TryParse(idTexto, out var compraId))
+            {
+                _logger.LogWarning("Pago {Id} de MP con external_reference de gift card inválido: {Referencia}",
+                    paymentId, infoPago.ExternalReference);
+                return;
+            }
+
+            var estado = infoPago.Estado?.Trim().ToLowerInvariant();
+            if (estado != "approved")
+            {
+                _logger.LogInformation("Pago {Id} de compra de gift card {CompraId} en estado {Estado}: sin acción.",
+                    paymentId, compraId, infoPago.Estado);
+                return;
+            }
+
+            var confirmada = await _compraTarjetaRegaloService.ConfirmarPagoAsync(
+                compraId, infoPago.MontoPagado, infoPago.TransaccionId, HttpContext.RequestAborted);
+
+            if (confirmada)
+                _logger.LogInformation("Pago aprobado aplicado a la compra de gift card {CompraId}.", compraId);
+            else
+                _logger.LogWarning("El pago {Id} no pudo aplicarse a la compra de gift card {CompraId} (monto o estado).",
+                    paymentId, compraId);
         }
 
         // ============================================================================

@@ -55,7 +55,7 @@ namespace Tesoreria.Tests.Services
 
             var balance = await new AsientoQueryService(context).ObtenerBalanceAsync();
 
-            Assert.Equal(8, balance.Cuentas.Count);
+            Assert.Equal(10, balance.Cuentas.Count);
             Assert.All(balance.Cuentas, c => Assert.Equal(0m, c.Saldo));
             Assert.Equal(0m, balance.TotalDebe);
             Assert.Equal(0m, balance.TotalHaber);

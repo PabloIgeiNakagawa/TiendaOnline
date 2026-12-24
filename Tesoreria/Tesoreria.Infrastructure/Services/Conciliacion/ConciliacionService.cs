@@ -237,11 +237,15 @@ namespace Tesoreria.Infrastructure.Services.Conciliacion
                     var pago = candidatos[0];
                     usados.Add(pago.PagoRegistradoId);
 
+                    // La parte de un pedido cubierta con tarjeta de regalo no
+                    // liquida por la fuente externa: se concilia el neto cobrado.
+                    var montoEsperado = MontoACobrar(pago);
+
                     // El externo menos el ledger: negativo = entró menos de lo esperado.
-                    var diferencia = decimal.Round(movimiento.Monto - pago.Monto, 2);
+                    var diferencia = decimal.Round(movimiento.Monto - montoEsperado, 2);
 
                     movimiento.PagoRegistradoId = pago.PagoRegistradoId;
-                    movimiento.MontoEsperado = pago.Monto;
+                    movimiento.MontoEsperado = montoEsperado;
                     movimiento.Diferencia = diferencia;
 
                     if (diferencia == 0)
@@ -402,13 +406,20 @@ namespace Tesoreria.Infrastructure.Services.Conciliacion
                     return porReferencia;
             }
 
-            // Match débil: mismo importe dentro de una ventana de días. Más de un
-            // candidato es ambiguo: lo resuelve una persona, no el algoritmo.
+            // Match débil: mismo importe neto dentro de una ventana de días. Más
+            // de un candidato es ambiguo: lo resuelve una persona, no el algoritmo.
             return disponibles
-                .Where(p => p.Monto == movimiento.Monto
+                .Where(p => MontoACobrar(p) == movimiento.Monto
                     && Math.Abs((p.Fecha.Date - movimiento.Fecha.Date).TotalDays) <= DiasVentanaMatch)
                 .ToList();
         }
+
+        /// <summary>
+        /// Lo que la fuente externa debería liquidar por un pago: el total menos
+        /// la parte cubierta con tarjeta de regalo (solo caja/pasarela ingresa).
+        /// </summary>
+        private static decimal MontoACobrar(PagoRegistrado pago)
+            => decimal.Round(pago.Monto - pago.MontoConTarjetaRegalo, 2);
 
         private static void LimpiarMatch(MovimientoExterno movimiento)
         {

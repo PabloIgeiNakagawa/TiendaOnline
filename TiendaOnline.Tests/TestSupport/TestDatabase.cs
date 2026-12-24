@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using TiendaOnline.Application.Common.Interfaces;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Infrastructure.Persistence;
 
@@ -226,7 +227,9 @@ namespace TiendaOnline.Tests.TestSupport
             string? transaccionId = null,
             MetodoPago metodoPago = MetodoPago.MercadoPago,
             string? comprobanteUrl = null,
-            int? repartidorId = null)
+            int? repartidorId = null,
+            int? tarjetaRegaloId = null,
+            decimal montoConTarjetaRegalo = 0)
         {
             var pedido = new Pedido
             {
@@ -243,7 +246,9 @@ namespace TiendaOnline.Tests.TestSupport
                 FechaCancelado = estado == EstadoPedido.Cancelado ? DateTime.Now : null,
                 CostoEnvio = costoEnvio,
                 TransaccionPagoId = transaccionId,
-                ComprobanteUrl = comprobanteUrl
+                ComprobanteUrl = comprobanteUrl,
+                TarjetaRegaloId = tarjetaRegaloId,
+                MontoConTarjetaRegalo = montoConTarjetaRegalo
             };
 
             pedido.DetallesPedido.Add(new DetallePedido
@@ -257,6 +262,91 @@ namespace TiendaOnline.Tests.TestSupport
             ctx.Pedidos.Add(pedido);
             ctx.SaveChanges();
             return pedido;
+        }
+
+        public static MontoTarjetaRegalo SeedMontoTarjetaRegalo(
+            TiendaContext ctx,
+            decimal monto = 10000m,
+            int orden = 0,
+            bool activo = true)
+        {
+            var denominacion = new MontoTarjetaRegalo
+            {
+                Monto = monto,
+                Orden = orden,
+                Activo = activo
+            };
+            ctx.MontosTarjetaRegalo.Add(denominacion);
+            ctx.SaveChanges();
+            return denominacion;
+        }
+
+        public static CompraTarjetaRegalo SeedCompraTarjetaRegalo(
+            TiendaContext ctx,
+            Usuario usuario,
+            decimal montoUnitario = 10000m,
+            int cantidad = 1,
+            MetodoPago metodoPago = MetodoPago.MercadoPago,
+            EstadoCompraTarjetaRegalo estado = EstadoCompraTarjetaRegalo.Pendiente,
+            DateTime? fechaCompra = null,
+            string destinatarioNombre = "Destinatario",
+            string destinatarioEmail = "destinatario@test.local",
+            string? mensaje = null,
+            string? comprobanteUrl = null)
+        {
+            var compra = new CompraTarjetaRegalo
+            {
+                UsuarioId = usuario.UsuarioId,
+                MontoUnitario = montoUnitario,
+                Cantidad = cantidad,
+                Total = montoUnitario * cantidad,
+                MetodoPago = metodoPago,
+                Estado = estado,
+                DestinatarioNombre = destinatarioNombre,
+                DestinatarioEmail = destinatarioEmail,
+                Mensaje = mensaje,
+                FechaCompra = fechaCompra ?? DateTime.Now,
+                ComprobanteUrl = comprobanteUrl,
+                FechaComprobante = comprobanteUrl is null ? null : (fechaCompra ?? DateTime.Now)
+            };
+            ctx.ComprasTarjetaRegalo.Add(compra);
+            ctx.SaveChanges();
+            return compra;
+        }
+
+        public static TarjetaRegalo SeedTarjetaRegalo(
+            TiendaContext ctx,
+            decimal montoInicial = 10000m,
+            decimal? saldo = null,
+            EstadoTarjetaRegalo estado = EstadoTarjetaRegalo.Activa,
+            OrigenTarjetaRegalo origen = OrigenTarjetaRegalo.Manual,
+            Usuario? comprador = null,
+            CompraTarjetaRegalo? compra = null,
+            DateTime? fechaVencimiento = null,
+            string destinatarioNombre = "Destinatario",
+            string destinatarioEmail = "destinatario@test.local",
+            string? mensaje = null,
+            string? codigo = null,
+            DateTime? fechaEmision = null)
+        {
+            var tarjeta = new TarjetaRegalo
+            {
+                Codigo = codigo ?? CodigoTarjetaRegalo.Generar(),
+                MontoInicial = montoInicial,
+                Saldo = saldo ?? montoInicial,
+                Estado = estado,
+                FechaEmision = fechaEmision ?? DateTime.Now,
+                FechaVencimiento = fechaVencimiento,
+                Origen = origen,
+                CompradorUsuarioId = comprador?.UsuarioId,
+                CompraTarjetaRegaloId = compra?.CompraTarjetaRegaloId,
+                DestinatarioNombre = destinatarioNombre,
+                DestinatarioEmail = destinatarioEmail,
+                Mensaje = mensaje
+            };
+            ctx.TarjetasRegalo.Add(tarjeta);
+            ctx.SaveChanges();
+            return tarjeta;
         }
     }
 }

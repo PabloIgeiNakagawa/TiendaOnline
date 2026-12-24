@@ -16,6 +16,9 @@ namespace TiendaOnline.Domain.Entities
         Transferencia = 2,
 
         [Display(Name = "Efectivo")]
-        Efectivo = 3
+        Efectivo = 3,
+
+        [Display(Name = "Tarjeta de regalo")]
+        TarjetaRegalo = 4
     }
 }

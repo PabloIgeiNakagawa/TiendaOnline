@@ -45,7 +45,8 @@ namespace Tesoreria.Tests.Services
             string metodo = "MercadoPago",
             decimal monto = 1000m,
             DateTime? fecha = null,
-            string? transaccion = null)
+            string? transaccion = null,
+            decimal conTarjeta = 0m)
         {
             var dia = fecha ?? new DateTime(2026, 12, 1, 10, 0, 0);
             var ingesta = new EventoIngestaService(context, NullLogger<EventoIngestaService>.Instance);
@@ -62,7 +63,8 @@ namespace Tesoreria.Tests.Services
                     subtotal = monto,
                     costoEnvio = 0m,
                     fecha = dia,
-                    transaccionPagoId = transaccion
+                    transaccionPagoId = transaccion,
+                    montoConTarjetaRegalo = conTarjeta
                 }, Json));
 
             var resultado = await ingesta.ProcesarAsync(evento);
@@ -230,6 +232,71 @@ namespace Tesoreria.Tests.Services
             Assert.Equal(1500m, movimiento.MontoEsperado);
             Assert.Equal(0m, movimiento.Diferencia);
             Assert.Null(movimiento.CuentaSugerida);
+        }
+
+        [Fact]
+        public async Task Conciliar_PagoConTarjetaRegalo_MatcheaContraElNetoCobrado()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+
+            var pagoId = await SembrarPagoAsync(
+                ctx, pedidoId: 21, monto: 1500m, transaccion: "MP-G1", conTarjeta: 500m);
+            await ImportarAsync(Sut(ctx), CsvMercadoPago(("2026-12-01", "MP-G1", "1000.00")));
+
+            var resultado = await Sut(ctx).ConciliarPendientesAsync();
+
+            Assert.Equal(1, resultado.Conciliados);
+            var movimiento = await ctx.MovimientosExternos.AsNoTracking().SingleAsync();
+            Assert.Equal(EstadoMovimientoExterno.Conciliado, movimiento.Estado);
+            Assert.Equal(pagoId, movimiento.PagoRegistradoId);
+            Assert.Equal(1000m, movimiento.MontoEsperado);
+            Assert.Equal(0m, movimiento.Diferencia);
+            Assert.Null(movimiento.CuentaSugerida);
+        }
+
+        [Fact]
+        public async Task Conciliar_PagoConTarjetaRegaloSinReferencia_MatcheaElNetoPorImporteYVentana()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+
+            await SembrarPagoAsync(
+                ctx, pedidoId: 22, metodo: "Transferencia", monto: 2000m,
+                fecha: new DateTime(2026, 12, 5, 10, 0, 0), conTarjeta: 600m);
+
+            await ImportarAsync(
+                Sut(ctx),
+                CsvBanco(("05/12/2026", "", "1.400,00")),
+                FormatoCsv.Banco);
+
+            var resultado = await Sut(ctx).ConciliarPendientesAsync();
+
+            Assert.Equal(1, resultado.Conciliados);
+            var movimiento = await ctx.MovimientosExternos.AsNoTracking().SingleAsync();
+            Assert.Equal(EstadoMovimientoExterno.Conciliado, movimiento.Estado);
+            Assert.Equal(1400m, movimiento.MontoEsperado);
+            Assert.Equal(0m, movimiento.Diferencia);
+        }
+
+        [Fact]
+        public async Task Conciliar_PagoConTarjetaRegaloConTotalInformado_QuedaConDiferencia()
+        {
+            using var db = new TestDatabase();
+            await using var ctx = db.CreateContext();
+
+            await SembrarPagoAsync(
+                ctx, pedidoId: 23, monto: 1500m, transaccion: "MP-G3", conTarjeta: 500m);
+            await ImportarAsync(Sut(ctx), CsvMercadoPago(("2026-12-01", "MP-G3", "1500.00")));
+
+            var resultado = await Sut(ctx).ConciliarPendientesAsync();
+
+            Assert.Equal(1, resultado.ConDiferencia);
+            var movimiento = await ctx.MovimientosExternos.AsNoTracking().SingleAsync();
+            Assert.Equal(EstadoMovimientoExterno.ConDiferencia, movimiento.Estado);
+            Assert.Equal(1000m, movimiento.MontoEsperado);
+            Assert.Equal(500m, movimiento.Diferencia);
+            Assert.Equal(CodigosCuenta.DiferenciasDeConciliacion, movimiento.CuentaSugerida);
         }
 
         [Fact]

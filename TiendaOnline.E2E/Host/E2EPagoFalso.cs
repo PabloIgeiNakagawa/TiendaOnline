@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using TiendaOnline.Application.Payment;
+using TiendaOnline.Application.TarjetasRegalo;
 
 namespace TiendaOnline.E2E.Host
 {
@@ -15,18 +16,26 @@ namespace TiendaOnline.E2E.Host
     /// </summary>
     public class E2EPagoFalso : IPaymentService
     {
-        private sealed record PagoRegistrado(int PedidoId, decimal Monto);
+        private sealed record PagoRegistrado(int PedidoId, decimal Monto, string? ExternalReference = null);
 
         private readonly ConcurrentDictionary<string, PagoRegistrado> _pagos = new();
 
         public Task<string> GenerarPreferenciaPagoAsync(PedidoPagoDto pedidoDto, CancellationToken ct = default)
         {
-            var monto = pedidoDto.Items.Sum(i => i.Cantidad * i.PrecioUnitario) + pedidoDto.CostoEnvio;
+            var monto = pedidoDto.Items.Sum(i => i.Cantidad * i.PrecioUnitario) + pedidoDto.CostoEnvio - pedidoDto.MontoConTarjetaRegalo;
             var paymentId = $"e2e-{pedidoDto.PedidoId}-{Guid.NewGuid():N}";
             _pagos[paymentId] = new PagoRegistrado(pedidoDto.PedidoId, monto);
 
             // URL relativa: el browser la resuelve contra el origen del host E2E.
             return Task.FromResult($"/Pedidos/PagoExitoso?external_reference={pedidoDto.PedidoId}&payment_id={paymentId}");
+        }
+
+        public Task<string> GenerarPreferenciaCompraTarjetaRegaloAsync(CompraTarjetaRegaloPagoDto compra, CancellationToken ct = default)
+        {
+            var paymentId = $"e2egc-{compra.CompraTarjetaRegaloId}-{Guid.NewGuid():N}";
+            _pagos[paymentId] = new PagoRegistrado(compra.CompraTarjetaRegaloId, compra.Total, $"GIFTCARD-{compra.CompraTarjetaRegaloId}");
+
+            return Task.FromResult($"/gift-card/pago-exitoso?external_reference=GIFTCARD-{compra.CompraTarjetaRegaloId}&payment_id={paymentId}");
         }
 
         public Task<InfoPagoDto?> ObtenerDetallesPagoAsync(string paymentId, CancellationToken ct = default)
@@ -41,7 +50,8 @@ namespace TiendaOnline.E2E.Host
                 PedidoId = pago.PedidoId,
                 MontoPagado = pago.Monto,
                 Estado = "approved",
-                TransaccionId = paymentId
+                TransaccionId = paymentId,
+                ExternalReference = pago.ExternalReference ?? string.Empty
             });
         }
 

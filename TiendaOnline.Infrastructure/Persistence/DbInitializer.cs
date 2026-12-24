@@ -44,7 +44,9 @@ namespace TiendaOnline.Infrastructure.Persistence
                 new AppSetting { Key = AppSettingsKeys.EmpresaRazonSocial, Group = "Empresa", IsSensitive = false, Description = "Razón social de la empresa.", Type = "text", LastModified = null },
                 new AppSetting { Key = AppSettingsKeys.EmpresaCondicionIva, Group = "Empresa", IsSensitive = false, Description = "Condición frente al IVA (Responsable Inscripto, Monotributista, Exento, etc.).", Type = "text", LastModified = null },
                 new AppSetting { Key = AppSettingsKeys.EmpresaIngresosBrutos, Group = "Empresa", IsSensitive = false, Description = "Número de Ingresos Brutos.", Type = "text", LastModified = null },
-                new AppSetting { Key = AppSettingsKeys.EmpresaInicioActividades, Group = "Empresa", IsSensitive = false, Description = "Fecha de inicio de actividades.", Type = "text", LastModified = null }
+                new AppSetting { Key = AppSettingsKeys.EmpresaInicioActividades, Group = "Empresa", IsSensitive = false, Description = "Fecha de inicio de actividades.", Type = "text", LastModified = null },
+
+                new AppSetting { Key = AppSettingsKeys.TarjetasRegaloDiasVigencia, Group = "TarjetasRegalo", IsSensitive = false, Description = "Días de vigencia de las tarjetas de regalo desde su emisión (0 = sin vencimiento).", Type = "number", LastModified = null }
             };
 
             foreach (var setting in defaultSettings)
@@ -105,6 +107,34 @@ namespace TiendaOnline.Infrastructure.Persistence
                     Provincia = provincia,
                     Costo = CostoEnvioInicial,
                     Activa = true
+                });
+            }
+            context.SaveChanges();
+        }
+
+        // Denominaciones iniciales del catálogo de gift cards; el admin las edita
+        // desde /admin/tarjetas-regalo/montos. Semilla idempotente: si ya hay
+        // filas (aunque el admin las haya cambiado), no se toca nada.
+        private static readonly (decimal Monto, int Orden)[] MontosTarjetaRegaloIniciales =
+        {
+            (10000m, 1),
+            (25000m, 2),
+            (50000m, 3),
+            (100000m, 4)
+        };
+
+        public static void SeedMontosTarjetaRegalo(TiendaContext context)
+        {
+            if (context.MontosTarjetaRegalo.Any())
+                return;
+
+            foreach (var (monto, orden) in MontosTarjetaRegaloIniciales)
+            {
+                context.MontosTarjetaRegalo.Add(new MontoTarjetaRegalo
+                {
+                    Monto = monto,
+                    Activo = true,
+                    Orden = orden
                 });
             }
             context.SaveChanges();

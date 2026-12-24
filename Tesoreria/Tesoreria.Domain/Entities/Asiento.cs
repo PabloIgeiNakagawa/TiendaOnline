@@ -22,7 +22,13 @@ namespace Tesoreria.Domain.Entities
         Liquidacion = 3,
 
         [Display(Name = "Arqueo de caja")]
-        Arqueo = 4
+        Arqueo = 4,
+
+        [Display(Name = "Emisión de tarjeta de regalo")]
+        EmisionTarjetaRegalo = 5,
+
+        [Display(Name = "Anulación de tarjeta de regalo")]
+        AnulacionTarjetaRegalo = 6
     }
 
     /// <summary>

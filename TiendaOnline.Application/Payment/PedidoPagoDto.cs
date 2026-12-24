@@ -7,6 +7,9 @@ namespace TiendaOnline.Application.Payment
         public string NombreUsuario { get; set; } = string.Empty;
         public List<ItemPagoDto> Items { get; set; } = new();
         public decimal CostoEnvio { get; set; }
+
+        /// <summary>Parte del total cubierta por una gift card (0 = sin canje).</summary>
+        public decimal MontoConTarjetaRegalo { get; set; }
     }
 
     public class ItemPagoDto

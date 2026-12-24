@@ -542,6 +542,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                     p.EstadoPago,
                     MetodoPago = p.MetodoPago,
                     p.ComprobanteUrl,
+                    p.MontoConTarjetaRegalo,
                     Total = p.DetallesPedido.Sum(d => d.PrecioUnitario * d.Cantidad) + p.CostoEnvio
                 })
                 .FirstOrDefaultAsync(ct);
@@ -555,6 +556,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
             {
                 PedidoId = pedido.PedidoId,
                 Total = pedido.Total,
+                MontoConTarjetaRegalo = pedido.MontoConTarjetaRegalo,
                 ComprobanteUrl = pedido.ComprobanteUrl,
                 Vencido = vencido,
                 PuedeSubirComprobante = pedido.Estado == Domain.Entities.EstadoPedido.Nuevo

@@ -36,6 +36,9 @@ namespace Tesoreria.Domain.Entities
 
         public decimal CostoEnvio { get; set; }
 
+        /// <summary>Parte del total cubierta al canjear una tarjeta de regalo.</summary>
+        public decimal MontoConTarjetaRegalo { get; set; }
+
         public DateTime Fecha { get; set; }
 
         [MaxLength(100)]

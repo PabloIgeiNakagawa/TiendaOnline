@@ -1,0 +1,179 @@
+@using TiendaOnline.Domain.Entities
+@using TiendaOnline.Extensions
+@model TiendaOnline.Features.TarjetasRegalo.MisTarjetasRegaloViewModel
+@{
+    ViewData[ViewDataKeys.Title] = "Mis tarjetas de regalo";
+
+    string ClaseEstadoTarjeta(EstadoTarjetaRegalo estado) => estado switch
+    {
+        EstadoTarjetaRegalo.Activa => "bg-success-subtle text-success-emphasis border-success-subtle",
+        EstadoTarjetaRegalo.Agotada => "bg-secondary-subtle text-secondary-emphasis border-secondary-subtle",
+        EstadoTarjetaRegalo.Anulada => "bg-danger-subtle text-danger-emphasis border-danger-subtle",
+        EstadoTarjetaRegalo.Vencida => "bg-warning-subtle text-warning-emphasis border-warning-subtle",
+        _ => "bg-secondary-subtle text-secondary-emphasis border-secondary-subtle"
+    };
+
+    string ClaseEstadoCompra(EstadoCompraTarjetaRegalo estado) => estado switch
+    {
+        EstadoCompraTarjetaRegalo.Pendiente => "bg-warning-subtle text-warning-emphasis border-warning-subtle",
+        EstadoCompraTarjetaRegalo.Pagada => "bg-success-subtle text-success-emphasis border-success-subtle",
+        EstadoCompraTarjetaRegalo.Rechazada => "bg-danger-subtle text-danger-emphasis border-danger-subtle",
+        EstadoCompraTarjetaRegalo.Vencida => "bg-secondary-subtle text-secondary-emphasis border-secondary-subtle",
+        _ => "bg-secondary-subtle text-secondary-emphasis border-secondary-subtle"
+    };
+}
+
+<div class="container py-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-gift-fill text-primary fs-3"></i>
+            <h1 class="h3 mb-0">Mis tarjetas de regalo</h1>
+        </div>
+        <a asp-action="Index" class="btn btn-primary">
+            <i class="bi bi-plus-circle me-1"></i> Comprar tarjeta de regalo
+        </a>
+    </div>
+
+    <h2 class="h5 fw-bold mb-3">Tarjetas</h2>
+    @if (Model.Tarjetas.Any())
+    {
+        <div class="row row-cols-1 row-cols-lg-2 g-3 mb-5">
+            @foreach (var tarjeta in Model.Tarjetas)
+            {
+                <div class="col">
+                    <div class="card h-100 border-1 shadow-sm rounded-3">
+                        <div class="card-body p-4 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                                <div>
+                                    <div class="small text-body-secondary text-uppercase fw-semibold">Código</div>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <code class="fs-5 fw-bold">@tarjeta.Codigo</code>
+                                        <button type="button" class="btn btn-sm btn-outline-primary btn-copiar" data-valor="@tarjeta.Codigo" title="Copiar código">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <span class="badge rounded-pill border @ClaseEstadoTarjeta(tarjeta.Estado) px-2 py-1">
+                                    @tarjeta.Estado.GetDisplayName()
+                                </span>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-end mb-3">
+                                <div>
+                                    <div class="small text-body-secondary">Saldo disponible</div>
+                                    <div class="fs-3 fw-bold @(tarjeta.Saldo > 0 ? "text-primary" : "text-body-secondary")">
+                                        @tarjeta.Saldo.ToString("C")
+                                    </div>
+                                </div>
+                                <div class="text-end small text-body-secondary">
+                                    <div>Monto inicial: @tarjeta.MontoInicial.ToString("C")</div>
+                                    <div>@tarjeta.Origen.GetDisplayName()</div>
+                                </div>
+                            </div>
+
+                            <ul class="list-unstyled small text-body-secondary mb-3">
+                                <li><i class="bi bi-person me-1"></i> @tarjeta.DestinatarioNombre (@tarjeta.DestinatarioEmail)</li>
+                                <li>
+                                    <i class="bi bi-calendar-event me-1"></i>
+                                    Emitida el @tarjeta.FechaEmision.ToString("dd/MM/yyyy")
+                                    @if (tarjeta.FechaVencimiento.HasValue)
+                                    {
+                                        <span>· vence el @tarjeta.FechaVencimiento.Value.ToString("dd/MM/yyyy")</span>
+                                    }
+                                    else
+                                    {
+                                        <span>· sin vencimiento</span>
+                                    }
+                                </li>
+                            </ul>
+
+                            @if (!string.IsNullOrWhiteSpace(tarjeta.Mensaje))
+                            {
+                                <div class="bg-body-tertiary rounded-2 p-2 small fst-italic mb-0">
+                                    "@tarjeta.Mensaje"
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm text-center py-4 mb-5">
+            <div class="card-body">
+                <i class="bi bi-gift fs-1 text-body-secondary"></i>
+                <h5 class="mt-3">Todavía no tenés tarjetas de regalo</h5>
+                <p class="text-body-secondary mb-3">Comprá una para regalar o recibí una de alguien que te quiera.</p>
+            </div>
+        </div>
+    }
+
+    <h2 class="h5 fw-bold mb-3">Mis compras de tarjetas</h2>
+    @if (Model.Compras.Any())
+    {
+        <div class="card border-1 shadow-sm rounded-3">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Compra</th>
+                                <th class="d-none d-md-table-cell">Fecha</th>
+                                <th class="d-none d-md-table-cell">Método</th>
+                                <th>Total</th>
+                                <th>Estado</th>
+                                <th class="text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var compra in Model.Compras)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">#@compra.CompraTarjetaRegaloId.ToString("D6")</div>
+                                        <small class="text-body-secondary">
+                                            @compra.Cantidad @(compra.Cantidad == 1 ? "tarjeta" : "tarjetas") de @compra.MontoUnitario.ToString("C")
+                                        </small>
+                                        <div class="small text-body-secondary d-md-none">@compra.FechaCompra.ToString("dd/MM/yyyy HH:mm")</div>
+                                    </td>
+                                    <td class="d-none d-md-table-cell small">@compra.FechaCompra.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="d-none d-md-table-cell small">@compra.MetodoPago.GetDisplayName()</td>
+                                    <td class="fw-semibold">@compra.Total.ToString("C")</td>
+                                    <td>
+                                        <span class="badge rounded-pill border @ClaseEstadoCompra(compra.Estado) px-2 py-1">
+                                            @compra.Estado.GetDisplayName()
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        @if (compra.Estado == EstadoCompraTarjetaRegalo.Pendiente && compra.MetodoPago == MetodoPago.Transferencia)
+                                        {
+                                            <a asp-action="Instrucciones" asp-route-id="@compra.CompraTarjetaRegaloId" class="btn btn-sm btn-outline-primary">
+                                                <i class="bi bi-bank me-1"></i> Instrucciones
+                                            </a>
+                                        }
+                                        @if (!string.IsNullOrEmpty(compra.ComprobanteUrl))
+                                        {
+                                            <a href="@compra.ComprobanteUrl" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                                                <i class="bi bi-paperclip"></i>
+                                            </a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="text-center text-body-secondary py-3">Todavía no hiciste compras de tarjetas de regalo.</div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/Features/Pedidos/Instrucciones.js" asp-append-version="true"></script>
+}

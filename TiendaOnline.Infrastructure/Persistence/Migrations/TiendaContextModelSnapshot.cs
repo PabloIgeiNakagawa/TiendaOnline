@@ -249,6 +249,82 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.ToTable("CodigosRecuperacion", (string)null);
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CompraTarjetaRegalo", b =>
+                {
+                    b.Property<int>("CompraTarjetaRegaloId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CompraTarjetaRegaloId"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ComprobanteUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("DestinatarioEmail")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DestinatarioNombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("FechaCompra")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaComprobante")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaPago")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Mensaje")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("MetodoPago")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("MontoUnitario")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("TransaccionPagoId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("CompraTarjetaRegaloId");
+
+                    b.HasIndex("Estado");
+
+                    b.HasIndex("FechaCompra");
+
+                    b.HasIndex("TransaccionPagoId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("ComprasTarjetaRegalo", (string)null);
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.DetallePedido", b =>
                 {
                     b.Property<int>("DetallePedidoId")
@@ -415,6 +491,32 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.ToTable("FavoritosUsuarios", (string)null);
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.MontoTarjetaRegalo", b =>
+                {
+                    b.Property<int>("MontoTarjetaRegaloId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MontoTarjetaRegaloId"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.HasKey("MontoTarjetaRegaloId");
+
+                    b.HasIndex("Monto")
+                        .IsUnique();
+
+                    b.ToTable("MontosTarjetaRegalo", (string)null);
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.MovimientoStock", b =>
                 {
                     b.Property<int>("MovimientoStockId")
@@ -456,6 +558,51 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProductoId");
 
                     b.ToTable("MovimientosStock");
+                });
+
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.MovimientoTarjetaRegalo", b =>
+                {
+                    b.Property<int>("MovimientoTarjetaRegaloId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MovimientoTarjetaRegaloId"));
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("PedidoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SaldoResultante")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("TarjetaRegaloId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("MovimientoTarjetaRegaloId");
+
+                    b.HasIndex("Fecha");
+
+                    b.HasIndex("PedidoId");
+
+                    b.HasIndex("TarjetaRegaloId");
+
+                    b.ToTable("MovimientosTarjetaRegalo", (string)null);
                 });
 
             modelBuilder.Entity("TiendaOnline.Domain.Entities.OfertaProducto", b =>
@@ -573,7 +720,14 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<decimal>("MontoConTarjetaRegalo")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int?>("RepartidorId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TarjetaRegaloId")
                         .HasColumnType("int");
 
                     b.Property<string>("TransaccionPagoId")
@@ -586,6 +740,8 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.HasKey("PedidoId");
 
                     b.HasIndex("RepartidorId");
+
+                    b.HasIndex("TarjetaRegaloId");
 
                     b.HasIndex("UsuarioId");
 
@@ -657,6 +813,79 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProductoId");
 
                     b.ToTable("ImagenesProducto");
+                });
+
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.TarjetaRegalo", b =>
+                {
+                    b.Property<int>("TarjetaRegaloId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TarjetaRegaloId"));
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(19)
+                        .HasColumnType("nvarchar(19)");
+
+                    b.Property<int?>("CompraTarjetaRegaloId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CompradorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DestinatarioEmail")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DestinatarioNombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("FechaEmision")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaVencimiento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Mensaje")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("MontoInicial")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("Saldo")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("TarjetaRegaloId");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("CompraTarjetaRegaloId");
+
+                    b.HasIndex("CompradorUsuarioId");
+
+                    b.HasIndex("DestinatarioEmail");
+
+                    b.HasIndex("Estado");
+
+                    b.ToTable("TarjetasRegalo", (string)null);
                 });
 
             modelBuilder.Entity("TiendaOnline.Domain.Entities.UbicacionRepartidor", b =>
@@ -845,6 +1074,17 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CompraTarjetaRegalo", b =>
+                {
+                    b.HasOne("TiendaOnline.Domain.Entities.Usuario", "Usuario")
+                        .WithMany("ComprasTarjetasRegalo")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.DetallePedido", b =>
                 {
                     b.HasOne("TiendaOnline.Domain.Entities.Pedido", "Pedido")
@@ -912,6 +1152,24 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Producto");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.MovimientoTarjetaRegalo", b =>
+                {
+                    b.HasOne("TiendaOnline.Domain.Entities.Pedido", "Pedido")
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TiendaOnline.Domain.Entities.TarjetaRegalo", "TarjetaRegalo")
+                        .WithMany("Movimientos")
+                        .HasForeignKey("TarjetaRegaloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Pedido");
+
+                    b.Navigation("TarjetaRegalo");
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.OfertaProducto", b =>
                 {
                     b.HasOne("TiendaOnline.Domain.Entities.Producto", "Producto")
@@ -930,6 +1188,11 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RepartidorId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("TiendaOnline.Domain.Entities.TarjetaRegalo", "TarjetaRegalo")
+                        .WithMany()
+                        .HasForeignKey("TarjetaRegaloId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TiendaOnline.Domain.Entities.Usuario", "Usuario")
                         .WithMany("Pedidos")
                         .HasForeignKey("UsuarioId")
@@ -937,6 +1200,8 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Repartidor");
+
+                    b.Navigation("TarjetaRegalo");
 
                     b.Navigation("Usuario");
                 });
@@ -961,6 +1226,23 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.TarjetaRegalo", b =>
+                {
+                    b.HasOne("TiendaOnline.Domain.Entities.CompraTarjetaRegalo", "Compra")
+                        .WithMany("Tarjetas")
+                        .HasForeignKey("CompraTarjetaRegaloId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TiendaOnline.Domain.Entities.Usuario", "CompradorUsuario")
+                        .WithMany("TarjetasRegaloCompradas")
+                        .HasForeignKey("CompradorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("CompradorUsuario");
                 });
 
             modelBuilder.Entity("TiendaOnline.Domain.Entities.UbicacionRepartidor", b =>
@@ -988,6 +1270,11 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Subcategorias");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.CompraTarjetaRegalo", b =>
+                {
+                    b.Navigation("Tarjetas");
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.Pedido", b =>
                 {
                     b.Navigation("DetallesPedido");
@@ -1008,15 +1295,24 @@ namespace TiendaOnline.Infrastructure.Persistence.Migrations
                     b.Navigation("Ofertas");
                 });
 
+            modelBuilder.Entity("TiendaOnline.Domain.Entities.TarjetaRegalo", b =>
+                {
+                    b.Navigation("Movimientos");
+                });
+
             modelBuilder.Entity("TiendaOnline.Domain.Entities.Usuario", b =>
                 {
                     b.Navigation("CodigosRecuperacion");
+
+                    b.Navigation("ComprasTarjetasRegalo");
 
                     b.Navigation("Direcciones");
 
                     b.Navigation("Favoritos");
 
                     b.Navigation("Pedidos");
+
+                    b.Navigation("TarjetasRegaloCompradas");
                 });
 #pragma warning restore 612, 618
         }

@@ -55,6 +55,8 @@ namespace Tesoreria.Infrastructure.Services.Eventos
                 {
                     TiposEventoTesoreria.PagoAprobado => await ProcesarPagoAprobadoAsync(evento, ct),
                     TiposEventoTesoreria.PagoReembolsado => await ProcesarPagoReembolsadoAsync(evento, ct),
+                    TiposEventoTesoreria.TarjetaRegaloEmitida => await ProcesarTarjetaRegaloEmitidaAsync(evento, ct),
+                    TiposEventoTesoreria.TarjetaRegaloAnulada => await ProcesarTarjetaRegaloAnuladaAsync(evento, ct),
                     _ => ResultadoEvento.TipoDesconocido($"Tipo de evento no soportado: '{evento.Tipo}'.")
                 };
 
@@ -131,6 +133,7 @@ namespace Tesoreria.Infrastructure.Services.Eventos
                 Monto = decimal.Round(pago.Monto, 2),
                 Subtotal = decimal.Round(pago.Subtotal, 2),
                 CostoEnvio = decimal.Round(pago.CostoEnvio, 2),
+                MontoConTarjetaRegalo = decimal.Round(pago.MontoConTarjetaRegalo, 2),
                 Fecha = pago.Fecha,
                 TransaccionPagoId = pago.TransaccionPagoId,
                 Estado = EstadoPagoRegistrado.Aprobado,
@@ -170,6 +173,77 @@ namespace Tesoreria.Infrastructure.Services.Eventos
             _logger.LogInformation(
                 "Reembolso contabilizado: pedido #{PedidoId}, {Metodo}, {Monto}.",
                 reembolso.PedidoId, reembolso.MetodoPago, reembolso.Monto);
+
+            return ResultadoEvento.Aplicado();
+        }
+
+        private async Task<ResultadoEvento> ProcesarTarjetaRegaloEmitidaAsync(EventoEntranteDto evento, CancellationToken ct)
+        {
+            var emision = Deserializar<TarjetaRegaloEmitidaEvento>(evento);
+
+            var cuentas = await ObtenerPlanAsync(ct);
+            var asiento = ContabilizadorDeEventos.TarjetaRegaloEmitida(emision, cuentas);
+            asiento.EventoId = evento.EventoId;
+
+            var compraId = emision.CompraTarjetaRegaloId;
+            var tarjetaId = emision.TarjetaRegaloId;
+            if (await _context.TarjetasRegaloContabilizadas.AsNoTracking()
+                    .AnyAsync(t => t.Tipo == TipoTarjetaRegaloContabilizada.Emitida
+                        && ((compraId != null && t.CompraTarjetaRegaloId == compraId)
+                            || (tarjetaId != null && t.TarjetaRegaloId == tarjetaId)), ct))
+            {
+                return ResultadoEvento.Duplicado("La emisión de la tarjeta de regalo ya fue contabilizada.");
+            }
+
+            _context.Asientos.Add(asiento);
+            _context.TarjetasRegaloContabilizadas.Add(new TarjetaRegaloContabilizada
+            {
+                EventoId = evento.EventoId,
+                Tipo = TipoTarjetaRegaloContabilizada.Emitida,
+                CompraTarjetaRegaloId = compraId,
+                TarjetaRegaloId = tarjetaId,
+                Monto = decimal.Round(emision.Monto, 2),
+                Fecha = emision.Fecha,
+                Asiento = asiento
+            });
+
+            _logger.LogInformation(
+                "Emisión de tarjeta de regalo contabilizada: compra {CompraId}, tarjeta {TarjetaRegaloId}, {Monto} (cortesía: {Cortesia}).",
+                compraId, tarjetaId, emision.Monto, emision.Cortesia);
+
+            return ResultadoEvento.Aplicado();
+        }
+
+        private async Task<ResultadoEvento> ProcesarTarjetaRegaloAnuladaAsync(EventoEntranteDto evento, CancellationToken ct)
+        {
+            var anulacion = Deserializar<TarjetaRegaloAnuladaEvento>(evento);
+
+            var cuentas = await ObtenerPlanAsync(ct);
+            var asiento = ContabilizadorDeEventos.TarjetaRegaloAnulada(anulacion, cuentas);
+            asiento.EventoId = evento.EventoId;
+
+            if (await _context.TarjetasRegaloContabilizadas.AsNoTracking()
+                    .AnyAsync(t => t.Tipo == TipoTarjetaRegaloContabilizada.Anulada
+                        && t.TarjetaRegaloId == anulacion.TarjetaRegaloId, ct))
+            {
+                return ResultadoEvento.Duplicado(
+                    $"La anulación de la tarjeta de regalo #{anulacion.TarjetaRegaloId} ya fue contabilizada.");
+            }
+
+            _context.Asientos.Add(asiento);
+            _context.TarjetasRegaloContabilizadas.Add(new TarjetaRegaloContabilizada
+            {
+                EventoId = evento.EventoId,
+                Tipo = TipoTarjetaRegaloContabilizada.Anulada,
+                TarjetaRegaloId = anulacion.TarjetaRegaloId,
+                Monto = decimal.Round(anulacion.Monto, 2),
+                Fecha = anulacion.Fecha,
+                Asiento = asiento
+            });
+
+            _logger.LogInformation(
+                "Anulación de tarjeta de regalo contabilizada: tarjeta {TarjetaRegaloId}, {Monto}.",
+                anulacion.TarjetaRegaloId, anulacion.Monto);
 
             return ResultadoEvento.Aplicado();
         }

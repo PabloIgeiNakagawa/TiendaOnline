@@ -309,6 +309,10 @@ namespace Tesoreria.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal>("MontoConTarjetaRegalo")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("PedidoId")
                         .HasColumnType("int");
 
@@ -333,6 +337,55 @@ namespace Tesoreria.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("PagosRegistrados", (string)null);
+                });
+
+            modelBuilder.Entity("Tesoreria.Domain.Entities.TarjetaRegaloContabilizada", b =>
+                {
+                    b.Property<int>("TarjetaRegaloContabilizadaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TarjetaRegaloContabilizadaId"));
+
+                    b.Property<int>("AsientoId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CompraTarjetaRegaloId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("TarjetaRegaloId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("TarjetaRegaloContabilizadaId");
+
+                    b.HasIndex("AsientoId");
+
+                    b.HasIndex("EventoId");
+
+                    b.HasIndex("Tipo", "CompraTarjetaRegaloId")
+                        .IsUnique()
+                        .HasFilter("[CompraTarjetaRegaloId] IS NOT NULL");
+
+                    b.HasIndex("Tipo", "TarjetaRegaloId")
+                        .IsUnique()
+                        .HasFilter("[TarjetaRegaloId] IS NOT NULL");
+
+                    b.ToTable("TarjetasRegaloContabilizadas", (string)null);
                 });
 
             modelBuilder.Entity("Tesoreria.Domain.Entities.LineaAsiento", b =>
@@ -387,6 +440,17 @@ namespace Tesoreria.Infrastructure.Migrations
                     b.Navigation("Asiento");
 
                     b.Navigation("AsientoReembolso");
+                });
+
+            modelBuilder.Entity("Tesoreria.Domain.Entities.TarjetaRegaloContabilizada", b =>
+                {
+                    b.HasOne("Tesoreria.Domain.Entities.Asiento", "Asiento")
+                        .WithMany()
+                        .HasForeignKey("AsientoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Asiento");
                 });
 
             modelBuilder.Entity("Tesoreria.Domain.Entities.Asiento", b =>

@@ -5,10 +5,12 @@ using TiendaOnline.Application.Common.Interfaces;
 using TiendaOnline.Application.MovimientosStock.Commands;
 using TiendaOnline.Application.Outbox;
 using TiendaOnline.Application.Pedidos.Commands;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Infrastructure.Persistence;
 using TiendaOnline.Infrastructure.Services.Outbox;
+using TiendaOnline.Infrastructure.Services.TarjetasRegalo;
 
 namespace TiendaOnline.Infrastructure.Services.Pedidos
 {
@@ -16,13 +18,20 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
     {
         private readonly TiendaContext _context;
         private readonly IMovimientoStockCommandService _movimientoStockCommandService;
+        private readonly ITarjetaRegaloCommandService _tarjetaRegaloCommandService;
         private readonly IAuditoriaWriter _auditoriaWriter;
         private readonly ILogger<EstadosPedidoService> _logger;
 
-        public EstadosPedidoService(TiendaContext context, IMovimientoStockCommandService movimientoStockCommandService, IAuditoriaWriter auditoriaWriter, ILogger<EstadosPedidoService> logger)
+        public EstadosPedidoService(
+            TiendaContext context,
+            IMovimientoStockCommandService movimientoStockCommandService,
+            ITarjetaRegaloCommandService tarjetaRegaloCommandService,
+            IAuditoriaWriter auditoriaWriter,
+            ILogger<EstadosPedidoService> logger)
         {
             _context = context;
             _movimientoStockCommandService = movimientoStockCommandService;
+            _tarjetaRegaloCommandService = tarjetaRegaloCommandService;
             _auditoriaWriter = auditoriaWriter;
             _logger = logger;
         }
@@ -165,6 +174,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
         public async Task<bool> PedidoCanceladoAsync(int pedidoId, CancellationToken ct = default)
         {
             using var transaction = await _context.Database.BeginTransactionAsync(ct);
+            TarjetaRegaloDto? tarjetaRepuesta = null;
 
             try
             {
@@ -283,8 +293,23 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                     OutboxDeEventos.EncolarPagoReembolsado(_context, pedido, totalCalculado, EventosTesoreria.MotivoCancelacion);
                 }
 
+                // La parte cubierta por gift card vuelve a saldo en la misma
+                // transacción: el claim de cancelación garantiza una sola devolución.
+                if (pedido.TarjetaRegaloId.HasValue && pedido.MontoConTarjetaRegalo > 0)
+                {
+                    tarjetaRepuesta = await _tarjetaRegaloCommandService.RevertirCanjeAsync(
+                        pedido.TarjetaRegaloId.Value, pedido.PedidoId, pedido.MontoConTarjetaRegalo, ct);
+                }
+
                 await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
+
+                // Si la tarjeta original estaba anulada, la reversión creó una
+                // nueva con su código: el aviso sale recién con el commit hecho.
+                if (tarjetaRepuesta is not null)
+                {
+                    TarjetaRegaloEmails.Encolar(tarjetaRepuesta, new[] { tarjetaRepuesta.Codigo });
+                }
 
                 // Aviso al cliente recién después del commit. Solo cuando el
                 // reembolso ocurre por esta cancelación (Aprobado → Reembolsado):

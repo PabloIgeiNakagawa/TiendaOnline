@@ -14,8 +14,15 @@
                 <h1 class="fw-bold">Transferencia bancaria</h1>
                 <p class="lead text-muted mb-0">
                     Pedido <strong class="text-body">#@Model.NumeroPedido</strong> ·
-                    Total a transferir: <strong class="text-body">@Model.Total.ToString("C")</strong>
+                    Total a transferir: <strong class="text-body">@Model.MontoATransferir.ToString("C")</strong>
                 </p>
+                @if (Model.MontoConTarjetaRegalo > 0)
+                {
+                    <p class="small text-muted mb-0">
+                        Se aplicó tu tarjeta de regalo por <strong>@Model.MontoConTarjetaRegalo.ToString("C")</strong>
+                        sobre un total de @Model.Total.ToString("C").
+                    </p>
+                }
             </div>
 
             @if (Model.Vencido)

@@ -213,6 +213,25 @@
                                     </div>
                                 </div>
 
+                                @* Canje de tarjeta de regalo: opcional, una por pedido. El monto lo
+                                   calcula el server contra el total real (incluido envío). *@
+                                <div class="bg-body-tertiary rounded-2 p-3 mt-3">
+                                    <label asp-for="CodigoTarjetaRegalo" class="form-label fw-semibold small text-uppercase text-secondary mb-2">
+                                        <i class="bi bi-gift me-1"></i> Tarjeta de regalo (opcional)
+                                    </label>
+                                    <div class="input-group">
+                                        <input asp-for="CodigoTarjetaRegalo"
+                                               class="form-control"
+                                               placeholder="TS-XXXX-XXXX-XXXX"
+                                               maxlength="19"
+                                               autocomplete="off"
+                                               spellcheck="false"
+                                               aria-describedby="mensajeTarjetaRegalo" />
+                                        <button type="button" id="btnValidarTarjetaRegalo" class="btn btn-outline-primary">Aplicar</button>
+                                    </div>
+                                    <div id="mensajeTarjetaRegalo" class="form-text" aria-live="polite"></div>
+                                </div>
+
                                 <button type="submit" id="btnConfirmarCompra" class="btn btn-success w-100 mt-4 fw-semibold" disabled>
                                     <i class="bi bi-check2-circle me-2 fs-5"></i>
                                     Confirmar compra
@@ -272,6 +291,10 @@
                         <div class="d-flex justify-content-between mt-2">
                             <span>Envío</span>
                             <strong id="textoEnvio">A calcular</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mt-2 d-none" id="filaTarjetaRegalo">
+                            <span>Tarjeta de regalo</span>
+                            <strong id="textoTarjetaRegalo" class="text-success">-$0</strong>
                         </div>
                         <hr />
                         <div class="d-flex justify-content-between fs-5 text-primary">

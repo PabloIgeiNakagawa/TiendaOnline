@@ -12,5 +12,6 @@ namespace TiendaOnline.Application.Common.Interfaces
         Task EnviarEmailComprobanteRecibidoAsync(string destinoEmail, int pedidoId);
         Task EnviarEmailResetPasswordAsync(string destinoEmail, string nombreUsuario, string token);
         Task EnviarEmailPasswordCambiadaAsync(string destinoEmail, string nombreUsuario);
+        Task EnviarTarjetaRegaloAsync(string destinoEmail, string nombreDestinatario, string[] codigos, decimal monto, DateTime? fechaVencimiento, string? mensaje);
     }
 }

@@ -7,10 +7,12 @@ using TiendaOnline.Application.Outbox;
 using TiendaOnline.Application.Payment;
 using TiendaOnline.Application.Pedidos.Commands;
 using TiendaOnline.Application.Pedidos.Common;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Domain.Exceptions;
 using TiendaOnline.Infrastructure.Persistence;
 using TiendaOnline.Infrastructure.Services.Outbox;
+using TiendaOnline.Infrastructure.Services.TarjetasRegalo;
 
 namespace TiendaOnline.Infrastructure.Services.Pedidos
 {
@@ -18,12 +20,18 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
     {
         private readonly TiendaContext _context;
         private readonly IMovimientoStockCommandService _movimientoStockCommandService;
+        private readonly ITarjetaRegaloCommandService _tarjetaRegaloCommandService;
         private readonly ILogger<ConfirmacionPagoService> _logger;
 
-        public ConfirmacionPagoService(TiendaContext context, IMovimientoStockCommandService movimientoStockCommandService, ILogger<ConfirmacionPagoService> logger)
+        public ConfirmacionPagoService(
+            TiendaContext context,
+            IMovimientoStockCommandService movimientoStockCommandService,
+            ITarjetaRegaloCommandService tarjetaRegaloCommandService,
+            ILogger<ConfirmacionPagoService> logger)
         {
             _context = context;
             _movimientoStockCommandService = movimientoStockCommandService;
+            _tarjetaRegaloCommandService = tarjetaRegaloCommandService;
             _logger = logger;
         }
 
@@ -47,19 +55,23 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
 
                 decimal subtotal = pedido.DetallesPedido.Sum(d => d.Cantidad * d.PrecioUnitario);
                 decimal totalCalculado = subtotal + pedido.CostoEnvio;
+                // Lo que efectivamente cobra la pasarela: el total menos la parte
+                // cubierta por gift card (ya debitada al crear el pedido).
+                decimal montoACobrar = totalCalculado - pedido.MontoConTarjetaRegalo;
                 var estadoNormalizado = infoPago.Estado?.Trim().ToLowerInvariant();
                 var pedidoVencido = pedido.EstaVencido();
 
                 // Seguridad: solo validamos monto cuando el pago viene efectivamente aprobado.
-                if (estadoNormalizado == "approved" && Math.Abs(infoPago.MontoPagado - totalCalculado) > 0.01m)
+                if (estadoNormalizado == "approved" && Math.Abs(infoPago.MontoPagado - montoACobrar) > 0.01m)
                 {
-                    _logger.LogWarning("Mismatch de montos en pedido {PedidoId}. MP: {MontoMP}, Sistema: {MontoSistema} (Subtotal: {Subtotal}, Envío: {Envio}), TransaccionId: {TransaccionId}",
-                        infoPago.PedidoId, infoPago.MontoPagado, totalCalculado, subtotal, pedido.CostoEnvio, infoPago.TransaccionId);
+                    _logger.LogWarning("Mismatch de montos en pedido {PedidoId}. MP: {MontoMP}, Sistema: {MontoSistema} (Subtotal: {Subtotal}, Envío: {Envio}, GiftCard: {GiftCard}), TransaccionId: {TransaccionId}",
+                        infoPago.PedidoId, infoPago.MontoPagado, montoACobrar, subtotal, pedido.CostoEnvio, pedido.MontoConTarjetaRegalo, infoPago.TransaccionId);
                     return ResultadoPago.Fallo(MotivoPago.MontoNoCoincide);
                 }
 
                 bool resultadoEfectivo = false;
                 string? tipoEmailAEnviar = null;
+                TarjetaRegaloDto? tarjetaRepuesta = null;
                 var nombreCompletoUsuario = string.Join(" ", new[] { pedido.Usuario.Nombre, pedido.Usuario.Apellido }
                     .Where(x => !string.IsNullOrWhiteSpace(x)));
 
@@ -243,6 +255,15 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                         pedido.Estado = EstadoPedido.Cancelado;
                         pedido.FechaCancelado = DateTime.Now;
                         pedido.TransaccionPagoId = infoPago.TransaccionId;
+
+                        // La parte de gift card ya se había debitado al crear el
+                        // pedido: cancelar la compra la devuelve a la tarjeta.
+                        if (pedido.TarjetaRegaloId.HasValue && pedido.MontoConTarjetaRegalo > 0)
+                        {
+                            tarjetaRepuesta = await _tarjetaRegaloCommandService.RevertirCanjeAsync(
+                                pedido.TarjetaRegaloId.Value, pedido.PedidoId, pedido.MontoConTarjetaRegalo, ct);
+                        }
+
                         resultadoEfectivo = true;
                         tipoEmailAEnviar = "rechazado";
                         break;
@@ -342,6 +363,15 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                             pedido.Estado = EstadoPedido.Cancelado;
                             pedido.FechaCancelado = DateTime.Now;
                         }
+
+                        // El contra-asiento del reembolso repone el pasivo de la gift
+                        // card: el saldo vuelve a la tarjeta en la misma transacción.
+                        if (pedido.TarjetaRegaloId.HasValue && pedido.MontoConTarjetaRegalo > 0)
+                        {
+                            tarjetaRepuesta = await _tarjetaRegaloCommandService.RevertirCanjeAsync(
+                                pedido.TarjetaRegaloId.Value, pedido.PedidoId, pedido.MontoConTarjetaRegalo, ct);
+                        }
+
                         resultadoEfectivo = true;
                         tipoEmailAEnviar = "reembolsado";
                         // Devolución que nace en MercadoPago (webhook): contra-asiento
@@ -358,6 +388,13 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
 
                 await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
+
+                // Si la tarjeta original estaba anulada, la reversión creó una
+                // nueva con su código: el aviso sale recién con el commit hecho.
+                if (tarjetaRepuesta is not null)
+                {
+                    TarjetaRegaloEmails.Encolar(tarjetaRepuesta, new[] { tarjetaRepuesta.Codigo });
+                }
 
                 // Emails: se encolan recién DESPUÉS del commit.
                 // Si el commit falla, el cliente no debe recibir "pago aprobado"
@@ -428,6 +465,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 // El reintento arma la preferencia con el ítem de envío: mismo total
                 // (subtotal + envío) que la creación, el que valida ConfirmarPagoAsync.
                 CostoEnvio = pedido.CostoEnvio,
+                MontoConTarjetaRegalo = pedido.MontoConTarjetaRegalo,
                 Items = pedido.DetallesPedido.Select(d => new ItemPagoDto
                 {
                     Nombre = d.Producto.Nombre,

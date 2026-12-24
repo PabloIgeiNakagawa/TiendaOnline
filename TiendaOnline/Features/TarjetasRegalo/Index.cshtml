@@ -1,0 +1,215 @@
+@using TiendaOnline.Domain.Entities
+@using TiendaOnline.Extensions
+@model TiendaOnline.Features.TarjetasRegalo.TarjetasRegaloIndexViewModel
+@{
+    ViewData[ViewDataKeys.Title] = "Tarjetas de regalo";
+    var hayMontos = Model.Montos.Any();
+}
+
+<style>
+    .monto-tarjeta {
+        border: 2px solid var(--bs-border-color);
+        border-radius: .75rem;
+        padding: .9rem .5rem;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color .15s ease, background-color .15s ease;
+        height: 100%;
+    }
+
+    .btn-check:checked + .monto-tarjeta {
+        border-color: var(--bs-primary);
+        background-color: rgba(var(--bs-primary-rgb), .08);
+        color: var(--bs-primary);
+    }
+
+    .monto-tarjeta:hover {
+        border-color: var(--bs-primary);
+    }
+
+    .gift-hero {
+        background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), .12), rgba(var(--bs-danger-rgb), .08));
+        border: 1px solid var(--bs-border-color);
+        border-radius: 1rem;
+    }
+</style>
+
+<div class="container py-4 py-md-5">
+    <div class="gift-hero p-4 p-md-5 mb-4 text-center">
+        <div class="display-3 text-primary mb-2"><i class="bi bi-gift-fill"></i></div>
+        <h1 class="fw-bold mb-2">Tarjetas de regalo</h1>
+        <p class="lead text-body-secondary mb-0">
+            Regalá saldo para comprar en la tienda. Elegí el monto, contá para quién es y
+            nosotros le enviamos el código por email. Se puede usar en cualquier compra,
+            incluso para cubrir el envío.
+        </p>
+    </div>
+
+    @if (!Model.Autenticado)
+    {
+        <div class="card border-0 shadow-sm text-center py-4 mb-4">
+            <div class="card-body">
+                <i class="bi bi-person-lock fs-1 text-body-secondary"></i>
+                <h5 class="mt-3">Ingresá para comprar</h5>
+                <p class="text-body-secondary mb-4">
+                    Las tarjetas de regalo se asocian a tu cuenta para que puedas consultar tus compras y las tarjetas que recibas.
+                </p>
+                <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+                    <a asp-controller="Accounts" asp-action="Login" class="btn btn-primary px-4">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Ingresar
+                    </a>
+                    <a asp-controller="Accounts" asp-action="Register" class="btn btn-outline-primary px-4">
+                        Crear cuenta
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        @if (!hayMontos)
+        {
+            <div class="alert alert-warning d-flex align-items-center gap-2">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                Todavía no hay denominaciones disponibles para comprar. Volvé a intentarlo más tarde.
+            </div>
+        }
+        else
+        {
+            <form asp-action="Comprar" method="post" id="formComprarTarjeta">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger border-0"></div>
+
+                <div class="row g-4">
+                    <div class="col-lg-8">
+                        <div class="card border-1 shadow-sm rounded-3 mb-4">
+                            <div class="card-body p-4">
+                                <h5 class="fw-bold mb-3"><span class="badge bg-primary rounded-pill me-2">1</span> Elegí el monto</h5>
+                                <div class="row row-cols-2 row-cols-md-4 g-3">
+                                    @foreach (var monto in Model.Montos)
+                                    {
+                                        var idRadio = $"monto-{monto.MontoTarjetaRegaloId}";
+                                        <div class="col">
+                                            <input type="radio"
+                                                   class="btn-check"
+                                                   name="MontoTarjetaRegaloId"
+                                                   id="@idRadio"
+                                                   value="@monto.MontoTarjetaRegaloId"
+                                                   data-monto="@monto.Monto.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                                   checked="@(Model.MontoTarjetaRegaloId == monto.MontoTarjetaRegaloId)" />
+                                            <label class="monto-tarjeta d-flex flex-column justify-content-center" for="@idRadio">
+                                                <span class="fs-5 fw-bold">@monto.Monto.ToString("C0")</span>
+                                                <small class="text-body-secondary">Saldo de regalo</small>
+                                            </label>
+                                        </div>
+                                    }
+                                </div>
+                                <span asp-validation-for="MontoTarjetaRegaloId" class="text-danger small"></span>
+
+                                <div class="row g-3 mt-4 align-items-end">
+                                    <div class="col-sm-4">
+                                        <label asp-for="Cantidad" class="form-label fw-semibold"></label>
+                                        <select asp-for="Cantidad" class="form-select">
+                                            @for (var i = 1; i <= CompraTarjetaRegalo.MaximoTarjetasPorCompra; i++)
+                                            {
+                                                <option value="@i">@i @(i == 1 ? "tarjeta" : "tarjetas")</option>
+                                            }
+                                        </select>
+                                        <span asp-validation-for="Cantidad" class="text-danger small"></span>
+                                    </div>
+                                    <div class="col-sm-8">
+                                        <div class="small text-body-secondary">
+                                            Cada tarjeta lleva su propio código y se envía al destinatario en un solo email.
+                                            Podés comprar hasta @CompraTarjetaRegalo.MaximoTarjetasPorCompra tarjetas por compra.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card border-1 shadow-sm rounded-3 mb-4">
+                            <div class="card-body p-4">
+                                <h5 class="fw-bold mb-3"><span class="badge bg-primary rounded-pill me-2">2</span> ¿Para quién es?</h5>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label asp-for="DestinatarioNombre" class="form-label fw-semibold"></label>
+                                        <input asp-for="DestinatarioNombre" class="form-control" maxlength="100" autocomplete="off" />
+                                        <span asp-validation-for="DestinatarioNombre" class="text-danger small"></span>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label asp-for="DestinatarioEmail" class="form-label fw-semibold"></label>
+                                        <input asp-for="DestinatarioEmail" type="email" class="form-control" maxlength="150" autocomplete="off" />
+                                        <span asp-validation-for="DestinatarioEmail" class="text-danger small"></span>
+                                        <div class="form-text">Ahí le llegan los códigos de las tarjetas.</div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label asp-for="Mensaje" class="form-label fw-semibold"></label>
+                                        <textarea asp-for="Mensaje" class="form-control" rows="3" maxlength="500" placeholder="Escribí una dedicatoria (opcional)"></textarea>
+                                        <span asp-validation-for="Mensaje" class="text-danger small"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card border-1 shadow-sm rounded-3">
+                            <div class="card-body p-4">
+                                <h5 class="fw-bold mb-3"><span class="badge bg-primary rounded-pill me-2">3</span> ¿Cómo pagás?</h5>
+                                <div class="d-flex flex-column gap-2">
+                                    <div class="form-check border rounded-3 p-3 ps-5">
+                                        <input class="form-check-input" type="radio" asp-for="MetodoPagoId" value="@MetodoPago.MercadoPago" id="pagoMercadoPago" />
+                                        <label class="form-check-label w-100" for="pagoMercadoPago">
+                                            <strong><i class="bi bi-credit-card me-1"></i> Mercado Pago</strong>
+                                            <span class="d-block small text-body-secondary">Pagás online y las tarjetas se emiten al instante.</span>
+                                        </label>
+                                    </div>
+                                    <div class="form-check border rounded-3 p-3 ps-5">
+                                        <input class="form-check-input" type="radio" asp-for="MetodoPagoId" value="@MetodoPago.Transferencia" id="pagoTransferencia" />
+                                        <label class="form-check-label w-100" for="pagoTransferencia">
+                                            <strong><i class="bi bi-bank me-1"></i> Transferencia bancaria</strong>
+                                            <span class="d-block small text-body-secondary">Transferís y subís el comprobante; te enviamos las tarjetas cuando lo verificamos.</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <span asp-validation-for="MetodoPagoId" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="card border-1 shadow-sm rounded-3 sticky-lg-top" style="top: 1rem;">
+                            <div class="card-body p-4">
+                                <h5 class="fw-bold mb-3">Resumen</h5>
+                                <div class="d-flex justify-content-between small mb-2">
+                                    <span class="text-body-secondary">Tarjetas</span>
+                                    <span id="resumenCantidad">1</span>
+                                </div>
+                                <div class="d-flex justify-content-between small mb-2">
+                                    <span class="text-body-secondary">Monto unitario</span>
+                                    <span id="resumenMonto">—</span>
+                                </div>
+                                <hr />
+                                <div class="d-flex justify-content-between fs-5 text-primary fw-bold">
+                                    <span>Total</span>
+                                    <span id="totalCompra">—</span>
+                                </div>
+                                <p class="small text-body-secondary mt-3 mb-4">
+                                    Las tarjetas tienen la vigencia configurada por la tienda y podés usarlas en una o varias compras hasta agotar el saldo.
+                                </p>
+                                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                                    <i class="bi bi-gift me-1"></i> Comprar tarjetas
+                                </button>
+                                <a asp-action="MisTarjetas" class="btn btn-link w-100 mt-1 small">
+                                    Ver mis tarjetas de regalo
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        }
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/Features/TarjetasRegalo/TarjetasRegalo.js" asp-append-version="true"></script>
+}

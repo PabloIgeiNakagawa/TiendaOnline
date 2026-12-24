@@ -18,6 +18,7 @@ namespace Tesoreria.Infrastructure.Persistence
         public DbSet<EventoProcesado> EventosProcesados { get; set; }
         public DbSet<ImportacionConciliacion> ImportacionesConciliacion { get; set; }
         public DbSet<MovimientoExterno> MovimientosExternos { get; set; }
+        public DbSet<TarjetaRegaloContabilizada> TarjetasRegaloContabilizadas { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -104,6 +105,7 @@ namespace Tesoreria.Infrastructure.Persistence
                 entity.Property(p => p.Monto).HasPrecision(18, 2);
                 entity.Property(p => p.Subtotal).HasPrecision(18, 2);
                 entity.Property(p => p.CostoEnvio).HasPrecision(18, 2);
+                entity.Property(p => p.MontoConTarjetaRegalo).HasPrecision(18, 2);
 
                 entity.Property(p => p.TransaccionPagoId)
                       .HasMaxLength(100);
@@ -213,6 +215,35 @@ namespace Tesoreria.Infrastructure.Persistence
                       .HasFilter("[ReferenciaExterna] IS NOT NULL");
 
                 entity.HasIndex(m => m.Estado);
+            });
+
+            modelBuilder.Entity<TarjetaRegaloContabilizada>(entity =>
+            {
+                entity.ToTable("TarjetasRegaloContabilizadas");
+
+                entity.Property(t => t.Tipo)
+                      .HasConversion<string>()
+                      .HasMaxLength(20)
+                      .IsRequired();
+
+                entity.Property(t => t.Monto).HasPrecision(18, 2);
+
+                entity.HasOne(t => t.Asiento)
+                      .WithMany()
+                      .HasForeignKey(t => t.AsientoId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(t => t.EventoId);
+
+                // Una compra se emite una sola vez y una tarjeta se anula una
+                // sola vez: las filas sin referencia quedan fuera del índice.
+                entity.HasIndex(t => new { t.Tipo, t.CompraTarjetaRegaloId })
+                      .IsUnique()
+                      .HasFilter("[CompraTarjetaRegaloId] IS NOT NULL");
+
+                entity.HasIndex(t => new { t.Tipo, t.TarjetaRegaloId })
+                      .IsUnique()
+                      .HasFilter("[TarjetaRegaloId] IS NOT NULL");
             });
 
             base.OnModelCreating(modelBuilder);

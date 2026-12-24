@@ -45,5 +45,8 @@ namespace TiendaOnline.E2E.Host
 
         public Task EnviarEmailPasswordCambiadaAsync(string destinoEmail, string nombreUsuario)
             => RegistrarAsync(destinoEmail, "Tu contraseña fue cambiada");
+
+        public Task EnviarTarjetaRegaloAsync(string destinoEmail, string nombreDestinatario, string[] codigos, decimal monto, DateTime? fechaVencimiento, string? mensaje)
+            => RegistrarAsync(destinoEmail, $"Tarjetas de regalo por {monto:C}");
     }
 }

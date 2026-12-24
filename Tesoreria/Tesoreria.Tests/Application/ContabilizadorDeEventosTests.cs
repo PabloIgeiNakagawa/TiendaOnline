@@ -24,21 +24,25 @@ namespace Tesoreria.Tests.Application
             [CodigosCuenta.Ventas] = 5,
             [CodigosCuenta.Envios] = 6,
             [CodigosCuenta.ComisionesMercadoPago] = 7,
-            [CodigosCuenta.DiferenciasDeConciliacion] = 8
+            [CodigosCuenta.DiferenciasDeConciliacion] = 8,
+            [CodigosCuenta.TarjetasRegaloPorCanjear] = 9,
+            [CodigosCuenta.TarjetasRegaloCortesia] = 10
         };
 
         private static PagoAprobadoEvento Pago(
             string metodo = "MercadoPago",
             decimal subtotal = 1400m,
             decimal costoEnvio = 100m,
-            int pedidoId = 10)
-            => new(pedidoId, metodo, subtotal + costoEnvio, subtotal, costoEnvio, Fecha, "tx-1");
+            int pedidoId = 10,
+            decimal conTarjeta = 0m)
+            => new(pedidoId, metodo, subtotal + costoEnvio, subtotal, costoEnvio, Fecha, "tx-1", conTarjeta);
 
         private static PagoRegistrado PagoRegistrado(
             string metodo = "MercadoPago",
             decimal subtotal = 1400m,
             decimal costoEnvio = 100m,
-            int pedidoId = 10)
+            int pedidoId = 10,
+            decimal conTarjeta = 0m)
             => new()
             {
                 PedidoId = pedidoId,
@@ -46,6 +50,7 @@ namespace Tesoreria.Tests.Application
                 Monto = subtotal + costoEnvio,
                 Subtotal = subtotal,
                 CostoEnvio = costoEnvio,
+                MontoConTarjetaRegalo = conTarjeta,
                 Fecha = Fecha,
                 Estado = EstadoPagoRegistrado.Aprobado
             };
@@ -54,8 +59,17 @@ namespace Tesoreria.Tests.Application
             string metodo = "MercadoPago",
             decimal monto = 1500m,
             string motivo = "cancelacion",
-            int pedidoId = 10)
-            => new(pedidoId, metodo, monto, Fecha.AddHours(1), motivo);
+            int pedidoId = 10,
+            decimal conTarjeta = 0m)
+            => new(pedidoId, metodo, monto, Fecha.AddHours(1), motivo, conTarjeta);
+
+        private static TarjetaRegaloEmitidaEvento Emision(
+            int? compraId = 7,
+            int? tarjetaId = null,
+            decimal monto = 25000m,
+            string metodo = "Transferencia",
+            bool cortesia = false)
+            => new(compraId, tarjetaId, monto, metodo, Fecha, cortesia);
 
         private static LineaAsiento Linea(Asiento asiento, string codigo)
             => Assert.Single(asiento.Lineas, l => l.CuentaId == Cuentas[codigo]);
@@ -206,6 +220,227 @@ namespace Tesoreria.Tests.Application
         {
             Assert.Throws<EventoInvalidoException>(() =>
                 ContabilizadorDeEventos.PagoReembolsado(Reembolso(motivo: "porque si"), PagoRegistrado(), Cuentas));
+        }
+
+        [Fact]
+        public void PagoAprobado_ConTarjetaRegaloParcial_DebitaCobroYPasivoYAcreditaVentaYEnvio()
+        {
+            var asiento = ContabilizadorDeEventos.PagoAprobado(Pago(conTarjeta: 500m), Cuentas);
+
+            Assert.Equal(4, asiento.Lineas.Count);
+            Assert.Equal(1000m, Linea(asiento, CodigosCuenta.MercadoPagoACobrar).Debe);
+            Assert.Equal(500m, Linea(asiento, CodigosCuenta.TarjetasRegaloPorCanjear).Debe);
+            Assert.Equal(1400m, Linea(asiento, CodigosCuenta.Ventas).Haber);
+            Assert.Equal(100m, Linea(asiento, CodigosCuenta.Envios).Haber);
+        }
+
+        [Fact]
+        public void PagoAprobado_TarjetaRegaloCubreTodo_DebitaSoloElPasivo()
+        {
+            var asiento = ContabilizadorDeEventos.PagoAprobado(
+                Pago(metodo: "TarjetaRegalo", conTarjeta: 1500m), Cuentas);
+
+            Assert.Equal(3, asiento.Lineas.Count);
+            Assert.Equal(1500m, Linea(asiento, CodigosCuenta.TarjetasRegaloPorCanjear).Debe);
+            Assert.DoesNotContain(asiento.Lineas, l => l.CuentaId == Cuentas[CodigosCuenta.MercadoPagoACobrar]);
+            Assert.Equal(1400m, Linea(asiento, CodigosCuenta.Ventas).Haber);
+            Assert.Equal(100m, Linea(asiento, CodigosCuenta.Envios).Haber);
+        }
+
+        [Fact]
+        public void PagoAprobado_MetodoTarjetaRegaloConRemanente_Lanza()
+        {
+            var ex = Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.PagoAprobado(
+                    Pago(metodo: "TarjetaRegalo", conTarjeta: 500m), Cuentas));
+
+            Assert.Contains("cubierto en su totalidad", ex.Message);
+        }
+
+        [Fact]
+        public void PagoAprobado_MetodoDeCobroSinRemanente_Lanza()
+        {
+            var ex = Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.PagoAprobado(Pago(conTarjeta: 1500m), Cuentas));
+
+            Assert.Contains("monto a cobrar", ex.Message);
+        }
+
+        [Theory]
+        [InlineData(1501)]
+        [InlineData(-1)]
+        public void PagoAprobado_TarjetaRegaloFueraDeRango_Lanza(decimal conTarjeta)
+        {
+            Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.PagoAprobado(Pago(conTarjeta: conTarjeta), Cuentas));
+        }
+
+        [Fact]
+        public void PagoReembolsado_ConTarjetaRegaloParcial_AcreditaCobroYPasivo()
+        {
+            var asiento = ContabilizadorDeEventos.PagoReembolsado(
+                Reembolso(conTarjeta: 500m), PagoRegistrado(conTarjeta: 500m), Cuentas);
+
+            Assert.Equal(4, asiento.Lineas.Count);
+            Assert.Equal(1400m, Linea(asiento, CodigosCuenta.Ventas).Debe);
+            Assert.Equal(100m, Linea(asiento, CodigosCuenta.Envios).Debe);
+            Assert.Equal(1000m, Linea(asiento, CodigosCuenta.MercadoPagoACobrar).Haber);
+            Assert.Equal(500m, Linea(asiento, CodigosCuenta.TarjetasRegaloPorCanjear).Haber);
+        }
+
+        [Fact]
+        public void PagoReembolsado_TarjetaRegaloCubreTodo_AcreditaSoloElPasivo()
+        {
+            var asiento = ContabilizadorDeEventos.PagoReembolsado(
+                Reembolso(metodo: "TarjetaRegalo", conTarjeta: 1500m),
+                PagoRegistrado(metodo: "TarjetaRegalo", conTarjeta: 1500m),
+                Cuentas);
+
+            Assert.Equal(3, asiento.Lineas.Count);
+            Assert.Equal(1400m, Linea(asiento, CodigosCuenta.Ventas).Debe);
+            Assert.Equal(100m, Linea(asiento, CodigosCuenta.Envios).Debe);
+            Assert.Equal(1500m, Linea(asiento, CodigosCuenta.TarjetasRegaloPorCanjear).Haber);
+            Assert.DoesNotContain(asiento.Lineas, l => l.CuentaId == Cuentas[CodigosCuenta.MercadoPagoACobrar]);
+        }
+
+        [Fact]
+        public void PagoReembolsado_TarjetaRegaloDelEventoNoCoincideConElPago_Lanza()
+        {
+            var ex = Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.PagoReembolsado(
+                    Reembolso(conTarjeta: 0m), PagoRegistrado(conTarjeta: 500m), Cuentas));
+
+            Assert.Contains("no coincide con el pago", ex.Message);
+        }
+
+        [Fact]
+        public void PagoReembolsado_MetodoTarjetaRegaloConParteCobrada_Lanza()
+        {
+            var ex = Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.PagoReembolsado(
+                    Reembolso(metodo: "TarjetaRegalo", conTarjeta: 500m),
+                    PagoRegistrado(metodo: "TarjetaRegalo", conTarjeta: 500m),
+                    Cuentas));
+
+            Assert.Contains("no tiene parte cobrada", ex.Message);
+        }
+
+        [Fact]
+        public void PagoReembolsado_MetodoComunCubiertoTodoConTarjeta_Lanza()
+        {
+            var ex = Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.PagoReembolsado(
+                    Reembolso(conTarjeta: 1500m), PagoRegistrado(conTarjeta: 1500m), Cuentas));
+
+            Assert.Contains("no tiene una parte cobrada", ex.Message);
+        }
+
+        [Theory]
+        [InlineData("MercadoPago", CodigosCuenta.MercadoPagoACobrar)]
+        [InlineData("Transferencia", CodigosCuenta.Banco)]
+        [InlineData("Efectivo", CodigosCuenta.Caja)]
+        public void TarjetaRegaloEmitida_DebitaLaCuentaDeCobroYAcreditaElPasivo(string metodo, string codigoCuenta)
+        {
+            var asiento = ContabilizadorDeEventos.TarjetaRegaloEmitida(Emision(metodo: metodo), Cuentas);
+
+            Assert.Equal(OrigenAsiento.EmisionTarjetaRegalo, asiento.Origen);
+            Assert.Equal(2, asiento.Lineas.Count);
+            Assert.Equal(25000m, Linea(asiento, codigoCuenta).Debe);
+            Assert.Equal(25000m, Linea(asiento, CodigosCuenta.TarjetasRegaloPorCanjear).Haber);
+            Assert.Contains("compra #7", asiento.Descripcion);
+        }
+
+        [Fact]
+        public void TarjetaRegaloEmitida_DeCortesia_DebitaElGastoYAcreditaElPasivo()
+        {
+            var asiento = ContabilizadorDeEventos.TarjetaRegaloEmitida(
+                Emision(compraId: null, tarjetaId: 12, monto: 10000m, metodo: "Cortesia", cortesia: true),
+                Cuentas);
+
+            Assert.Equal(OrigenAsiento.EmisionTarjetaRegalo, asiento.Origen);
+            Assert.Equal(2, asiento.Lineas.Count);
+            Assert.Equal(10000m, Linea(asiento, CodigosCuenta.TarjetasRegaloCortesia).Debe);
+            Assert.Equal(10000m, Linea(asiento, CodigosCuenta.TarjetasRegaloPorCanjear).Haber);
+            Assert.Contains("tarjeta #12", asiento.Descripcion);
+            Assert.Contains("cortesía", asiento.Descripcion);
+        }
+
+        [Fact]
+        public void TarjetaRegaloEmitida_CortesiaConOtroMetodo_Lanza()
+        {
+            Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.TarjetaRegaloEmitida(
+                    Emision(compraId: null, tarjetaId: 12, metodo: "Transferencia", cortesia: true),
+                    Cuentas));
+        }
+
+        [Theory]
+        [InlineData("Cortesia")]
+        [InlineData("TarjetaRegalo")]
+        public void TarjetaRegaloEmitida_ConCobroYMetodoInvalido_Lanza(string metodo)
+        {
+            Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.TarjetaRegaloEmitida(
+                    Emision(metodo: metodo, cortesia: false),
+                    Cuentas));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-100)]
+        public void TarjetaRegaloEmitida_MontoNoPositivo_Lanza(decimal monto)
+        {
+            Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.TarjetaRegaloEmitida(Emision(monto: monto), Cuentas));
+        }
+
+        [Fact]
+        public void TarjetaRegaloEmitida_SinCompraNiTarjeta_Lanza()
+        {
+            Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.TarjetaRegaloEmitida(
+                    Emision(compraId: null, tarjetaId: null), Cuentas));
+        }
+
+        [Theory]
+        [InlineData(0, null)]
+        [InlineData(null, 0)]
+        public void TarjetaRegaloEmitida_IdentificadorNoPositivo_Lanza(int? compraId, int? tarjetaId)
+        {
+            Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.TarjetaRegaloEmitida(
+                    Emision(compraId: compraId, tarjetaId: tarjetaId), Cuentas));
+        }
+
+        [Fact]
+        public void TarjetaRegaloAnulada_ReclasificaElPasivoAReembolsosAPagar()
+        {
+            var asiento = ContabilizadorDeEventos.TarjetaRegaloAnulada(
+                new TarjetaRegaloAnuladaEvento(12, 10000m, Fecha), Cuentas);
+
+            Assert.Equal(OrigenAsiento.AnulacionTarjetaRegalo, asiento.Origen);
+            Assert.Equal(2, asiento.Lineas.Count);
+            Assert.Equal(10000m, Linea(asiento, CodigosCuenta.TarjetasRegaloPorCanjear).Debe);
+            Assert.Equal(10000m, Linea(asiento, CodigosCuenta.ReembolsosAPagar).Haber);
+        }
+
+        [Theory]
+        [InlineData(0, 10000)]
+        [InlineData(12, 0)]
+        [InlineData(12, -100)]
+        public void TarjetaRegaloAnulada_DatosInvalidos_Lanza(int tarjetaId, decimal monto)
+        {
+            Assert.Throws<EventoInvalidoException>(() =>
+                ContabilizadorDeEventos.TarjetaRegaloAnulada(
+                    new TarjetaRegaloAnuladaEvento(tarjetaId, monto, Fecha), Cuentas));
+        }
+
+        [Theory]
+        [InlineData("TarjetaRegalo")]
+        [InlineData("Cortesia")]
+        public void CuentaDeCobro_MetodoSinCobro_Lanza(string metodo)
+        {
+            Assert.Throws<EventoInvalidoException>(() => ContabilizadorDeEventos.CuentaDeCobro(metodo));
         }
 
         [Fact]

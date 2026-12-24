@@ -9,6 +9,9 @@ namespace TiendaOnline.Application.Pedidos.Queries
 
         public decimal Total { get; set; }
 
+        /// <summary>Parte cubierta por gift card: el cliente transfiere Total - MontoConTarjetaRegalo.</summary>
+        public decimal MontoConTarjetaRegalo { get; set; }
+
         public string? ComprobanteUrl { get; set; }
 
         // Solo verdadero si el pedido sigue esperando el pago y todavía no hay comprobante adjunto.

@@ -8,6 +8,7 @@ using TiendaOnline.Application.Direcciones;
 using TiendaOnline.Application.Envios;
 using TiendaOnline.Application.Payment;
 using TiendaOnline.Application.Pedidos.Commands;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Application.Usuarios.Common;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Domain.Exceptions;
@@ -25,9 +26,18 @@ namespace TiendaOnline.Features.Pedidos
         private readonly IEstadosPedidoService _estadosPedidoService;
         private readonly IPaymentService _paymentService;
         private readonly IEnvioQueryService _envioQueryService;
+        private readonly ITarjetaRegaloQueryService _tarjetaRegaloQueryService;
         private readonly ILogger<CheckoutController> _logger;
 
-        public CheckoutController(ICarritoService carritoService, IDireccionService direccionService, ICreacionPedidoService creacionPedidoService, IEstadosPedidoService estadosPedidoService, IPaymentService paymentService, IEnvioQueryService envioQueryService, ILogger<CheckoutController> logger)
+        public CheckoutController(
+            ICarritoService carritoService,
+            IDireccionService direccionService,
+            ICreacionPedidoService creacionPedidoService,
+            IEstadosPedidoService estadosPedidoService,
+            IPaymentService paymentService,
+            IEnvioQueryService envioQueryService,
+            ITarjetaRegaloQueryService tarjetaRegaloQueryService,
+            ILogger<CheckoutController> logger)
         {
             _carritoService = carritoService;
             _direccionService = direccionService;
@@ -35,6 +45,7 @@ namespace TiendaOnline.Features.Pedidos
             _estadosPedidoService = estadosPedidoService;
             _paymentService = paymentService;
             _envioQueryService = envioQueryService;
+            _tarjetaRegaloQueryService = tarjetaRegaloQueryService;
             _logger = logger;
         }
 
@@ -44,6 +55,25 @@ namespace TiendaOnline.Features.Pedidos
         {
             var cotizacion = await _envioQueryService.CotizarEnvioAsync(provincia, HttpContext.RequestAborted);
             return Ok(new { cotizacion.Costo, cotizacion.Permitida });
+        }
+
+        // Validación en vivo del código de gift card: display para mostrar el
+        // monto aplicable. El canje real se re-valida al crear el pedido.
+        [Authorize]
+        [HttpGet("[action]")]
+        [EnableRateLimiting("tarjeta-regalo-validar")]
+        public async Task<IActionResult> ValidarTarjetaRegalo([FromQuery] string? codigo, [FromQuery] decimal total)
+        {
+            var resultado = await _tarjetaRegaloQueryService.ValidarParaCheckoutAsync(
+                codigo, total, HttpContext.RequestAborted);
+
+            return Ok(new
+            {
+                valida = resultado.Valida,
+                saldo = resultado.Saldo,
+                montoAplicable = resultado.MontoAplicable,
+                mensaje = resultado.Mensaje
+            });
         }
 
         // Logueado: el checkout lee direcciones del perfil y crea pedidos con
@@ -198,6 +228,7 @@ namespace TiendaOnline.Features.Pedidos
                 EnvioProvincia = entrega?.Provincia,
                 EnvioCodigoPostal = entrega?.CodigoPostal,
                 CostoEnvio = costoEnvio,
+                CodigoTarjetaRegalo = model.CodigoTarjetaRegalo,
                 Items = carritoItems.Select(i => new CrearPedidoDetalleDto
                 {
                     ProductoId = i.ProductoId,
@@ -229,6 +260,18 @@ namespace TiendaOnline.Features.Pedidos
 
                 var pedido = await _creacionPedidoService.CrearPedidoYPrepararPagoAsync(dto, HttpContext.RequestAborted);
 
+                // Cobertura total con gift card: el pedido nació pagado y en
+                // preparación (sin pasarela). Se cierra el checkout como un pago
+                // aprobado y se manda al detalle del pedido.
+                var totalPedido = pedido.Items.Sum(i => i.Cantidad * i.PrecioUnitario) + pedido.CostoEnvio;
+                if (pedido.MontoConTarjetaRegalo > 0 && pedido.MontoConTarjetaRegalo >= totalPedido)
+                {
+                    _creacionPedidoService.EncolarConfirmacionPedido(pedido);
+                    await _carritoService.VaciarAsync();
+                    TempData.SetMensajeExito("¡Pedido pagado con tu tarjeta de regalo! Te avisamos por email.");
+                    return RedirectToAction("Detalles", "Pedidos", new { id = pedido.PedidoId });
+                }
+
                 if (model.MetodoPagoId == MetodoPago.MercadoPago)
                 {
                     string urlPago;
@@ -259,6 +302,14 @@ namespace TiendaOnline.Features.Pedidos
                 await _carritoService.VaciarAsync();
                 TempData.SetMensajeExito("¡Pedido realizado con éxito!");
                 return RedirectToAction("Instrucciones", "Pedidos", new { id = pedido.PedidoId });
+            }
+            catch (TarjetaRegaloNoDisponibleException ex)
+            {
+                // La gift card dejó de servir entre la validación y el POST (o se
+                // agotó en otro pedido): volvemos al checkout para cambiar el código.
+                _logger.LogWarning(ex, "Checkout rechazado por tarjeta de regalo no disponible (usuario {UsuarioId})", usuarioId);
+                TempData.SetMensajeError(ex.Message);
+                return RedirectToAction(nameof(CheckOut));
             }
             catch (DomainException ex)
             {

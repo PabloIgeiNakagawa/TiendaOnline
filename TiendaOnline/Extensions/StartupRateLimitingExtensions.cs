@@ -122,6 +122,25 @@ namespace TiendaOnline.Extensions
                     opt.QueueLimit = 0;
                 });
 
+                // Validación en vivo del código de gift card en el checkout: 10 por
+                // minuto por IP (el código es material de canje con 60 bits de entropía,
+                // pero el techo corta cualquier barrido automatizado).
+                options.AddFixedWindowLimiter("tarjeta-regalo-validar", opt =>
+                {
+                    opt.PermitLimit = Techo(10);
+                    opt.Window = TimeSpan.FromMinutes(1);
+                    opt.QueueLimit = 0;
+                });
+
+                // Compra online de gift cards (POST /gift-card/comprar): mismo techo
+                // que el checkout (5 por minuto).
+                options.AddFixedWindowLimiter("tarjeta-regalo-compra", opt =>
+                {
+                    opt.PermitLimit = Techo(5);
+                    opt.Window = TimeSpan.FromMinutes(1);
+                    opt.QueueLimit = 0;
+                });
+
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",

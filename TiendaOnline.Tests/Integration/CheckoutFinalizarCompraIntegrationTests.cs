@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -80,11 +81,14 @@ namespace TiendaOnline.Tests.Integration
         private CrearPedidoDto? _dtoCapturado;
 
         private void SetupCrearPedido(int pedidoIdDevuelto)
+            => SetupCrearPedido(new PedidoPagoDto { PedidoId = pedidoIdDevuelto });
+
+        private void SetupCrearPedido(PedidoPagoDto respuesta)
         {
             _app.CreacionPedido
                 .Setup(x => x.CrearPedidoYPrepararPagoAsync(It.IsAny<CrearPedidoDto>(), It.IsAny<CancellationToken>()))
                 .Callback<CrearPedidoDto, CancellationToken>((dto, _) => _dtoCapturado = dto)
-                .ReturnsAsync(new PedidoPagoDto { PedidoId = pedidoIdDevuelto });
+                .ReturnsAsync(respuesta);
         }
 
         private static Dictionary<string, string> FormBase(string token, string metodoEntrega, string metodoPagoId)
@@ -378,6 +382,189 @@ namespace TiendaOnline.Tests.Integration
             _app.CreacionPedido.Verify(
                 x => x.CrearPedidoYPrepararPagoAsync(It.IsAny<CrearPedidoDto>(), It.IsAny<CancellationToken>()),
                 Times.Never);
+            _app.Carrito.Verify(x => x.VaciarAsync(), Times.Never);
+        }
+
+        // ------------------------------------------------------------------
+        // Gift card: validación en vivo y checkout
+        // ------------------------------------------------------------------
+
+        [Fact]
+        public async Task ValidarTarjetaRegalo_Valida_DevuelveSaldoYMontoAplicableAcotadoAlTotal()
+        {
+            // Arrange: tarjeta activa de 30.000 sembrada para el usuario logueado.
+            _app.ResetMocks();
+            var usuario = _app.WithDb(ctx =>
+            {
+                var u = TestDatabase.SeedUsuario(ctx, "checkout-validar-gift@test.local");
+                TestDatabase.SeedTarjetaRegalo(ctx, montoInicial: 30000m, codigo: "TS-AAAA-BBBB-CCCC");
+                return u;
+            });
+            var client = _app.CreateClientAs(usuario.UsuarioId);
+
+            // Act: código en minúsculas (se normaliza) y total menor al saldo.
+            var response = await client.GetAsync("/Checkout/ValidarTarjetaRegalo?codigo=ts-aaaa-bbbb-cccc&total=12000");
+
+            // Assert
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var raiz = json.RootElement;
+            Assert.True(raiz.GetProperty("valida").GetBoolean());
+            Assert.Equal(30000m, raiz.GetProperty("saldo").GetDecimal());
+            Assert.Equal(12000m, raiz.GetProperty("montoAplicable").GetDecimal());
+
+            // El aplicable nunca supera el saldo de la tarjeta.
+            var conTotalMayor = await client.GetAsync("/Checkout/ValidarTarjetaRegalo?codigo=TS-AAAA-BBBB-CCCC&total=50000");
+            using var jsonMayor = JsonDocument.Parse(await conTotalMayor.Content.ReadAsStringAsync());
+            Assert.Equal(30000m, jsonMayor.RootElement.GetProperty("montoAplicable").GetDecimal());
+        }
+
+        [Fact]
+        public async Task ValidarTarjetaRegalo_CodigoInexistenteOInvalido_ValidaFalse()
+        {
+            _app.ResetMocks();
+            var usuarioId = _app.WithDb(ctx =>
+                TestDatabase.SeedUsuario(ctx, "checkout-validar-gift-mala@test.local").UsuarioId);
+            var client = _app.CreateClientAs(usuarioId);
+
+            var inexistente = await client.GetAsync("/Checkout/ValidarTarjetaRegalo?codigo=TS-ZZZZ-ZZZZ-ZZZZ&total=1000");
+            Assert.Equal(HttpStatusCode.OK, inexistente.StatusCode);
+            using var jsonInexistente = JsonDocument.Parse(await inexistente.Content.ReadAsStringAsync());
+            Assert.False(jsonInexistente.RootElement.GetProperty("valida").GetBoolean());
+            Assert.Equal(0m, jsonInexistente.RootElement.GetProperty("saldo").GetDecimal());
+            Assert.Equal(0m, jsonInexistente.RootElement.GetProperty("montoAplicable").GetDecimal());
+
+            var formatoMalo = await client.GetAsync("/Checkout/ValidarTarjetaRegalo?codigo=basura&total=1000");
+            using var jsonMalo = JsonDocument.Parse(await formatoMalo.Content.ReadAsStringAsync());
+            Assert.False(jsonMalo.RootElement.GetProperty("valida").GetBoolean());
+        }
+
+        [Fact]
+        public async Task ValidarTarjetaRegalo_Anonimo_Retorna401()
+        {
+            _app.ResetMocks();
+            var response = await _app.CreateAnonymousClient()
+                .GetAsync("/Checkout/ValidarTarjetaRegalo?codigo=TS-AAAA-BBBB-CCCC&total=1000");
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        [Fact]
+        public async Task FinalizarCompra_ConCodigoGiftCard_ElCodigoViajaEnElDtoYNoEnElTotal()
+        {
+            // Arrange: compra por transferencia con un código de gift card cargado
+            // (la creación del pedido está moqueada: acá se prueba el binding y el cauce).
+            _app.ResetMocks();
+            var usuario = _app.WithDb(ctx => TestDatabase.SeedUsuario(ctx, "checkout-gift-parcial@test.local"));
+            SetupCarritoValido(productoId: 5, precio: 100m, cantidad: 2);
+            SetupCrearPedido(new PedidoPagoDto
+            {
+                PedidoId = 120,
+                Items = new List<ItemPagoDto> { new() { Nombre = "Producto Test", Cantidad = 2, PrecioUnitario = 100m } },
+                CostoEnvio = 0,
+                MontoConTarjetaRegalo = 0
+            });
+
+            var client = _app.CreateClientAs(usuario.UsuarioId);
+            var token = await IrAlCheckoutYTomarTokenAsync(client);
+
+            var form = FormBase(token, "0", "2"); // RetiroLocal, Transferencia
+            form["CodigoTarjetaRegalo"] = "TS-TEST-CODE-1234";
+
+            // Act
+            var response = await client.PostAsync("/Checkout/FinalizarCompra", new FormUrlEncodedContent(form));
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+            Assert.StartsWith("/Pedidos/Instrucciones", response.Headers.Location?.ToString() ?? string.Empty);
+            Assert.NotNull(_dtoCapturado);
+            Assert.Equal("TS-TEST-CODE-1234", _dtoCapturado.CodigoTarjetaRegalo);
+            Assert.False(_dtoCapturado.EsEnvioADomicilio);
+            _app.Carrito.Verify(x => x.VaciarAsync(), Times.Once);
+            _app.CreacionPedido.Verify(x => x.EncolarConfirmacionPedido(It.IsAny<PedidoPagoDto>()), Times.Once);
+            _app.Payment.Verify(
+                x => x.GenerarPreferenciaPagoAsync(It.IsAny<PedidoPagoDto>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public async Task FinalizarCompra_CoberturaTotalGiftCard_RedirigeADetallesSinPasarelaNYEncolaConfirmacion()
+        {
+            // Arrange: el pedido que devuelve la creación cubre el total con gift
+            // card (ítems + envío = 200 y MontoConTarjetaRegalo = 200): el pedido
+            // nació pagado y no debe pasar por la pasarela ni vaciar antes el carrito.
+            _app.ResetMocks();
+            var usuario = _app.WithDb(ctx => TestDatabase.SeedUsuario(ctx, "checkout-gift-total@test.local"));
+            SetupCarritoValido(productoId: 5, precio: 100m, cantidad: 2);
+            var respuesta = new PedidoPagoDto
+            {
+                PedidoId = 121,
+                Items = new List<ItemPagoDto> { new() { Nombre = "Producto Test", Cantidad = 2, PrecioUnitario = 100m } },
+                CostoEnvio = 0,
+                MontoConTarjetaRegalo = 200m
+            };
+            SetupCrearPedido(respuesta);
+
+            var client = _app.CreateClientAs(usuario.UsuarioId);
+            var token = await IrAlCheckoutYTomarTokenAsync(client);
+
+            var form = FormBase(token, "0", "1"); // RetiroLocal, MercadoPago
+            form["CodigoTarjetaRegalo"] = "TS-TEST-TOTAL-200";
+
+            // Act
+            var response = await client.PostAsync("/Checkout/FinalizarCompra", new FormUrlEncodedContent(form));
+
+            // Assert: redirect al detalle del pedido, sin pasarela, con confirmación
+            // encolada y carrito vaciado.
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+            Assert.StartsWith("/Pedidos/Detalles/121", response.Headers.Location?.ToString() ?? string.Empty,
+                StringComparison.OrdinalIgnoreCase);
+            Assert.NotNull(_dtoCapturado);
+            Assert.Equal("TS-TEST-TOTAL-200", _dtoCapturado.CodigoTarjetaRegalo);
+            _app.Payment.Verify(
+                x => x.GenerarPreferenciaPagoAsync(It.IsAny<PedidoPagoDto>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+            _app.CreacionPedido.Verify(
+                x => x.EncolarConfirmacionPedido(It.Is<PedidoPagoDto>(p => p.PedidoId == 121)),
+                Times.Once);
+            _app.Carrito.Verify(x => x.VaciarAsync(), Times.Once);
+        }
+
+        [Fact]
+        public async Task FinalizarCompra_GiftCardParcial_GeneraPreferenciaDeMercadoPago()
+        {
+            // Arrange: la gift card cubre solo una parte (50 de 250): el pedido no
+            // está pago; sigue el cauce normal de Mercado Pago por el neto.
+            _app.ResetMocks();
+            var usuario = _app.WithDb(ctx => TestDatabase.SeedUsuario(ctx, "checkout-gift-mp-parcial@test.local"));
+            SetupCarritoValido(productoId: 5, precio: 100m, cantidad: 2);
+            SetupCrearPedido(new PedidoPagoDto
+            {
+                PedidoId = 122,
+                Items = new List<ItemPagoDto> { new() { Nombre = "Producto Test", Cantidad = 2, PrecioUnitario = 100m } },
+                CostoEnvio = 0,
+                MontoConTarjetaRegalo = 50m
+            });
+            const string urlPreferencia = "https://sandbox.mercadopago.com.ar/preferencia-gift-parcial";
+            _app.Payment
+                .Setup(x => x.GenerarPreferenciaPagoAsync(It.IsAny<PedidoPagoDto>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(urlPreferencia);
+
+            var client = _app.CreateClientAs(usuario.UsuarioId);
+            var token = await IrAlCheckoutYTomarTokenAsync(client);
+
+            var form = FormBase(token, "0", "1"); // RetiroLocal, MercadoPago
+            form["CodigoTarjetaRegalo"] = "TS-TEST-PARCIAL-50";
+
+            // Act
+            var response = await client.PostAsync("/Checkout/FinalizarCompra", new FormUrlEncodedContent(form));
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+            Assert.Equal(urlPreferencia, response.Headers.Location?.ToString());
+            _app.Payment.Verify(
+                x => x.GenerarPreferenciaPagoAsync(It.IsAny<PedidoPagoDto>(), It.IsAny<CancellationToken>()),
+                Times.Once);
+            _app.CreacionPedido.Verify(x => x.EncolarConfirmacionPedido(It.IsAny<PedidoPagoDto>()), Times.Once);
             _app.Carrito.Verify(x => x.VaciarAsync(), Times.Never);
         }
     }

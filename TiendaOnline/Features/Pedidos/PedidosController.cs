@@ -199,6 +199,7 @@ namespace TiendaOnline.Features.Pedidos
             {
                 PedidoId = datos.PedidoId,
                 Total = datos.Total,
+                MontoConTarjetaRegalo = datos.MontoConTarjetaRegalo,
                 ComprobanteUrl = datos.ComprobanteUrl,
                 PuedeSubirComprobante = datos.PuedeSubirComprobante,
                 Vencido = datos.Vencido,

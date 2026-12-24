@@ -14,10 +14,12 @@ namespace Tesoreria.Infrastructure.Persistence
             (CodigosCuenta.Banco, "Banco", TipoCuenta.Activo),
             (CodigosCuenta.MercadoPagoACobrar, "MercadoPago a cobrar", TipoCuenta.Activo),
             (CodigosCuenta.ReembolsosAPagar, "Reembolsos a pagar", TipoCuenta.Pasivo),
+            (CodigosCuenta.TarjetasRegaloPorCanjear, "Tarjetas de regalo por canjear", TipoCuenta.Pasivo),
             (CodigosCuenta.Ventas, "Ventas", TipoCuenta.Ingreso),
             (CodigosCuenta.Envios, "Envíos", TipoCuenta.Ingreso),
             (CodigosCuenta.ComisionesMercadoPago, "Comisiones MercadoPago", TipoCuenta.Gasto),
-            (CodigosCuenta.DiferenciasDeConciliacion, "Diferencias de conciliación", TipoCuenta.Gasto)
+            (CodigosCuenta.DiferenciasDeConciliacion, "Diferencias de conciliación", TipoCuenta.Gasto),
+            (CodigosCuenta.TarjetasRegaloCortesia, "Tarjetas de regalo de cortesía", TipoCuenta.Gasto)
         };
 
         public static void SeedPlanDeCuentas(TesoreriaContext context)

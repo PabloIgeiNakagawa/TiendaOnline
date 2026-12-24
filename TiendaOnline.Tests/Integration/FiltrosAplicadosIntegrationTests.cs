@@ -88,7 +88,7 @@ namespace TiendaOnline.Tests.Integration
         [Fact]
         public async Task ListadosAdmin_ConFiltros_EnvuelvenElFormularioEnBottomSheet()
         {
-            // Guard del patrón mobile: los 6 listados del panel abren sus filtros
+            // Guard del patrón mobile: los listados del panel abren sus filtros
             // como bottom sheet (offcanvas-md offcanvas-bottom) con el botón Filtros
             _app.ResetMocks();
             var adminId = _app.WithDb(ctx =>
@@ -103,6 +103,7 @@ namespace TiendaOnline.Tests.Integration
                 "/admin/usuarios/Listado",
                 "/admin/auditorias/Logs",
                 "/admin/productos/Catalogo",
+                "/admin/tarjetas-regalo",
             };
 
             foreach (var ruta in rutas)

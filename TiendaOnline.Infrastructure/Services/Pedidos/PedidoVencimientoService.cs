@@ -3,20 +3,28 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TiendaOnline.Application.Common.Interfaces;
 using TiendaOnline.Application.Pedidos.Commands;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Domain.Entities;
 using TiendaOnline.Infrastructure.Persistence;
+using TiendaOnline.Infrastructure.Services.TarjetasRegalo;
 
 namespace TiendaOnline.Infrastructure.Services.Pedidos
 {
     public class PedidoVencimientoService : IPedidoVencimientoService
     {
         private readonly TiendaContext _context;
+        private readonly ITarjetaRegaloCommandService _tarjetaRegaloCommandService;
         private readonly IAuditoriaWriter _auditoriaWriter;
         private readonly ILogger<PedidoVencimientoService> _logger;
 
-        public PedidoVencimientoService(TiendaContext context, IAuditoriaWriter auditoriaWriter, ILogger<PedidoVencimientoService> logger)
+        public PedidoVencimientoService(
+            TiendaContext context,
+            ITarjetaRegaloCommandService tarjetaRegaloCommandService,
+            IAuditoriaWriter auditoriaWriter,
+            ILogger<PedidoVencimientoService> logger)
         {
             _context = context;
+            _tarjetaRegaloCommandService = tarjetaRegaloCommandService;
             _auditoriaWriter = auditoriaWriter;
             _logger = logger;
         }
@@ -38,6 +46,8 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 {
                     p.PedidoId,
                     p.EstadoPago,
+                    p.TarjetaRegaloId,
+                    p.MontoConTarjetaRegalo,
                     Email = p.Usuario.Email,
                     Nombre = p.Usuario.Nombre,
                     Apellido = p.Usuario.Apellido,
@@ -55,6 +65,7 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                 // Cada cancelación y su fila de auditoría comparten transacción:
                 // si la auditoría falla, el pedido no queda cancelado sin rastro.
                 using var transaction = await _context.Database.BeginTransactionAsync();
+                TarjetaRegaloDto? tarjetaRepuesta = null;
 
                 try
                 {
@@ -90,8 +101,24 @@ namespace TiendaOnline.Infrastructure.Services.Pedidos
                         new { Estado = EstadoPedido.Nuevo, EstadoPago = candidato.EstadoPago },
                         new { Estado = EstadoPedido.Cancelado, EstadoPago = estadoPagoNuevo });
 
+                    // Solo el ganador del claim devuelve el saldo de la gift card:
+                    // un pago que llegó en paralelo no puede terminar con el canje
+                    // revertido dos veces.
+                    if (candidato.TarjetaRegaloId.HasValue && candidato.MontoConTarjetaRegalo > 0)
+                    {
+                        tarjetaRepuesta = await _tarjetaRegaloCommandService.RevertirCanjeAsync(
+                            candidato.TarjetaRegaloId.Value, candidato.PedidoId, candidato.MontoConTarjetaRegalo);
+                    }
+
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
+
+                    // Tarjeta repuesta con código nuevo (original anulada): aviso
+                    // recién después del commit, como el resto de los emails.
+                    if (tarjetaRepuesta is not null)
+                    {
+                        TarjetaRegaloEmails.Encolar(tarjetaRepuesta, new[] { tarjetaRepuesta.Codigo });
+                    }
 
                     emailsVencidos.Add((candidato.Email, candidato.PedidoId, candidato.Total));
                 }

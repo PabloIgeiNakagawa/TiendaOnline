@@ -1,0 +1,162 @@
+@using TiendaOnline.Domain.Entities
+@using TiendaOnline.Extensions
+@using TiendaOnline.Features.Shared.ViewModels
+@model TiendaOnline.Features.TarjetasRegalo.Admin.AdminTarjetasRegaloListadoViewModel
+@{
+    ViewData[ViewDataKeys.Title] = "Tarjetas de regalo";
+
+    // Se declaran todas las pills posibles: el filtro final descarta las que no tienen valor.
+    var filtrosActivos = new List<FiltroPill>
+    {
+        new("bi-app-indicator", "Estado", Model.Estado.HasValue ? Model.Estado.Value.GetDisplayName() : null, nameof(Model.Estado)),
+        new("bi-envelope", "Email", Model.Email, nameof(Model.Email)),
+        new("bi-upc-scan", "Código", Model.Codigo, nameof(Model.Codigo)),
+    }
+    .Where(filtro => !string.IsNullOrWhiteSpace(filtro.Valor))
+    .ToList();
+
+    string ClaseEstado(EstadoTarjetaRegalo estado) => estado switch
+    {
+        EstadoTarjetaRegalo.Activa => "success",
+        EstadoTarjetaRegalo.Agotada => "secondary",
+        EstadoTarjetaRegalo.Anulada => "danger",
+        EstadoTarjetaRegalo.Vencida => "warning",
+        _ => "secondary"
+    };
+}
+
+<div class="container-fluid py-4">
+    <div class="d-md-flex justify-content-md-between align-items-md-center">
+        <partial name="_TituloSeccion" model='("Tarjetas de regalo", "Tarjetas emitidas, saldo disponible, emisión manual y compras online")' />
+        <div class="d-flex flex-wrap gap-2 mt-3 mt-md-0">
+            <a asp-action="Emitir" class="btn btn-primary rounded-3 shadow-sm">
+                <i class="bi bi-gift me-1"></i> Emitir tarjeta
+            </a>
+            <a asp-action="Montos" class="btn btn-outline-primary rounded-3">
+                <i class="bi bi-tags me-1"></i> Denominaciones
+            </a>
+            <a asp-action="Compras" class="btn btn-outline-primary rounded-3">
+                <i class="bi bi-bag-check me-1"></i> Compras
+            </a>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <button class="btn btn-outline-primary w-100 mb-3 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#filtrosTarjetas" aria-controls="filtrosTarjetas">
+        <i class="bi bi-funnel me-1"></i>Filtros
+        @if (filtrosActivos.Count > 0)
+        {
+            <span class="badge bg-primary rounded-pill ms-1">@filtrosActivos.Count</span>
+        }
+    </button>
+
+    <div class="offcanvas-md offcanvas-bottom filtros-panel" id="filtrosTarjetas">
+        <div class="offcanvas-body">
+            <div class="d-md-none text-end mb-2">
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+            </div>
+            <div class="card border mb-4">
+                <div class="card-body">
+                    <form asp-action="Listado" method="get" class="row g-3">
+                        <div class="col-md-6 col-lg-3">
+                            <label asp-for="Estado" class="form-label fw-semibold"></label>
+                            <select asp-for="Estado" asp-items="Html.GetEnumSelectList<EstadoTarjetaRegalo>()" class="form-select">
+                                <option value="">Todos los estados</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <label for="filtroEmail" class="form-label fw-semibold">
+                                <i class="bi bi-envelope me-1"></i>Email destinatario
+                            </label>
+                            <input type="search" id="filtroEmail" name="Email" value="@Model.Email" class="form-control" placeholder="Email del destinatario" maxlength="150" />
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <label for="filtroCodigo" class="form-label fw-semibold">
+                                <i class="bi bi-upc-scan me-1"></i>Código
+                            </label>
+                            <input type="search" id="filtroCodigo" name="Codigo" value="@Model.Codigo" class="form-control" placeholder="TS-XXXX-XXXX-XXXX" maxlength="30" />
+                        </div>
+                        <div class="col-md-6 col-lg-3 d-flex align-items-end gap-2">
+                            <button type="submit" class="btn btn-primary flex-fill">
+                                <i class="bi bi-funnel me-1"></i> Filtrar
+                            </button>
+                            <a asp-action="Listado" class="btn btn-outline-secondary" title="Limpiar filtros">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <partial name="_ResumenResultados"
+             model="@(new ResumenResultadosViewModel {
+                 TotalRegistros = Model.Tarjetas.Count,
+                 Desde = Model.Tarjetas.Count > 0 ? 1 : 0,
+                 Hasta = Model.Tarjetas.Count,
+                 NombreEntidad = "tarjetas",
+                 ActionName = "Listado",
+                 Filtros = filtrosActivos
+             })" />
+
+    <div class="card rounded-3 border border-1">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Destinatario</th>
+                            <th>Saldo</th>
+                            <th>Estado</th>
+                            <th>Origen</th>
+                            <th>Emisión</th>
+                            <th>Vencimiento</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Tarjetas.Any())
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center text-body-secondary py-4">
+                                    <i class="bi bi-gift fs-4 d-block mb-1"></i>
+                                    No hay tarjetas de regalo para mostrar.
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var tarjeta in Model.Tarjetas)
+                        {
+                            var clase = ClaseEstado(tarjeta.Estado);
+                            <tr>
+                                <td><code>@tarjeta.CodigoEnmascarado</code></td>
+                                <td>
+                                    <div class="fw-semibold">@tarjeta.DestinatarioNombre</div>
+                                    <small class="text-body-secondary">@tarjeta.DestinatarioEmail</small>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold @(tarjeta.Saldo > 0 ? "" : "text-body-secondary")">@tarjeta.Saldo.ToString("C")</div>
+                                    <small class="text-body-secondary">de @tarjeta.MontoInicial.ToString("C")</small>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill border bg-@clase-subtle text-@clase-emphasis border-@clase-subtle px-2 py-1">
+                                        @tarjeta.Estado.GetDisplayName()
+                                    </span>
+                                </td>
+                                <td class="small">@tarjeta.Origen.GetDisplayName()</td>
+                                <td class="small text-nowrap">@tarjeta.FechaEmision.ToString("dd/MM/yyyy")</td>
+                                <td class="small text-nowrap">@(tarjeta.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "Sin vencimiento")</td>
+                                <td class="text-end">
+                                    <a asp-action="Detalle" asp-route-id="@tarjeta.TarjetaRegaloId" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye me-1"></i> Detalle
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

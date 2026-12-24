@@ -28,6 +28,7 @@ using TiendaOnline.Application.Productos.Commands;
 using TiendaOnline.Application.Productos.Queries;
 using TiendaOnline.Application.Reportes;
 using TiendaOnline.Application.Seguridad;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Application.Tesoreria;
 using TiendaOnline.Application.Usuarios.Commands;
 using TiendaOnline.Application.Usuarios.Queries;
@@ -54,6 +55,7 @@ using TiendaOnline.Infrastructure.Services.Outbox;
 using TiendaOnline.Infrastructure.Services.Pedidos;
 using TiendaOnline.Infrastructure.Services.Productos;
 using TiendaOnline.Infrastructure.Services.Reportes;
+using TiendaOnline.Infrastructure.Services.TarjetasRegalo;
 using TiendaOnline.Infrastructure.Services.Tesoreria;
 using TiendaOnline.Infrastructure.Services.Usuarios;
 
@@ -117,6 +119,11 @@ namespace TiendaOnline.Extensions
             services.AddScoped<IAsignacionRepartidorService, AsignacionRepartidorService>();
             services.AddScoped<IUbicacionRepartidorService, UbicacionRepartidorService>();
             services.AddScoped<IPedidoVencimientoService, PedidoVencimientoService>();
+            services.AddScoped<IMontoTarjetaRegaloService, MontoTarjetaRegaloService>();
+            services.AddScoped<ITarjetaRegaloQueryService, TarjetaRegaloQueryService>();
+            services.AddScoped<ITarjetaRegaloCommandService, TarjetaRegaloCommandService>();
+            services.AddScoped<ICompraTarjetaRegaloService, CompraTarjetaRegaloService>();
+            services.AddScoped<ICompraTarjetaRegaloQueryService, CompraTarjetaRegaloQueryService>();
             // Publicador del outbox hacia Tesorería: job propio, cliente HTTP con
             // timeout corto para que una URL caída no retenga el lote del minuto.
             // Se registra el tipo concreto (y la interfaz apunta a él) porque el

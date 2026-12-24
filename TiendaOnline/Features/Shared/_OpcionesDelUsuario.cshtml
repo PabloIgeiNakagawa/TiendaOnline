@@ -9,6 +9,13 @@
     <li><h6 class="dropdown-header text-uppercase fw-bold small">Mi Cuenta</h6></li>
 
     <li>
+        <a class="dropdown-item d-flex align-items-center gap-2 py-2" asp-controller="TarjetasRegalo" asp-action="MisTarjetas">
+            <span class="menu-icono"><i class="bi bi-gift"></i></span>
+            Tarjetas de regalo
+        </a>
+    </li>
+
+    <li>
         <a class="dropdown-item d-flex align-items-center gap-2 py-2" asp-controller="Favoritos" asp-action="Index">
             <span class="menu-icono"><i class="bi bi-heart"></i></span>
             Favoritos
@@ -86,6 +93,12 @@ else
         </a>
     </li>
     <li><hr class="dropdown-divider mx-2"></li>
+    <li>
+        <a class="dropdown-item d-flex align-items-center gap-2 py-2" asp-controller="TarjetasRegalo" asp-action="Index">
+            <span class="menu-icono"><i class="bi bi-gift"></i></span>
+            Tarjetas de regalo
+        </a>
+    </li>
     <li>
         <button type="button" class="dropdown-item d-flex align-items-center gap-2 py-2 js-cambiar-tema">
             <span class="menu-icono"><i class="bi bi-moon-stars"></i></span>

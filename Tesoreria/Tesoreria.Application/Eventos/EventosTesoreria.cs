@@ -11,6 +11,8 @@ namespace Tesoreria.Application.Eventos
     {
         public const string PagoAprobado = "pago.aprobado";
         public const string PagoReembolsado = "pago.reembolsado";
+        public const string TarjetaRegaloEmitida = "tarjeta-regalo.emitida";
+        public const string TarjetaRegaloAnulada = "tarjeta-regalo.anulada";
     }
 
     /// <summary>Sobre que recibe el endpoint de ingesta (el payload va embebido).</summary>
@@ -28,7 +30,8 @@ namespace Tesoreria.Application.Eventos
         decimal Subtotal,
         decimal CostoEnvio,
         DateTime Fecha,
-        string? TransaccionPagoId);
+        string? TransaccionPagoId,
+        decimal MontoConTarjetaRegalo = 0);
 
     /// <summary>Plata que vuelve al cliente, total del pedido y motivo.</summary>
     public record PagoReembolsadoEvento(
@@ -36,5 +39,28 @@ namespace Tesoreria.Application.Eventos
         string MetodoPago,
         decimal Monto,
         DateTime Fecha,
-        string Motivo);
+        string Motivo,
+        decimal MontoConTarjetaRegalo = 0);
+
+    /// <summary>
+    /// Emisión de una o varias tarjetas de regalo: compra online (identificada
+    /// por la compra y con el total) o emisión manual de cortesía (identificada
+    /// por la tarjeta). El dinero entra como pasivo por canjear.
+    /// </summary>
+    public record TarjetaRegaloEmitidaEvento(
+        int? CompraTarjetaRegaloId,
+        int? TarjetaRegaloId,
+        decimal Monto,
+        string MetodoPago,
+        DateTime Fecha,
+        bool Cortesia);
+
+    /// <summary>
+    /// Anulación de una tarjeta cuyo saldo vuelve a deber la empresa: el pasivo
+    /// de tarjetas de regalo se reclasifica a Reembolsos a pagar.
+    /// </summary>
+    public record TarjetaRegaloAnuladaEvento(
+        int TarjetaRegaloId,
+        decimal Monto,
+        DateTime Fecha);
 }

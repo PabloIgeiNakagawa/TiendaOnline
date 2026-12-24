@@ -57,5 +57,8 @@ namespace TiendaOnline.Application.AppSettings
         public const string OpenGraphTitulo = "OpenGraph:Titulo";
         public const string OpenGraphDescripcion = "OpenGraph:Descripcion";
         public const string OpenGraphImagenUrl = "OpenGraph:ImagenUrl";
+
+        // Tarjetas de regalo: días de vigencia desde la emisión (0 = sin vencimiento).
+        public const string TarjetasRegaloDiasVigencia = "TarjetasRegalo:DiasVigencia";
     }
 }

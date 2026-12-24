@@ -32,7 +32,10 @@ namespace TiendaOnline.Infrastructure.Persistence
         private static readonly HashSet<string> PropiedadesExcluidas = new(StringComparer.Ordinal)
         {
             nameof(Usuario.Contrasena),
-            nameof(Usuario.TotpSecret)
+            nameof(Usuario.TotpSecret),
+            // El código de la gift card es material de canje: la auditoría guarda
+            // la tarjeta por id, nunca el código completo.
+            nameof(TarjetaRegalo.Codigo)
         };
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -241,6 +244,10 @@ namespace TiendaOnline.Infrastructure.Persistence
         public DbSet<FavoritoUsuario> FavoritosUsuarios { get; set; }
         public DbSet<CodigoRecuperacion> CodigosRecuperacion { get; set; }
         public DbSet<EventoOutbox> EventosOutbox { get; set; }
+        public DbSet<MontoTarjetaRegalo> MontosTarjetaRegalo { get; set; }
+        public DbSet<TarjetaRegalo> TarjetasRegalo { get; set; }
+        public DbSet<MovimientoTarjetaRegalo> MovimientosTarjetaRegalo { get; set; }
+        public DbSet<CompraTarjetaRegalo> ComprasTarjetaRegalo { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -574,6 +581,127 @@ namespace TiendaOnline.Infrastructure.Persistence
                       .IsUnique();
 
                 entity.HasIndex(e => e.PublicadoEn);
+            });
+
+            // Tarjetas de regalo: catálogo de montos, tarjetas emitidas y su
+            // historial de saldo. El código es único y no se audita; los estados
+            // viajan como texto (misma regla que Pedido/Usuario).
+            modelBuilder.Entity<MontoTarjetaRegalo>(entity =>
+            {
+                entity.ToTable("MontosTarjetaRegalo");
+
+                entity.Property(m => m.Monto)
+                      .HasPrecision(18, 2);
+
+                entity.HasIndex(m => m.Monto)
+                      .IsUnique();
+            });
+
+            modelBuilder.Entity<CompraTarjetaRegalo>(entity =>
+            {
+                entity.ToTable("ComprasTarjetaRegalo");
+
+                entity.Property(c => c.MontoUnitario).HasPrecision(18, 2);
+                entity.Property(c => c.Total).HasPrecision(18, 2);
+
+                entity.Property(c => c.MetodoPago)
+                      .HasConversion<string>()
+                      .HasMaxLength(30)
+                      .IsRequired();
+
+                entity.Property(c => c.Estado)
+                      .HasConversion<string>()
+                      .HasMaxLength(30)
+                      .IsRequired();
+
+                entity.HasOne(c => c.Usuario)
+                      .WithMany(u => u.ComprasTarjetasRegalo)
+                      .HasForeignKey(c => c.UsuarioId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(c => c.Estado);
+                entity.HasIndex(c => c.FechaCompra);
+                entity.HasIndex(c => c.TransaccionPagoId);
+            });
+
+            modelBuilder.Entity<TarjetaRegalo>(entity =>
+            {
+                entity.ToTable("TarjetasRegalo");
+
+                entity.Property(t => t.Codigo)
+                      .HasMaxLength(19)
+                      .IsRequired();
+
+                entity.HasIndex(t => t.Codigo)
+                      .IsUnique();
+
+                entity.Property(t => t.MontoInicial).HasPrecision(18, 2);
+                entity.Property(t => t.Saldo).HasPrecision(18, 2);
+
+                entity.Property(t => t.Estado)
+                      .HasConversion<string>()
+                      .HasMaxLength(30)
+                      .IsRequired();
+
+                entity.Property(t => t.Origen)
+                      .HasConversion<string>()
+                      .HasMaxLength(30)
+                      .IsRequired();
+
+                entity.HasOne(t => t.CompradorUsuario)
+                      .WithMany(u => u.TarjetasRegaloCompradas)
+                      .HasForeignKey(t => t.CompradorUsuarioId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(t => t.Compra)
+                      .WithMany(c => c.Tarjetas)
+                      .HasForeignKey(t => t.CompraTarjetaRegaloId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(t => t.DestinatarioEmail);
+                entity.HasIndex(t => t.Estado);
+            });
+
+            modelBuilder.Entity<MovimientoTarjetaRegalo>(entity =>
+            {
+                entity.ToTable("MovimientosTarjetaRegalo");
+
+                entity.Property(m => m.Tipo)
+                      .HasConversion<string>()
+                      .HasMaxLength(30)
+                      .IsRequired();
+
+                entity.Property(m => m.Monto).HasPrecision(18, 2);
+                entity.Property(m => m.SaldoResultante).HasPrecision(18, 2);
+
+                entity.HasOne(m => m.TarjetaRegalo)
+                      .WithMany(t => t.Movimientos)
+                      .HasForeignKey(m => m.TarjetaRegaloId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(m => m.Pedido)
+                      .WithMany()
+                      .HasForeignKey(m => m.PedidoId)
+                      .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasIndex(m => m.TarjetaRegaloId);
+                entity.HasIndex(m => m.PedidoId);
+                entity.HasIndex(m => m.Fecha);
+            });
+
+            // El pedido recuerda qué tarjeta aplicó y por cuánto: la reversión de
+            // una cancelación/vencimiento se apoya en ese snapshot.
+            modelBuilder.Entity<Pedido>(entity =>
+            {
+                entity.HasOne(p => p.TarjetaRegalo)
+                      .WithMany()
+                      .HasForeignKey(p => p.TarjetaRegaloId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.Property(p => p.MontoConTarjetaRegalo)
+                      .HasPrecision(18, 2);
+
+                entity.HasIndex(p => p.TarjetaRegaloId);
             });
 
             base.OnModelCreating(modelBuilder);

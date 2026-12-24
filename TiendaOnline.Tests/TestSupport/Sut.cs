@@ -3,10 +3,12 @@ using Moq;
 using TiendaOnline.Application.AppSettings;
 using TiendaOnline.Application.Common.Interfaces;
 using TiendaOnline.Application.Ofertas;
+using TiendaOnline.Application.TarjetasRegalo;
 using TiendaOnline.Infrastructure.Persistence;
 using TiendaOnline.Infrastructure.Services.Auditoria;
 using TiendaOnline.Infrastructure.Services.MovimientosStock;
 using TiendaOnline.Infrastructure.Services.Pedidos;
+using TiendaOnline.Infrastructure.Services.TarjetasRegalo;
 
 namespace TiendaOnline.Tests.TestSupport
 {
@@ -18,7 +20,8 @@ namespace TiendaOnline.Tests.TestSupport
     {
         public static CreacionPedidoService CreacionPedido(
             TiendaContext ctx,
-            IOfertaQueryService? ofertas = null)
+            IOfertaQueryService? ofertas = null,
+            ITarjetaRegaloCommandService? tarjetas = null)
         {
             if (ofertas is null)
             {
@@ -30,12 +33,15 @@ namespace TiendaOnline.Tests.TestSupport
                 ofertas = mock.Object;
             }
 
-            return new(ctx, ofertas, NullLogger<CreacionPedidoService>.Instance);
+            return new(ctx, ofertas, new MovimientoStockCommandService(ctx, NullLogger<MovimientoStockCommandService>.Instance),
+                tarjetas ?? TarjetaRegaloCommand(ctx),
+                NullLogger<CreacionPedidoService>.Instance);
         }
 
         public static ConfirmacionPagoService ConfirmacionPago(TiendaContext ctx)
             => new(ctx,
                 new MovimientoStockCommandService(ctx, NullLogger<MovimientoStockCommandService>.Instance),
+                TarjetaRegaloCommand(ctx),
                 NullLogger<ConfirmacionPagoService>.Instance);
 
         public static GestionTransferenciaService GestionTransferencia(
@@ -45,6 +51,7 @@ namespace TiendaOnline.Tests.TestSupport
             int? userId = null)
             => new(ctx,
                 new MovimientoStockCommandService(ctx, NullLogger<MovimientoStockCommandService>.Instance),
+                TarjetaRegaloCommand(ctx),
                 imagen?.Object ?? Mock.Of<IImagenService>(),
                 settings?.Object ?? Mock.Of<IAppSettingsService>(),
                 AuditoriaWriter(ctx, userId),
@@ -53,6 +60,7 @@ namespace TiendaOnline.Tests.TestSupport
         public static EstadosPedidoService EstadosPedido(TiendaContext ctx, int? userId = null)
             => new(ctx,
                 new MovimientoStockCommandService(ctx, NullLogger<MovimientoStockCommandService>.Instance),
+                TarjetaRegaloCommand(ctx),
                 AuditoriaWriter(ctx, userId),
                 NullLogger<EstadosPedidoService>.Instance);
 
@@ -70,7 +78,21 @@ namespace TiendaOnline.Tests.TestSupport
         }
 
         public static PedidoVencimientoService PedidoVencimiento(TiendaContext ctx, int? userId = null)
-            => new(ctx, AuditoriaWriter(ctx, userId), NullLogger<PedidoVencimientoService>.Instance);
+            => new(ctx, TarjetaRegaloCommand(ctx), AuditoriaWriter(ctx, userId), NullLogger<PedidoVencimientoService>.Instance);
+
+        /// <summary>Servicio real de tarjetas con AppSettings mockeado (365 días por defecto).</summary>
+        public static TarjetaRegaloCommandService TarjetaRegaloCommand(TiendaContext ctx, IAppSettingsService? settings = null)
+        {
+            if (settings is null)
+            {
+                var mock = new Mock<IAppSettingsService>();
+                mock.Setup(x => x.GetValue(It.IsAny<string>(), It.IsAny<string>()))
+                    .Returns((string _, string porDefecto) => porDefecto);
+                settings = mock.Object;
+            }
+
+            return new(ctx, settings, NullLogger<TarjetaRegaloCommandService>.Instance);
+        }
 
         /// <summary>
         /// Writer de auditoría con la atribución que tendría una request de ese usuario
@@ -103,5 +125,41 @@ namespace TiendaOnline.Tests.TestSupport
 
         public static Infrastructure.Services.Caracteristicas.CaracteristicaQueryService CaracteristicaQuery(TiendaContext ctx)
             => new(ctx);
+
+        public static TarjetaRegaloQueryService TarjetaRegaloQuery(TiendaContext ctx)
+            => new(ctx);
+
+        public static MontoTarjetaRegaloService MontoTarjetaRegalo(TiendaContext ctx)
+            => new(ctx);
+
+        public static CompraTarjetaRegaloService CompraTarjetaRegalo(
+            TiendaContext ctx,
+            IAppSettingsService? settings = null,
+            Mock<IImagenService>? imagen = null)
+        {
+            if (settings is null)
+            {
+                var mock = new Mock<IAppSettingsService>();
+                mock.Setup(x => x.GetValue(It.IsAny<string>(), It.IsAny<string>()))
+                    .Returns((string _, string porDefecto) => porDefecto);
+                settings = mock.Object;
+            }
+
+            return new(ctx, settings, imagen?.Object ?? Mock.Of<IImagenService>(),
+                NullLogger<CompraTarjetaRegaloService>.Instance);
+        }
+
+        public static CompraTarjetaRegaloQueryService CompraTarjetaRegaloQuery(TiendaContext ctx, IAppSettingsService? settings = null)
+        {
+            if (settings is null)
+            {
+                var mock = new Mock<IAppSettingsService>();
+                mock.Setup(x => x.GetValue(It.IsAny<string>(), It.IsAny<string>()))
+                    .Returns((string _, string porDefecto) => porDefecto);
+                settings = mock.Object;
+            }
+
+            return new(ctx, settings);
+        }
     }
 }

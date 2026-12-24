@@ -9,6 +9,7 @@ using Hangfire;
 using TiendaOnline.Application.Auditoria;
 using TiendaOnline.Infrastructure.Services.Outbox;
 using TiendaOnline.Application.Pedidos.Commands;
+using TiendaOnline.Application.TarjetasRegalo;
 using Microsoft.AspNetCore.DataProtection;
 using Serilog;
 using Serilog.Events;
@@ -102,6 +103,7 @@ try
         var context = scope.ServiceProvider.GetRequiredService<TiendaContext>();
         DbInitializer.SeedSettings(context);
         DbInitializer.SeedZonasEnvio(context);
+        DbInitializer.SeedMontosTarjetaRegalo(context);
     }
 }
 catch (Exception ex)
@@ -154,6 +156,19 @@ try
         "publicar-eventos-tesoreria",
         x => x.PublicarPendientesAsync(CancellationToken.None),
         "* * * * *");
+
+    // Gift cards: marca Vencida las tarjetas con fecha pasada (conserva el saldo
+    // como registro; deja de poder canjearse) y vence las compras pendientes de
+    // pago de más de 24 h (mismo plazo que un pedido).
+    RecurringJob.AddOrUpdate<ITarjetaRegaloCommandService>(
+        "vencer-tarjetas-regalo",
+        x => x.MarcarVencidasAsync(CancellationToken.None),
+        "0 4 * * *");
+
+    RecurringJob.AddOrUpdate<ICompraTarjetaRegaloService>(
+        "cancelar-compras-tarjeta-regalo-vencidas",
+        x => x.CancelarVencidasAsync(CancellationToken.None),
+        "*/15 * * * *");
 }
 catch (Exception ex)
 {

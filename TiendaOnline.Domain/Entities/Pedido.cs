@@ -104,6 +104,14 @@ namespace TiendaOnline.Domain.Entities
 
         public decimal CostoEnvio { get; set; }
 
+        // --- Canje de tarjeta de regalo ---
+        // Snapshot del monto aplicado: el saldo se debita al crear el pedido y se
+        // revierte si el pedido vence o se cancela. Una tarjeta por pedido.
+        public int? TarjetaRegaloId { get; set; }
+        public TarjetaRegalo? TarjetaRegalo { get; set; }
+
+        public decimal MontoConTarjetaRegalo { get; set; }
+
         // ---- Relaciones ----
         [Required]
         public int UsuarioId { get; set; }

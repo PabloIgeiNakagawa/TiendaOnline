@@ -9,6 +9,15 @@
     const panelResumen = document.querySelector('[data-subtotal]');
     const subtotal = panelResumen ? parseFloat(panelResumen.dataset.subtotal) || 0 : 0;
 
+    // --- TARJETA DE REGALO (validación en vivo, el server re-valida al crear el pedido) ---
+    const inputTarjeta = document.getElementById('CodigoTarjetaRegalo');
+    const btnValidarTarjeta = document.getElementById('btnValidarTarjetaRegalo');
+    const mensajeTarjeta = document.getElementById('mensajeTarjetaRegalo');
+    const filaTarjeta = document.getElementById('filaTarjetaRegalo');
+    const textoTarjeta = document.getElementById('textoTarjetaRegalo');
+    let envioActual = null; // null = envío sin cotizar
+    let tarjetaAplicada = { valida: false, montoAplicable: 0 };
+
     const btnContinuar = document.getElementById('btnContinuarAlPago');
     const btnConfirmar = document.getElementById('btnConfirmarCompra');
 
@@ -57,14 +66,85 @@
     }
 
     // --- 2. TOTAL Y ENVÍO EN VIVO ---
-    function setTotal(costoEnvio) {
+    function formatearMonto(monto) {
+        return "$" + Math.max(0, monto).toLocaleString("es-AR", { maximumFractionDigits: 0 });
+    }
+
+    function renderTotal() {
         if (!textoTotal) return;
-        if (costoEnvio === null) {
+        if (envioActual === null) {
             textoTotal.innerText = "—"; // envío sin cotizar: no inventamos el total
             return;
         }
-        const total = subtotal + costoEnvio;
-        textoTotal.innerText = "$" + total.toLocaleString("es-AR", { maximumFractionDigits: 0 });
+        const base = subtotal + envioActual;
+        const descuento = tarjetaAplicada.valida
+            ? Math.min(tarjetaAplicada.montoAplicable, base)
+            : 0;
+        textoTotal.innerText = formatearMonto(base - descuento);
+    }
+
+    function setTotal(costoEnvio) {
+        const envioAnterior = envioActual;
+        envioActual = costoEnvio;
+        renderTotal();
+
+        // Si el envío cambió con una tarjeta ya aplicada, el monto aplicable
+        // depende del nuevo total: se re-valida (el server siempre recalcula).
+        if (inputTarjeta?.value.trim() && tarjetaAplicada.valida && envioAnterior !== costoEnvio) {
+            validarTarjetaRegalo();
+        }
+    }
+
+    function mostrarMensajeTarjeta(texto, esError) {
+        if (!mensajeTarjeta) return;
+        mensajeTarjeta.textContent = texto || "";
+        mensajeTarjeta.className = "form-text " + (esError ? "text-danger" : "text-success");
+    }
+
+    function limpiarTarjetaAplicada() {
+        tarjetaAplicada = { valida: false, montoAplicable: 0 };
+        filaTarjeta?.classList.add('d-none');
+        renderTotal();
+    }
+
+    async function validarTarjetaRegalo() {
+        const codigo = inputTarjeta?.value.trim() ?? "";
+        if (!codigo) {
+            limpiarTarjetaAplicada();
+            mostrarMensajeTarjeta("", false);
+            return;
+        }
+
+        const totalDisplay = subtotal + (envioActual ?? 0);
+        try {
+            const response = await fetch(
+                `/Checkout/ValidarTarjetaRegalo?codigo=${encodeURIComponent(codigo)}&total=${encodeURIComponent(totalDisplay)}`);
+            if (!response.ok) throw new Error("Error en servidor");
+
+            const data = await response.json();
+            if (data.valida && data.montoAplicable > 0) {
+                tarjetaAplicada = { valida: true, montoAplicable: data.montoAplicable };
+                if (filaTarjeta && textoTarjeta) {
+                    textoTarjeta.textContent = "-" + formatearMonto(data.montoAplicable);
+                    filaTarjeta.classList.remove('d-none');
+                }
+                const base = subtotal + (envioActual ?? 0);
+                const cubreTodo = data.montoAplicable >= base;
+                mostrarMensajeTarjeta(
+                    cubreTodo
+                        ? `Tu tarjeta cubre todo el pedido. Saldo disponible: ${formatearMonto(data.saldo)}.`
+                        : `Se aplicarán ${formatearMonto(data.montoAplicable)}. Saldo disponible: ${formatearMonto(data.saldo)}.`,
+                    false);
+            } else {
+                limpiarTarjetaAplicada();
+                mostrarMensajeTarjeta(data.mensaje || "La tarjeta no está disponible.", true);
+            }
+        } catch (error) {
+            console.error("Error al validar tarjeta de regalo:", error);
+            limpiarTarjetaAplicada();
+            mostrarMensajeTarjeta("No pudimos validar la tarjeta. Intentá de nuevo.", true);
+        }
+        renderTotal();
     }
 
     // --- 3. INTERFAZ (MOSTRAR/OCULTAR) ---
@@ -206,6 +286,24 @@
         radio.addEventListener('change', validarEstadoBotones);
     });
 
+    // Tarjeta de regalo: validar con el botón, al salir del campo o con Enter.
+    if (btnValidarTarjeta && inputTarjeta) {
+        btnValidarTarjeta.addEventListener('click', validarTarjetaRegalo);
+        inputTarjeta.addEventListener('blur', function () {
+            if (this.value.trim() && !tarjetaAplicada.valida) validarTarjetaRegalo();
+        });
+        inputTarjeta.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                validarTarjetaRegalo();
+            }
+        });
+        inputTarjeta.addEventListener('input', function () {
+            if (tarjetaAplicada.valida) limpiarTarjetaAplicada();
+            if (!this.value.trim()) mostrarMensajeTarjeta("", false);
+        });
+    }
+
     document.querySelector('input[name="NuevaDireccion.Etiqueta"]')?.addEventListener('input', validarEstadoBotones);
     document.querySelector('input[name="NuevaDireccion.CodigoPostal"]')?.addEventListener('input', validarEstadoBotones);
     document.querySelector('input[name="NuevaDireccion.Calle"]')?.addEventListener('input', validarEstadoBotones);
@@ -226,4 +324,5 @@
 
     // Ejecutar al cargar la página
     actualizarInterfaz();
+    if (inputTarjeta?.value.trim()) validarTarjetaRegalo();
 });

@@ -94,6 +94,8 @@ namespace TiendaOnline.Tests.Integration
         {
             // Default benigno: carrito vacío. Cada test ajusta lo que necesita.
             Carrito.Setup(x => x.ObtenerAsync()).ReturnsAsync(new List<ItemCarrito>());
+            Settings.Setup(x => x.GetValue(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns((string _, string porDefecto) => porDefecto);
         }
 
         protected override void Dispose(bool disposing)
@@ -143,6 +145,8 @@ namespace TiendaOnline.Tests.Integration
             Pdf.Reset();
 
             Carrito.Setup(x => x.ObtenerAsync()).ReturnsAsync(new List<ItemCarrito>());
+            Settings.Setup(x => x.GetValue(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns((string _, string porDefecto) => porDefecto);
 
             // El dashboard de reportes se cachea 60 s en un singleton del host:
             // sin limpiarlo, un test leería el armado del anterior aunque siembre

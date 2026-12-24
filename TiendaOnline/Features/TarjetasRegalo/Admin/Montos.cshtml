@@ -1,0 +1,109 @@
+@using System.Globalization
+@model TiendaOnline.Features.TarjetasRegalo.Admin.AdminMontosTarjetaRegaloViewModel
+@{
+    ViewData[ViewDataKeys.Title] = "Denominaciones de tarjetas de regalo";
+}
+
+<div class="container-fluid py-4">
+    <div class="d-md-flex justify-content-md-between align-items-md-center">
+        <partial name="_TituloSeccion" model='("Denominaciones", "Catálogo de montos disponibles para comprar tarjetas de regalo")' />
+        <div class="d-flex flex-wrap gap-2 mt-3 mt-md-0">
+            <a asp-action="Listado" class="btn btn-outline-secondary rounded-3">
+                <i class="bi bi-arrow-left me-1"></i> Volver al listado
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card border-1 shadow-sm rounded-3">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-1"></i> Nueva denominación</h5>
+                    <form asp-action="CrearMonto" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label for="nuevoMonto" class="form-label fw-semibold">Monto</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" id="nuevoMonto" name="Monto" step="0.01" min="0.01" class="form-control" required />
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="nuevoOrden" class="form-label fw-semibold">Orden</label>
+                            <input type="number" id="nuevoOrden" name="Orden" step="1" min="0" max="9999" value="0" class="form-control" required />
+                            <div class="form-text">Menor número = aparece primero en la landing pública.</div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-plus-lg me-1"></i> Agregar denominación
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card border-1 shadow-sm rounded-3">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">Monto</th>
+                                    <th>Orden</th>
+                                    <th>Visibilidad</th>
+                                    <th class="text-end pe-4">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.Montos.Any())
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center text-body-secondary py-4">
+                                            Todavía no hay denominaciones cargadas.
+                                        </td>
+                                    </tr>
+                                }
+                                @foreach (var monto in Model.Montos)
+                                {
+                                    <tr>
+                                        <td colspan="4" class="p-0">
+                                            <form asp-action="EditarMonto" method="post" class="row g-2 align-items-center m-0 px-4 py-3">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="MontoTarjetaRegaloId" value="@monto.MontoTarjetaRegaloId" />
+                                                <div class="col-12 col-sm-4">
+                                                    <div class="input-group input-group-sm">
+                                                        <span class="input-group-text">$</span>
+                                                        <input type="number" name="Monto" step="0.01" min="0.01" class="form-control"
+                                                               value="@monto.Monto.ToString("0.00", CultureInfo.InvariantCulture)"
+                                                               aria-label="Monto de la denominación" required />
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-sm-2">
+                                                    <input type="number" name="Orden" step="1" min="0" max="9999" class="form-control form-control-sm"
+                                                           value="@monto.Orden" aria-label="Orden" required />
+                                                </div>
+                                                <div class="col-6 col-sm-2">
+                                                    <div class="form-check form-switch mb-0">
+                                                        <input class="form-check-input" type="checkbox" name="Activo" value="true"
+                                                               id="activo-@monto.MontoTarjetaRegaloId" checked="@monto.Activo" />
+                                                        <input type="hidden" name="Activo" value="false" />
+                                                        <label class="form-check-label small" for="activo-@monto.MontoTarjetaRegaloId">Visible</label>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-sm-4 text-sm-end">
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                                                        <i class="bi bi-check-lg me-1"></i> Guardar
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

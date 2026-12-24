@@ -30,6 +30,11 @@ namespace TiendaOnline.Features.Pedidos
         // en un solo POST). El guard server-side exige MercadoPago o Transferencia:
         // el default del enum (0) no es un método válido.
         public MetodoPago MetodoPagoId { get; set; }
+
+        // Canje de tarjeta de regalo (opcional, una por pedido). El monto lo
+        // calcula el server contra el total real al crear el pedido; acá solo
+        // viaja el código que tipeó el cliente.
+        public string? CodigoTarjetaRegalo { get; set; }
     }
 
     public class DireccionGuardadaViewModel

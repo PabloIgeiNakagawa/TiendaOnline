@@ -26,7 +26,8 @@ namespace TiendaOnline.Infrastructure.Services.Outbox
                 subtotal,
                 pedido.CostoEnvio,
                 DateTime.Now,
-                pedido.TransaccionPagoId));
+                pedido.TransaccionPagoId,
+                pedido.MontoConTarjetaRegalo));
 
         public static void EncolarPagoReembolsado(TiendaContext context, Pedido pedido, decimal total, string motivo)
             => Encolar(context, EventosTesoreria.PagoReembolsado, new PagoReembolsadoEvento(
@@ -34,7 +35,34 @@ namespace TiendaOnline.Infrastructure.Services.Outbox
                 pedido.MetodoPago.ToString(),
                 total,
                 DateTime.Now,
-                motivo));
+                motivo,
+                pedido.MontoConTarjetaRegalo));
+
+        /// <summary>
+        /// Emisión de gift card. La compra con varias tarjetas encola un evento
+        /// por compra (total) y la emisión manual uno por tarjeta.
+        /// </summary>
+        public static void EncolarTarjetaRegaloEmitida(
+            TiendaContext context,
+            int? compraTarjetaRegaloId,
+            int? tarjetaRegaloId,
+            decimal monto,
+            string metodoPago,
+            bool cortesia)
+            => Encolar(context, EventosTesoreria.TarjetaRegaloEmitida, new TarjetaRegaloEmitidaEvento(
+                compraTarjetaRegaloId,
+                tarjetaRegaloId,
+                monto,
+                metodoPago,
+                DateTime.Now,
+                cortesia));
+
+        /// <summary>Anulación con saldo: el pasivo se convierte en obligación de devolución.</summary>
+        public static void EncolarTarjetaRegaloAnulada(TiendaContext context, int tarjetaRegaloId, decimal monto)
+            => Encolar(context, EventosTesoreria.TarjetaRegaloAnulada, new TarjetaRegaloAnuladaEvento(
+                tarjetaRegaloId,
+                monto,
+                DateTime.Now));
 
         private static void Encolar(TiendaContext context, string tipo, object payload)
         {

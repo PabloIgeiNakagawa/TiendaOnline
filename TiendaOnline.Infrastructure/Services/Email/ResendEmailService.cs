@@ -294,5 +294,57 @@ namespace TiendaOnline.Infrastructure.Services.Email
 
             await EnviarEmailAsync(destinoEmail, "Tu contraseña fue cambiada", cuerpoHtml);
         }
+
+        // El código es el valor de canje: viaja al destinatario, nunca en el asunto
+        // ni en logs. Cada tarjeta de la compra se lista por separado.
+        public async Task EnviarTarjetaRegaloAsync(
+            string destinoEmail,
+            string nombreDestinatario,
+            string[] codigos,
+            decimal monto,
+            DateTime? fechaVencimiento,
+            string? mensaje)
+        {
+            var nombreSitio = _appSettings.GetValue(AppSettingsKeys.NombreDelSitio) ?? "Tienda";
+            var siteUrl = _globalSettings.SiteUrl.TrimEnd('/');
+            var nombre = EmailTemplates.CodificarHtml(nombreDestinatario);
+
+            var codigosHtml = string.Join("", codigos.Select(codigo => $@"
+<div class=""destacado"">
+    <h2 style=""letter-spacing: 2px; margin: 0;"">{EmailTemplates.CodificarHtml(codigo)}</h2>
+</div>"));
+
+            var vencimientoHtml = fechaVencimiento.HasValue
+                ? $"<p>V&aacute;lida hasta el <strong>{fechaVencimiento.Value:dd/MM/yyyy}</strong>.</p>"
+                : "<p>Sin fecha de vencimiento.</p>";
+
+            var mensajeHtml = string.IsNullOrWhiteSpace(mensaje)
+                ? string.Empty
+                : $@"<div class=""note"">
+    <strong>Mensaje:</strong> {EmailTemplates.CodificarHtml(mensaje)}
+</div>";
+
+            var contenido = $@"
+<p>Hola {nombre},</p>
+<p>Recibiste {(codigos.Length == 1 ? "una tarjeta de regalo" : $"{codigos.Length} tarjetas de regalo")} de <strong>{EmailTemplates.CodificarHtml(nombreSitio)}</strong>.</p>
+<div class=""order-box"">
+    <div class=""row"">
+        <span>Monto por tarjeta:</span>
+        <strong class=""total"">${monto:N2}</strong>
+    </div>
+</div>
+{codigosHtml}
+{vencimientoHtml}
+{mensajeHtml}
+<p>Para usarla, ingres&aacute; el c&oacute;digo en el checkout, en el campo <strong>Tarjeta de regalo</strong>. Se puede aplicar al total del pedido, incluido el env&iacute;o.</p>
+<a href=""{siteUrl}/gift-card"" class=""btn"">Ver mis tarjetas</a>
+<div class=""note"">
+    Guard&aacute; este email: el c&oacute;digo es personal y no se puede recuperar si lo perd&eacute;s.
+</div>";
+
+            var cuerpoHtml = EmailTemplates.ArmarHtml("¡Tenés una tarjeta de regalo!", "#0d6efd", "#198754", nombreSitio, contenido);
+
+            await EnviarEmailAsync(destinoEmail, "Tu tarjeta de regalo", cuerpoHtml);
+        }
     }
 }

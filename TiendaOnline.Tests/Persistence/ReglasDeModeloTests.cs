@@ -150,6 +150,114 @@ namespace TiendaOnline.Tests.Persistence
             AssertConversionATexto(movimiento.FindProperty(nameof(MovimientoStock.Tipo))!);
         }
 
+        [Fact]
+        public void TarjetasRegalo_CodigoUnicoEstadosTextoYPrecisiones()
+        {
+            using var context = _db.CreateContext();
+
+            // El código es la llave pública de la tarjeta: no puede repetirse y
+            // mide 17 caracteres (TS-XXXX-XXXX-XXXX) con tope declarado de 19.
+            var tarjeta = context.Model.FindEntityType(typeof(TarjetaRegalo))!;
+            Assert.Equal("TarjetasRegalo", tarjeta.GetTableName());
+            Assert.Equal(19, tarjeta.FindProperty(nameof(TarjetaRegalo.Codigo))!.GetMaxLength());
+
+            var unico = Assert.Single(tarjeta.GetIndexes(), i => i.IsUnique);
+            Assert.Equal(new[] { nameof(TarjetaRegalo.Codigo) }, unico.Properties.Select(p => p.Name));
+
+            // Estados y origen legibles en la base (misma regla que Pedido).
+            AssertConversionATexto(tarjeta.FindProperty(nameof(TarjetaRegalo.Estado))!);
+            AssertConversionATexto(tarjeta.FindProperty(nameof(TarjetaRegalo.Origen))!);
+
+            // Dinero con dos decimales.
+            Assert.Equal(18, tarjeta.FindProperty(nameof(TarjetaRegalo.MontoInicial))!.GetPrecision());
+            Assert.Equal(18, tarjeta.FindProperty(nameof(TarjetaRegalo.Saldo))!.GetPrecision());
+
+            // El comprador y la compra son historia: borrar cualquiera de los dos
+            // no puede arrastrar la tarjeta emitida (Restrict en ambas FKs).
+            Assert.Equal(2, tarjeta.GetForeignKeys().Count());
+            Assert.All(tarjeta.GetForeignKeys(), fk => Assert.Equal(DeleteBehavior.Restrict, fk.DeleteBehavior));
+            Assert.All(tarjeta.GetForeignKeys(), fk => Assert.False(fk.IsRequired));
+        }
+
+        [Fact]
+        public void MontosTarjetaRegalo_MontoUnicoYPrecision()
+        {
+            using var context = _db.CreateContext();
+
+            // Catálogo de denominaciones: el admin no puede cargar el mismo monto
+            // dos veces (el select del checkout se duplicaría).
+            var monto = context.Model.FindEntityType(typeof(MontoTarjetaRegalo))!;
+            Assert.Equal("MontosTarjetaRegalo", monto.GetTableName());
+            Assert.Equal(18, monto.FindProperty(nameof(MontoTarjetaRegalo.Monto))!.GetPrecision());
+
+            var unico = Assert.Single(monto.GetIndexes(), i => i.IsUnique);
+            Assert.Equal(new[] { nameof(MontoTarjetaRegalo.Monto) }, unico.Properties.Select(p => p.Name));
+        }
+
+        [Fact]
+        public void ComprasTarjetaRegalo_EstadosTextoYFKRrestrict()
+        {
+            using var context = _db.CreateContext();
+
+            var compra = context.Model.FindEntityType(typeof(CompraTarjetaRegalo))!;
+            Assert.Equal("ComprasTarjetaRegalo", compra.GetTableName());
+
+            // Estado de la compra y método de pago como texto.
+            AssertConversionATexto(compra.FindProperty(nameof(CompraTarjetaRegalo.Estado))!);
+            AssertConversionATexto(compra.FindProperty(nameof(CompraTarjetaRegalo.MetodoPago))!);
+
+            Assert.Equal(18, compra.FindProperty(nameof(CompraTarjetaRegalo.MontoUnitario))!.GetPrecision());
+            Assert.Equal(18, compra.FindProperty(nameof(CompraTarjetaRegalo.Total))!.GetPrecision());
+
+            // La compra pertenece al usuario que la pagó: borrar la cuenta no
+            // puede llevarse el registro de dinero (Restrict).
+            var fk = Assert.Single(compra.GetForeignKeys());
+            Assert.Equal(typeof(Usuario), fk.PrincipalEntityType.ClrType);
+            Assert.True(fk.IsRequired);
+            Assert.Equal(DeleteBehavior.Restrict, fk.DeleteBehavior);
+        }
+
+        [Fact]
+        public void MovimientosTarjetaRegalo_FKRrestrictYSetNullDelPedido()
+        {
+            using var context = _db.CreateContext();
+
+            var movimiento = context.Model.FindEntityType(typeof(MovimientoTarjetaRegalo))!;
+            Assert.Equal("MovimientosTarjetaRegalo", movimiento.GetTableName());
+            AssertConversionATexto(movimiento.FindProperty(nameof(MovimientoTarjetaRegalo.Tipo))!);
+            Assert.Equal(18, movimiento.FindProperty(nameof(MovimientoTarjetaRegalo.Monto))!.GetPrecision());
+            Assert.Equal(18, movimiento.FindProperty(nameof(MovimientoTarjetaRegalo.SaldoResultante))!.GetPrecision());
+
+            // El historial es evidencia del saldo: la tarjeta no se borra con él.
+            var fkTarjeta = Assert.Single(movimiento.GetForeignKeys(),
+                f => f.PrincipalEntityType.ClrType == typeof(TarjetaRegalo));
+            Assert.True(fkTarjeta.IsRequired);
+            Assert.Equal(DeleteBehavior.Restrict, fkTarjeta.DeleteBehavior);
+
+            // El pedido es contexto opcional (emisión manual no tiene pedido):
+            // si el pedido desaparece, el movimiento queda huérfano pero vivo.
+            var fkPedido = Assert.Single(movimiento.GetForeignKeys(),
+                f => f.PrincipalEntityType.ClrType == typeof(Pedido));
+            Assert.False(fkPedido.IsRequired);
+            Assert.Equal(DeleteBehavior.SetNull, fkPedido.DeleteBehavior);
+        }
+
+        [Fact]
+        public void Pedido_TarjetaRegaloRestrictYPrecisionDelMontoAplicado()
+        {
+            using var context = _db.CreateContext();
+
+            // El pedido recuerda la tarjeta aplicada: no puede borrarse mientras
+            // la referencia exista (la reversión se apoya en ese snapshot).
+            var pedido = context.Model.FindEntityType(typeof(Pedido))!;
+            var fk = Assert.Single(pedido.GetForeignKeys(),
+                f => f.PrincipalEntityType.ClrType == typeof(TarjetaRegalo));
+            Assert.False(fk.IsRequired);
+            Assert.Equal(DeleteBehavior.Restrict, fk.DeleteBehavior);
+
+            Assert.Equal(18, pedido.FindProperty(nameof(Pedido.MontoConTarjetaRegalo))!.GetPrecision());
+        }
+
         private static void AssertConversionATexto(Microsoft.EntityFrameworkCore.Metadata.IReadOnlyProperty propiedad)
         {
             // La conversión se declara por tipo (HasConversion<string>): EF arma el

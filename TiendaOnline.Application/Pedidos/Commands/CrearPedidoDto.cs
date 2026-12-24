@@ -21,6 +21,9 @@ namespace TiendaOnline.Application.Pedidos.Commands
 
         public decimal CostoEnvio { get; set; }
 
+        /// <summary>Código de gift card a canjear (opcional, una por pedido). El monto lo calcula el server.</summary>
+        public string? CodigoTarjetaRegalo { get; set; }
+
         public List<CrearPedidoDetalleDto> Items { get; set; } = new();
     }
 
