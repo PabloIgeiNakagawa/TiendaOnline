@@ -186,6 +186,26 @@ namespace TiendaOnline.Tests.TestSupport
             return zona;
         }
 
+        public static AppSetting SeedAppSetting(
+            TiendaContext ctx,
+            string key,
+            string? value = null,
+            string group = "Envios")
+        {
+            var setting = new AppSetting
+            {
+                Key = key,
+                Value = value,
+                Group = group,
+                IsSensitive = false,
+                Description = "Setting de test",
+                Type = "number"
+            };
+            ctx.AppSettings.Add(setting);
+            ctx.SaveChanges();
+            return setting;
+        }
+
         public static Auditoria SeedAuditoria(
             TiendaContext ctx,
             Usuario? usuario = null,

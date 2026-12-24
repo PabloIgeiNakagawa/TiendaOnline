@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 using System.Security.Claims;
 using TiendaOnline.Application.Carritos;
 using TiendaOnline.Application.Direcciones;
@@ -50,11 +51,24 @@ namespace TiendaOnline.Features.Pedidos
         }
 
         // Cotización en vivo para el front: el POST nunca define el precio, esto es solo display.
+        // El subtotal llega como query solo para el aviso de envío gratis; el server re-cotiza
+        // con el subtotal real del carrito validado al finalizar la compra. Se parsea como
+        // string con formato invariant: con la cultura global es-AR, el binder de decimal
+        // leería "60000.5" como 600005 (el punto es separador de miles).
         [HttpGet("[action]")]
-        public async Task<IActionResult> CotizarEnvio([FromQuery] string provincia)
+        public async Task<IActionResult> CotizarEnvio([FromQuery] string provincia, [FromQuery] string? subtotal = null)
         {
-            var cotizacion = await _envioQueryService.CotizarEnvioAsync(provincia, HttpContext.RequestAborted);
-            return Ok(new { cotizacion.Costo, cotizacion.Permitida });
+            var subtotalNumerico = decimal.TryParse(subtotal?.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var monto)
+                ? monto
+                : 0m;
+            var cotizacion = await _envioQueryService.CotizarEnvioAsync(provincia, subtotalNumerico, HttpContext.RequestAborted);
+            return Ok(new
+            {
+                cotizacion.Costo,
+                cotizacion.Permitida,
+                cotizacion.EnvioGratis,
+                cotizacion.EnvioGratisDesde
+            });
         }
 
         // Validación en vivo del código de gift card: display para mostrar el
@@ -114,6 +128,7 @@ namespace TiendaOnline.Features.Pedidos
                 Items = MapearItems(items),
                 SubTotal = items.Sum(i => i.Precio * i.Cantidad),
                 CostoEnvio = 0, // display: el JS lo cotiza en vivo; el server re-cotiza al POST
+                EnvioGratisDesde = await _envioQueryService.ObtenerEnvioGratisDesdeAsync(),
                 MetodoPagoId = MetodoPago.MercadoPago // pre-seleccionado como en la vista
             };
 
@@ -188,7 +203,10 @@ namespace TiendaOnline.Features.Pedidos
             // Dirección de entrega: guardada → leída del usuario en la BD (ownership
             // server-side; el id del POST no es autorización); nueva → los datos del
             // form. El costo de envío NUNCA lo define el POST: se re-cotiza acá contra
-            // la zona y de este valor sale el Total del pedido que se cobra.
+            // la zona y el subtotal real (precios efectivos ya refrescados) y de este
+            // valor sale el Total del pedido que se cobra. Envío gratis por umbral
+            // también se decide acá: el front solo muestra el aviso.
+            var subtotalProductos = carritoItems.Sum(i => i.Precio * i.Cantidad);
             DireccionDeEntrega? entrega = null;
             decimal costoEnvio = 0;
             if (model.MetodoEntrega == MetodoEntrega.EnvioDomicilio)
@@ -205,7 +223,7 @@ namespace TiendaOnline.Features.Pedidos
                     return RedirectToAction(nameof(CheckOut));
                 }
 
-                var cotizacion = await _envioQueryService.CotizarEnvioAsync(entrega.Provincia, HttpContext.RequestAborted);
+                var cotizacion = await _envioQueryService.CotizarEnvioAsync(entrega.Provincia, subtotalProductos, HttpContext.RequestAborted);
                 if (!cotizacion.Permitida)
                 {
                     TempData.SetMensajeError($"No hacemos envíos a {entrega.Provincia}. Vuelve al checkout y elegí retiro en el local u otra dirección.");
@@ -409,6 +427,7 @@ namespace TiendaOnline.Features.Pedidos
             model.Items = MapearItems(carritoItems);
             model.SubTotal = carritoItems.Sum(i => i.Precio * i.Cantidad);
             model.CostoEnvio = 0; // display: sin re-cotización en el re-render
+            model.EnvioGratisDesde = await _envioQueryService.ObtenerEnvioGratisDesdeAsync();
 
             model.DireccionesGuardadas = MapearDireccionesGuardadas(
                 await _direccionService.ObtenerDireccionesAsync(ObtenerUsuarioId(), HttpContext.RequestAborted));

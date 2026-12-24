@@ -244,8 +244,11 @@
             </div>
 
             <div class="col-md-4">
-                @* data-subtotal alimenta el total en vivo del JS (subtotal server + envío cotizado). *@
-                <div class="bg-body-tertiary rounded-3 shadow-sm p-4 border" data-subtotal="@Model.SubTotal">
+                @* data-subtotal y data-envio-gratis-desde alimentan el total y el aviso en vivo del JS
+                   (siempre formato invariant: el JS no depende de la cultura del server). *@
+                <div class="bg-body-tertiary rounded-3 shadow-sm p-4 border"
+                     data-subtotal="@Model.SubTotal.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                     data-envio-gratis-desde="@Model.EnvioGratisDesde.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">
                     <h3 class="h5 fw-semibold pb-3 border-bottom">Resumen del pedido</h3>
                     <div class="card-body">
                         @foreach (var item in Model.Items)
@@ -292,6 +295,7 @@
                             <span>Envío</span>
                             <strong id="textoEnvio">A calcular</strong>
                         </div>
+                        <div id="avisoEnvioGratis" class="small mt-1 fw-semibold d-none" aria-live="polite"></div>
                         <div class="d-flex justify-content-between mt-2 d-none" id="filaTarjetaRegalo">
                             <span>Tarjeta de regalo</span>
                             <strong id="textoTarjetaRegalo" class="text-success">-$0</strong>

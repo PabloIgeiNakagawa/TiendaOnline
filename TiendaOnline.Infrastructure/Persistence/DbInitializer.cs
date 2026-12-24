@@ -46,7 +46,8 @@ namespace TiendaOnline.Infrastructure.Persistence
                 new AppSetting { Key = AppSettingsKeys.EmpresaIngresosBrutos, Group = "Empresa", IsSensitive = false, Description = "Número de Ingresos Brutos.", Type = "text", LastModified = null },
                 new AppSetting { Key = AppSettingsKeys.EmpresaInicioActividades, Group = "Empresa", IsSensitive = false, Description = "Fecha de inicio de actividades.", Type = "text", LastModified = null },
 
-                new AppSetting { Key = AppSettingsKeys.TarjetasRegaloDiasVigencia, Group = "TarjetasRegalo", IsSensitive = false, Description = "Días de vigencia de las tarjetas de regalo desde su emisión (0 = sin vencimiento).", Type = "number", LastModified = null }
+                new AppSetting { Key = AppSettingsKeys.TarjetasRegaloDiasVigencia, Group = "TarjetasRegalo", IsSensitive = false, Description = "Días de vigencia de las tarjetas de regalo desde su emisión (0 = sin vencimiento).", Type = "number", LastModified = null },
+                new AppSetting { Key = AppSettingsKeys.EnviosEnvioGratisDesde, Group = "Envios", IsSensitive = false, Description = "Subtotal mínimo de productos para envío gratis a domicilio (0 = deshabilitado).", Type = "number", Value = "0", LastModified = null }
             };
 
             foreach (var setting in defaultSettings)

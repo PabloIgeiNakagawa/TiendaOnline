@@ -12,6 +12,11 @@ namespace TiendaOnline.Features.Pedidos
         public decimal CostoEnvio { get; set; }
         public decimal Total => SubTotal + CostoEnvio;
 
+        // Umbral de subtotal para envío gratis a domicilio (0 = deshabilitado). Solo
+        // display para el aviso en vivo: el descuento real lo recalcula el server al
+        // crear el pedido con el carrito validado.
+        public decimal EnvioGratisDesde { get; set; }
+
         // Lógica de Entrega
         // El guard server-side real es la exigencia de dirección cuando la entrega
         // es envío a domicilio (FinalizarCompra); [Required] sobre un enum no

@@ -7,5 +7,8 @@ namespace TiendaOnline.Application.Envios
     public interface IEnvioCommandService
     {
         Task GuardarZonaAsync(int zonaEnvioId, decimal costo, bool activa, CancellationToken ct = default);
+
+        /// <summary>Guarda el umbral de subtotal para envío gratis a domicilio; 0 = deshabilitado. Nunca negativo.</summary>
+        Task GuardarEnvioGratisDesdeAsync(decimal monto, CancellationToken ct = default);
     }
 }

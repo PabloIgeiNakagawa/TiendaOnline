@@ -6,8 +6,10 @@
     const infoRetiro = document.getElementById('infoRetiro');
     const textoEnvio = document.getElementById('textoEnvio');
     const textoTotal = document.getElementById('textoTotal');
+    const avisoEnvioGratis = document.getElementById('avisoEnvioGratis');
     const panelResumen = document.querySelector('[data-subtotal]');
     const subtotal = panelResumen ? parseFloat(panelResumen.dataset.subtotal) || 0 : 0;
+    const envioGratisDesde = panelResumen ? parseFloat(panelResumen.dataset.envioGratisDesde) || 0 : 0;
 
     // --- TARJETA DE REGALO (validación en vivo, el server re-valida al crear el pedido) ---
     const inputTarjeta = document.getElementById('CodigoTarjetaRegalo');
@@ -68,6 +70,31 @@
     // --- 2. TOTAL Y ENVÍO EN VIVO ---
     function formatearMonto(monto) {
         return "$" + Math.max(0, monto).toLocaleString("es-AR", { maximumFractionDigits: 0 });
+    }
+
+    function mostrarAvisoEnvioGratis(texto, esGratis) {
+        if (!avisoEnvioGratis) return;
+        avisoEnvioGratis.textContent = texto;
+        avisoEnvioGratis.className = "small mt-1 fw-semibold " + (esGratis ? "text-success" : "text-muted");
+    }
+
+    function ocultarAvisoEnvioGratis() {
+        if (!avisoEnvioGratis) return;
+        avisoEnvioGratis.textContent = "";
+        avisoEnvioGratis.className = "small mt-1 fw-semibold d-none";
+    }
+
+    // Hint mientras el envío a domicilio todavía no tiene provincia (el costo lo cotiza el server).
+    function mostrarAvisoEnvioGratisSinProvincia() {
+        if (envioGratisDesde <= 0) {
+            ocultarAvisoEnvioGratis();
+            return;
+        }
+        if (subtotal >= envioGratisDesde) {
+            mostrarAvisoEnvioGratis("Tu compra tiene envío gratis.", true);
+        } else {
+            mostrarAvisoEnvioGratis(`Envío gratis en compras desde ${formatearMonto(envioGratisDesde)}.`, false);
+        }
     }
 
     function renderTotal() {
@@ -153,13 +180,14 @@
             seccionDir.classList.remove('d-none');
             infoRetiro?.classList.add('d-none');
 
-            // El costo lo cota el server contra la tabla de zonas: en vivo según la provincia.
+            // El costo lo cotiza el server contra la tabla de zonas: en vivo según la provincia.
             const guardadaSeleccionada = selectDireccionGuardada?.selectedOptions[0];
             if (guardadaSeleccionada?.dataset.provincia) {
                 cotizarEnvio(guardadaSeleccionada.dataset.provincia);
             } else {
                 textoEnvio.innerText = "Elegí una provincia";
                 setTotal(null);
+                mostrarAvisoEnvioGratisSinProvincia();
             }
 
             if ($provincia && $provincia.options.length <= 1) {
@@ -169,12 +197,14 @@
             seccionDir.classList.add('d-none');
             infoRetiro?.classList.remove('d-none');
             textoEnvio.innerText = "Sin costo";
+            ocultarAvisoEnvioGratis();
             setTotal(0);
         } else {
             // Sin entrega elegida todavía
             seccionDir.classList.add('d-none');
             infoRetiro?.classList.add('d-none');
             textoEnvio.innerText = "A calcular";
+            ocultarAvisoEnvioGratis();
             setTotal(null);
         }
         validarEstadoBotones();
@@ -185,20 +215,32 @@
         if (!textoEnvio) return;
         textoEnvio.innerText = "Calculando...";
         try {
-            const response = await fetch(`/Checkout/CotizarEnvio?provincia=${encodeURIComponent(provincia)}`);
+            const response = await fetch(
+                `/Checkout/CotizarEnvio?provincia=${encodeURIComponent(provincia)}&subtotal=${encodeURIComponent(subtotal)}`);
             if (!response.ok) throw new Error("Error en servidor");
 
             const data = await response.json();
             if (data.permitida) {
-                textoEnvio.innerText = "$" + data.costo.toLocaleString("es-AR", { maximumFractionDigits: 0 });
+                textoEnvio.innerText = data.costo === 0 ? "Gratis" : formatearMonto(data.costo);
                 setTotal(data.costo);
+
+                if (data.envioGratis) {
+                    mostrarAvisoEnvioGratis("¡Envío gratis aplicado!", true);
+                } else if (data.envioGratisDesde > 0 && subtotal < data.envioGratisDesde) {
+                    const faltante = Math.ceil(data.envioGratisDesde - subtotal);
+                    mostrarAvisoEnvioGratis(`Te faltan ${formatearMonto(faltante)} para tener envío gratis.`, false);
+                } else {
+                    ocultarAvisoEnvioGratis();
+                }
             } else {
                 textoEnvio.innerText = "No llegamos a esta zona"; // Zona deshabilitada en el panel de envíos
+                ocultarAvisoEnvioGratis();
                 setTotal(null);
             }
         } catch (error) {
             console.error("Error al cotizar envío:", error);
             textoEnvio.innerText = "A calcular";
+            ocultarAvisoEnvioGratis();
             setTotal(null);
         }
     }
@@ -214,6 +256,11 @@
                 }
             } else {
                 bloqueNuevaDireccion.classList.remove('d-none');
+                if (radioEnvio && radioEnvio.checked) {
+                    textoEnvio.innerText = "Elegí una provincia";
+                    setTotal(null);
+                    mostrarAvisoEnvioGratisSinProvincia();
+                }
             }
             validarEstadoBotones();
         });
@@ -247,7 +294,13 @@
             if (!$localidad) return;
 
             if (radioEnvio && radioEnvio.checked) {
-                cotizarEnvio(valorElegido);
+                if (valorElegido) {
+                    cotizarEnvio(valorElegido);
+                } else {
+                    textoEnvio.innerText = "Elegí una provincia";
+                    setTotal(null);
+                    mostrarAvisoEnvioGratisSinProvincia();
+                }
             }
 
             $localidad.innerHTML = '<option value="">Cargando localidades...</option>';

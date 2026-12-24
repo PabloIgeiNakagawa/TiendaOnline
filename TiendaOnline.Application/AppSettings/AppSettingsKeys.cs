@@ -60,5 +60,8 @@ namespace TiendaOnline.Application.AppSettings
 
         // Tarjetas de regalo: días de vigencia desde la emisión (0 = sin vencimiento).
         public const string TarjetasRegaloDiasVigencia = "TarjetasRegalo:DiasVigencia";
+
+        // Envíos: subtotal mínimo de productos para envío gratis a domicilio (0 = deshabilitado).
+        public const string EnviosEnvioGratisDesde = "Envios:EnvioGratisDesde";
     }
 }

@@ -105,11 +105,24 @@ namespace TiendaOnline.Tests.TestSupport
             return new AuditoriaWriter(ctx, session.Object);
         }
 
-        public static Infrastructure.Services.Envios.EnvioQueryService EnvioQuery(TiendaContext ctx)
-            => new(ctx, NullLogger<Infrastructure.Services.Envios.EnvioQueryService>.Instance);
+        public static Infrastructure.Services.Envios.EnvioQueryService EnvioQuery(
+            TiendaContext ctx,
+            IAppSettingsService? settings = null)
+            => new(ctx, settings ?? SettingsPorDefecto(), NullLogger<Infrastructure.Services.Envios.EnvioQueryService>.Instance);
 
-        public static Infrastructure.Services.Envios.EnvioCommandService EnvioCommand(TiendaContext ctx)
-            => new(ctx, NullLogger<Infrastructure.Services.Envios.EnvioCommandService>.Instance);
+        public static Infrastructure.Services.Envios.EnvioCommandService EnvioCommand(
+            TiendaContext ctx,
+            IAppSettingsService? settings = null)
+            => new(ctx, settings ?? SettingsPorDefecto(), NullLogger<Infrastructure.Services.Envios.EnvioCommandService>.Instance);
+
+        /// <summary>AppSettings mockeado: GetValue devuelve siempre el default pedido.</summary>
+        private static IAppSettingsService SettingsPorDefecto()
+        {
+            var mock = new Mock<IAppSettingsService>();
+            mock.Setup(x => x.GetValue(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns((string _, string porDefecto) => porDefecto);
+            return mock.Object;
+        }
 
         public static Infrastructure.Services.Productos.ProductoCommandService ProductoCommand(
             TiendaContext ctx,

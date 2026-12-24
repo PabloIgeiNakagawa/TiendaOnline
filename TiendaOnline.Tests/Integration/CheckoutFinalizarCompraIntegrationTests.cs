@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using TiendaOnline.Application.AppSettings;
 using TiendaOnline.Application.Carritos;
 using TiendaOnline.Application.Common;
 using TiendaOnline.Application.Payment;
@@ -255,6 +256,131 @@ namespace TiendaOnline.Tests.Integration
             var totalDirecciones = _app.WithDb(ctx => ctx.Direcciones.AsNoTracking()
                 .Count(d => d.UsuarioId == usuario.UsuarioId));
             Assert.Equal(1, totalDirecciones);
+        }
+
+        [Fact]
+        public async Task FinalizarCompra_EnvioDomicilio_SubtotalAlcanzaUmbral_CostoEnvioCero()
+        {
+            // El subtotal de productos (precios efectivos del carrito validado) alcanza
+            // el umbral configurado: el envío a domicilio se recotiza a $0 aunque el POST
+            // intente envenenar el costo y aunque la zona tenga tarifa.
+            _app.ResetMocks();
+            _app.Settings.Setup(x => x.GetValue(AppSettingsKeys.EnviosEnvioGratisDesde, It.IsAny<string>()))
+                .Returns("50000");
+            var usuario = _app.WithDb(ctx => TestDatabase.SeedUsuario(ctx, "checkout-envio-gratis@test.local"));
+            var direccionId = _app.WithDb(ctx => SembrarDireccion(ctx, usuario.UsuarioId, provincia: "Córdoba").DireccionId);
+            SetupCarritoValido(productoId: 7, precio: 25000m, cantidad: 2); // subtotal 50000
+            SetupCrearPedido(pedidoIdDevuelto: 102);
+
+            var client = _app.CreateClientAs(usuario.UsuarioId);
+            var paginaCheckout = await client.GetAsync("/Checkout/CheckOut");
+            Assert.Equal(HttpStatusCode.OK, paginaCheckout.StatusCode);
+            var htmlCheckout = await paginaCheckout.Content.ReadAsStringAsync();
+            Assert.Contains("data-envio-gratis-desde=\"50000\"", htmlCheckout);
+            var token = ExtraerTokenAntiforgery(htmlCheckout);
+
+            var form = FormBase(token, "1", "2"); // EnvioDomicilio, Transferencia
+            form["DireccionSeleccionadaId"] = direccionId.ToString();
+            form["CostoEnvio"] = "999"; // envenenado: el server recotiza contra la zona y el umbral
+
+            var response = await client.PostAsync("/Checkout/FinalizarCompra", new FormUrlEncodedContent(form));
+
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+            Assert.StartsWith("/Pedidos/Instrucciones", response.Headers.Location?.ToString() ?? string.Empty);
+            Assert.NotNull(_dtoCapturado);
+            Assert.True(_dtoCapturado.EsEnvioADomicilio);
+            Assert.Equal(0m, _dtoCapturado.CostoEnvio);
+            Assert.Equal("Córdoba", _dtoCapturado.EnvioProvincia);
+        }
+
+        [Fact]
+        public async Task FinalizarCompra_EnvioDomicilio_SubtotalMenorAlUmbral_CobraLaZona()
+        {
+            _app.ResetMocks();
+            _app.Settings.Setup(x => x.GetValue(AppSettingsKeys.EnviosEnvioGratisDesde, It.IsAny<string>()))
+                .Returns("50000");
+            var usuario = _app.WithDb(ctx => TestDatabase.SeedUsuario(ctx, "checkout-envio-sin-gratis@test.local"));
+            var costoMisiones = _app.WithDb(ctx =>
+                ctx.ZonasEnvio.AsNoTracking().Single(z => z.Provincia == "Misiones").Costo);
+            SetupCarritoValido(productoId: 7, precio: 100m, cantidad: 2); // subtotal 200 < umbral
+            SetupCrearPedido(pedidoIdDevuelto: 103);
+
+            var client = _app.CreateClientAs(usuario.UsuarioId);
+            var token = await IrAlCheckoutYTomarTokenAsync(client);
+
+            var form = FormBase(token, "1", "2");
+            form["NuevaDireccion.Etiqueta"] = "Casa";
+            form["NuevaDireccion.Provincia"] = "Misiones";
+            form["NuevaDireccion.Localidad"] = "Posadas";
+            form["NuevaDireccion.CodigoPostal"] = "3300";
+            form["NuevaDireccion.Calle"] = "Av. Siempre Viva";
+            form["NuevaDireccion.Numero"] = "742";
+
+            var response = await client.PostAsync("/Checkout/FinalizarCompra", new FormUrlEncodedContent(form));
+
+            Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+            Assert.NotNull(_dtoCapturado);
+            Assert.True(_dtoCapturado.EsEnvioADomicilio);
+            Assert.Equal(costoMisiones, _dtoCapturado.CostoEnvio);
+        }
+
+        [Fact]
+        public async Task CotizarEnvio_ConUmbral_DevuelveGratisSegunSubtotalYJsonCompleto()
+        {
+            _app.ResetMocks();
+            _app.Settings.Setup(x => x.GetValue(AppSettingsKeys.EnviosEnvioGratisDesde, It.IsAny<string>()))
+                .Returns("50000");
+            var costoCordoba = _app.WithDb(ctx =>
+                ctx.ZonasEnvio.AsNoTracking().Single(z => z.Provincia == "Córdoba").Costo);
+            var client = _app.CreateAnonymousClient();
+
+            var conGratis = await client.GetAsync("/Checkout/CotizarEnvio?provincia=C%C3%B3rdoba&subtotal=50000");
+            Assert.Equal(HttpStatusCode.OK, conGratis.StatusCode);
+            using (var doc = JsonDocument.Parse(await conGratis.Content.ReadAsStringAsync()))
+            {
+                var raiz = doc.RootElement;
+                Assert.Equal(0m, raiz.GetProperty("costo").GetDecimal());
+                Assert.True(raiz.GetProperty("permitida").GetBoolean());
+                Assert.True(raiz.GetProperty("envioGratis").GetBoolean());
+                Assert.Equal(50000m, raiz.GetProperty("envioGratisDesde").GetDecimal());
+            }
+
+            var sinGratis = await client.GetAsync("/Checkout/CotizarEnvio?provincia=C%C3%B3rdoba&subtotal=100");
+            Assert.Equal(HttpStatusCode.OK, sinGratis.StatusCode);
+            using (var doc = JsonDocument.Parse(await sinGratis.Content.ReadAsStringAsync()))
+            {
+                var raiz = doc.RootElement;
+                Assert.Equal(costoCordoba, raiz.GetProperty("costo").GetDecimal());
+                Assert.True(raiz.GetProperty("permitida").GetBoolean());
+                Assert.False(raiz.GetProperty("envioGratis").GetBoolean());
+                Assert.Equal(50000m, raiz.GetProperty("envioGratisDesde").GetDecimal());
+            }
+        }
+
+        [Fact]
+        public async Task CotizarEnvio_SubtotalDecimal_SeLeeConFormatoInvariant()
+        {
+            // Con la cultura global es-AR el binder de decimal leería "60000.4" como
+            // 600004 y marcaría envío gratis de más: el subtotal viaja como string
+            // invariant y se parsea así.
+            _app.ResetMocks();
+            _app.Settings.Setup(x => x.GetValue(AppSettingsKeys.EnviosEnvioGratisDesde, It.IsAny<string>()))
+                .Returns("60000.5");
+            var client = _app.CreateAnonymousClient();
+
+            var debajo = await client.GetAsync("/Checkout/CotizarEnvio?provincia=C%C3%B3rdoba&subtotal=60000.4");
+            using (var doc = JsonDocument.Parse(await debajo.Content.ReadAsStringAsync()))
+            {
+                Assert.False(doc.RootElement.GetProperty("envioGratis").GetBoolean());
+                Assert.Equal(60000.5m, doc.RootElement.GetProperty("envioGratisDesde").GetDecimal());
+            }
+
+            var justo = await client.GetAsync("/Checkout/CotizarEnvio?provincia=C%C3%B3rdoba&subtotal=60000.5");
+            using (var doc = JsonDocument.Parse(await justo.Content.ReadAsStringAsync()))
+            {
+                Assert.True(doc.RootElement.GetProperty("envioGratis").GetBoolean());
+                Assert.Equal(0m, doc.RootElement.GetProperty("costo").GetDecimal());
+            }
         }
 
         [Fact]
