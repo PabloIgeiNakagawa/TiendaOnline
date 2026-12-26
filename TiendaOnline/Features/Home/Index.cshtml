@@ -1,5 +1,6 @@
 ﻿@using System.Globalization
 @using TiendaOnline.Application.Envios
+@model TiendaOnline.Features.Home.HomeViewModel
 @{
     ViewData[ViewDataKeys.Title] = "Inicio";
 
@@ -10,395 +11,246 @@
         : null;
     var envioGratisCopy = umbralTexto != null
         ? $"Envío gratis en compras desde ${umbralTexto}"
-        : "Envíos a todo el país.";
+        : "Envíos a todo el país";
 
     var whatsappTexto = AppSettings.GetValue(AppSettingsKeys.TiendaWhatsapp) ?? "";
     var whatsappDigits = new string(whatsappTexto.Where(char.IsDigit).ToArray());
+
+    string FormatearMonto(decimal monto) => monto.ToString(monto % 1m == 0m ? "N0" : "N2", cultura);
 }
-@section Styles{
-    <style>
-        .hover-card {
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
 
-            .hover-card:hover {
-                transform: translateY(-5px);
-                box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
-            }
+<div class="py-3 py-lg-4">
 
-        .carousel-full-width {
-            width: 100vw;
-            position: relative;
-            left: 50%;
-            right: 50%;
-            margin-left: -50vw;
-            margin-right: -50vw;
-        }
+    <section class="pb-4 pb-lg-5" aria-labelledby="home-titulo">
+        <div class="row align-items-center justify-content-center g-4 g-lg-5">
+            <div class="col-12 col-lg-7">
+                <p class="small fw-bold text-uppercase text-primary mb-2">Componentes de PC</p>
+                <h1 class="display-4 fw-bold text-body-emphasis lh-1 mb-3" id="home-titulo">Componentes para armar o actualizar tu PC.</h1>
+                <p class="lead text-body-secondary mb-4">
+                    Elegí las piezas para armar tu PC o actualizar la que ya tenés.
+                    Revisá precios, stock y características antes de comprar.
+                </p>
 
-        body {
-            overflow-x: hidden;
-            width: 100%;
-        }
-    </style>
-}
-<!-- Hero Section con Carousel -->
-<section id="heroCarousel" class="carousel slide carousel-fade carousel-full-width" data-bs-ride="carousel">
-    <div class="carousel-indicators">
-        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="0" class="active"></button>
-        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="1"></button>
-        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="2"></button>
-    </div>
+                <form asp-controller="Productos" asp-action="Index" method="get" class="mb-3" role="search">
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                        <label for="home-busqueda" class="visually-hidden">Buscar productos</label>
+                        <input id="home-busqueda" type="search" name="busqueda" class="form-control"
+                               placeholder="Buscar un producto, marca o modelo" autocomplete="off" />
+                        <button type="submit" class="btn btn-primary">Buscar</button>
+                    </div>
+                </form>
 
-    <div class="carousel-inner">
-        <!-- Slide 1: PC Gaming -->
-        <div class="carousel-item active" style="height: 650px;">
-            <div class="position-relative overflow-hidden h-100" style="background: linear-gradient(135deg, #3b0764 0%, #6d28d9 55%, #8b5cf6 100%);">
-                <div class="container position-relative h-100 d-flex align-items-center">
-                    <div class="row align-items-center w-100 mx-0">
-                        <div class="col-lg-6 text-white">
-                            <span class="badge bg-white text-brand-strong mb-3 px-3 py-2 fs-6">
-                                <i class="bi bi-lightning-fill me-1"></i>Nuevos lanzamientos
-                            </span>
-                            <h1 class="display-3 fw-bold mb-4">
-                                Arma tu PC Gaming<br />
-                                <span class="text-brand-accent">de ensueño</span>
-                            </h1>
-                            <p class="lead mb-4 fs-5 opacity-90">
-                                Los mejores componentes para gaming, streaming y creación de contenido. @envioGratisCopy
-                            </p>
-                            <div class="d-flex gap-3 flex-wrap mb-4">
-                                <a asp-controller="Productos" asp-action="Index" class="btn btn-light text-brand-strong fw-semibold btn-lg px-4 shadow-lg">
-                                    <i class="bi bi-cart-fill me-2"></i>Explorar Productos
-                                </a>
-                                <a asp-controller="Productos" asp-action="Index" class="btn btn-outline-light btn-lg px-4">
-                                    Ver Catálogo
-                                </a>
-                            </div>
-                            <div class="row mt-4 pt-3 border-top border-white border-opacity-25">
-                                <div class="col-4">
-                                    <h3 class="fw-bold mb-1">500+</h3>
-                                    <small class="opacity-75">Productos</small>
-                                </div>
-                                <div class="col-4">
-                                    <h3 class="fw-bold mb-1">50+</h3>
-                                    <small class="opacity-75">Marcas</small>
-                                </div>
-                                <div class="col-4">
-                                    <h3 class="fw-bold mb-1">10K+</h3>
-                                    <small class="opacity-75">Clientes</small>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-6 d-none d-lg-block text-center">
-                            <img src="~/img/home/pc.webp" alt="PC Gaming" class="img-fluid" style="max-height: 500px; filter: drop-shadow(0 20px 40px rgba(0,0,0,0.4));">
-                        </div>
+                <a asp-controller="Productos" asp-action="Index"
+                   class="link-primary link-offset-2 link-underline-opacity-0 link-underline-opacity-75-hover fw-semibold">
+                    Ver catálogo completo
+                    <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                </a>
+
+                <p class="d-flex flex-wrap align-items-center gap-2 border-top text-body-secondary small mt-4 pt-3 mb-0">
+                    <i class="bi bi-truck text-primary" aria-hidden="true"></i>
+                    <span>@envioGratisCopy</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Retiro en local</span>
+                </p>
+            </div>
+
+            <div class="col-10 col-sm-8 col-md-6 col-lg-5">
+                <div class="bg-black rounded-4 shadow-sm p-3 p-lg-4">
+                    <div class="ratio ratio-1x1">
+                        <img src="~/img/home/pc.webp" alt="PC de escritorio armada con iluminación RGB"
+                             class="object-fit-contain" loading="eager" fetchpriority="high" />
                     </div>
                 </div>
             </div>
         </div>
+    </section>
 
-        <!-- Slide 2: RTX 4090 -->
-        <div class="carousel-item" style="height: 650px;">
-            <div class="position-relative overflow-hidden h-100" style="background: linear-gradient(135deg, #09080d 0%, #1a1030 45%, #2e1065 100%);">
-                <div class="container position-relative h-100 d-flex align-items-center">
-                    <div class="row align-items-center w-100">
-                        <div class="col-lg-6 order-lg-2 text-white">
-                            <span class="badge bg-white text-brand-strong mb-3 px-3 py-2 fs-6">
-                                <i class="bi bi-star-fill me-1"></i>Lo más potente
-                            </span>
-                            <h1 class="display-3 fw-bold mb-4">
-                                Gráficas RTX 40 Series
-                            </h1>
-                            <p class="lead mb-4 fs-5 opacity-90">
-                                La última generación de NVIDIA con Ray Tracing y DLSS 3. Experimenta gráficos como nunca antes.
-                            </p>
-                            <div class="d-flex gap-3 flex-wrap mb-4">
-                                <a asp-controller="Productos" asp-action="Index" class="btn btn-light text-brand-strong fw-semibold btn-lg px-4 shadow-lg">
-                                    <i class="bi bi-gpu-card me-2"></i>Ver GPUs
-                                </a>
-                                <a asp-controller="Productos" asp-action="Index" class="btn btn-outline-light btn-lg px-4">
-                                    Ver Catálogo
-                                </a>
-                            </div>
-                            <div class="alert alert-light mb-0">
-                                <i class="bi bi-info-circle-fill text-primary me-2"></i>
-                                <strong>12 cuotas sin interés</strong> disponibles
-                            </div>
-                        </div>
-                        <div class="col-lg-6 order-lg-1 d-none d-lg-block text-center">
-                            <img src="~/img/home/rtx-4090.webp" alt="RTX 4090" class="img-fluid" style="max-height: 450px; filter: drop-shadow(0 20px 40px rgba(0,0,0,0.4));">
-                        </div>
-                    </div>
-                </div>
+    @if (Model.Categorias.Any())
+    {
+        <section class="border-top pt-4 pt-lg-5 pb-4 pb-lg-5" aria-labelledby="home-categorias-titulo">
+            <div class="d-flex align-items-baseline justify-content-between gap-3 mb-4">
+                <h2 class="h2 fw-bold text-body-emphasis mb-0" id="home-categorias-titulo">Categorías</h2>
             </div>
-        </div>
 
-        <!-- Slide 3: Periféricos Gaming -->
-        <div class="carousel-item" style="height: 650px;">
-            <div class="position-relative overflow-hidden h-100" style="background: linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #a78bfa 100%);">
-                <div class="container position-relative h-100 d-flex align-items-center">
-                    <div class="row align-items-center w-100">
-                        <div class="col-lg-6 text-white">
-                            <span class="badge bg-white text-brand-strong mb-3 px-3 py-2 fs-6">
-                                <i class="bi bi-controller me-1"></i>Gaming Setup
-                            </span>
-                            <h1 class="display-3 fw-bold mb-4">
-                                Periféricos<br />
-                                <span class="text-brand-accent">Gaming Premium</span>
-                            </h1>
-                            <p class="lead mb-4 fs-5 opacity-90">
-                                Completa tu setup con teclados mecánicos, mouse de alta precisión, auriculares 7.1 y monitores gaming de última generación.
-                            </p>
-                            <div class="d-flex gap-3 flex-wrap mb-4">
-                                <a asp-controller="Productos" asp-action="Index" class="btn btn-light text-brand-strong fw-semibold btn-lg px-4 shadow-lg">
-                                    <i class="bi bi-mouse me-2"></i>Ver Periféricos
-                                </a>
-                                <a asp-controller="Productos" asp-action="Index" class="btn btn-outline-light btn-lg px-4">
-                                    Ver Catálogo
-                                </a>
-                            </div>
-                            <div class="row mt-4 pt-3 border-top border-white border-opacity-25">
-                                <div class="col-md-6 mb-3 mb-md-0">
-                                    <i class="bi bi-lightning-charge-fill fs-4 text-brand-accent"></i>
-                                    <p class="mb-0 mt-2">
-                                        <strong>RGB Personalizable</strong><br />
-                                        <small class="opacity-75">Iluminación sincronizada</small>
-                                    </p>
-                                </div>
-                                <div class="col-md-6">
-                                    <i class="bi bi-speedometer2 fs-4 text-brand-accent"></i>
-                                    <p class="mb-0 mt-2">
-                                        <strong>Alta performance</strong><br />
-                                        <small class="opacity-75">0ms de latencia</small>
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-6 d-none d-lg-block text-center">
-                            <div class="row g-3">
-                                <div class="col-6">
-                                    <div class="bg-white bg-opacity-10 rounded-4 p-4 text-white">
-                                        <i class="bi bi-keyboard-fill display-4 mb-3"></i>
-                                        <h6 class="fw-bold">Teclados</h6>
-                                        <p class="small opacity-75 mb-0">Mecánicos RGB</p>
-                                    </div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="bg-white bg-opacity-10 rounded-4 p-4 text-white">
-                                        <i class="bi bi-mouse-fill display-4 mb-3"></i>
-                                        <h6 class="fw-bold">Mouse</h6>
-                                        <p class="small opacity-75 mb-0">Alta precisión</p>
-                                    </div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="bg-white bg-opacity-10 rounded-4 p-4 text-white">
-                                        <i class="bi bi-headset display-4 mb-3"></i>
-                                        <h6 class="fw-bold">Auriculares</h6>
-                                        <p class="small opacity-75 mb-0">Sonido 7.1</p>
-                                    </div>
-                                </div>
-                                <div class="col-6">
-                                    <div class="bg-white bg-opacity-10 rounded-4 p-4 text-white">
-                                        <i class="bi bi-display display-4 mb-3"></i>
-                                        <h6 class="fw-bold">Monitores</h6>
-                                        <p class="small opacity-75 mb-0">144Hz+</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Controles del carousel -->
-    <button class="carousel-control-prev" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev">
-        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-        <span class="visually-hidden">Anterior</span>
-    </button>
-    <button class="carousel-control-next" type="button" data-bs-target="#heroCarousel" data-bs-slide="next">
-        <span class="carousel-control-next-icon" aria-hidden="true"></span>
-        <span class="visually-hidden">Siguiente</span>
-    </button>
-</section>
-
-<!-- Características destacadas -->
-<section class="py-5 bg-body-tertiary mt-5">
-    <div class="container">
-        <div class="row g-4">
-            <div class="col-md-3 col-6">
-                <div class="text-center">
-                    <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 70px; height: 70px;">
-                        <i class="bi bi-truck fs-2 text-primary"></i>
-                    </div>
-                    @if (umbralTexto != null)
+            <div class="row row-cols-2 row-cols-lg-4 g-2 g-md-3">
+                @foreach (var categoria in Model.Categorias)
+                {
+                    var subs = categoria.Subcategorias?.Take(3).Select(s => s.Nombre).ToList() ?? new List<string>();
+                    var totalSubs = categoria.Subcategorias?.Count ?? 0;
+                    var subcopy = string.Join(" · ", subs);
+                    if (totalSubs > subs.Count)
                     {
-                        <h6 class="fw-bold mb-1">Envío Gratis</h6>
-                        <small class="text-body-secondary">Compras desde $@umbralTexto</small>
+                        subcopy += $" · +{totalSubs - subs.Count}";
+                    }
+
+                    <div class="col">
+                        <a asp-controller="Productos" asp-action="Index" asp-route-categoriaId="@categoria.CategoriaId"
+                           class="card h-100 text-decoration-none text-body">
+                            <div class="card-body d-flex flex-column justify-content-between">
+                                <div>
+                                    <h3 class="h6 fw-semibold mb-1">@categoria.Nombre</h3>
+                                    @if (!string.IsNullOrEmpty(subcopy))
+                                    {
+                                        <p class="small text-body-secondary mb-0">@subcopy</p>
+                                    }
+                                </div>
+                                <i class="bi bi-arrow-up-right text-body-secondary mt-3" aria-hidden="true"></i>
+                            </div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    @if (Model.Productos.Any())
+    {
+        <section class="border-top pt-4 pt-lg-5 pb-4 pb-lg-5" aria-labelledby="home-productos-titulo">
+            <div class="d-flex align-items-baseline justify-content-between gap-3 mb-4">
+                <h2 class="h2 fw-bold text-body-emphasis mb-0" id="home-productos-titulo">Productos</h2>
+                <a asp-controller="Productos" asp-action="Index"
+                   class="link-primary link-offset-2 link-underline-opacity-0 link-underline-opacity-75-hover fw-semibold small text-nowrap">
+                    Ver todos
+                    <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                </a>
+            </div>
+
+            <div class="row row-cols-2 row-cols-lg-4 g-2 g-md-3 g-lg-4">
+                @foreach (var producto in Model.Productos)
+                {
+                    var enOferta = producto.PrecioOferta.HasValue;
+                    var precio = producto.PrecioOferta ?? producto.Precio;
+                    var descuento = enOferta && producto.Precio > 0
+                        ? Math.Round(100m - (producto.PrecioOferta!.Value / producto.Precio) * 100m, 0, MidpointRounding.AwayFromZero)
+                        : -1m;
+                    var agotado = producto.Stock <= 0;
+
+                    <div class="col">
+                        <article class="card h-100 overflow-hidden">
+                            <a asp-controller="Productos" asp-action="Detalles" asp-route-id="@producto.ProductoId"
+                               class="d-block position-relative bg-body-tertiary text-decoration-none" tabindex="-1" aria-hidden="true">
+                                @if (enOferta)
+                                {
+                                    <span class="badge text-bg-primary position-absolute top-0 start-0 m-2 z-1">@(descuento > 0 ? $"-{descuento.ToString("0", cultura)}%" : "Oferta")</span>
+                                }
+                                @if (agotado)
+                                {
+                                    <span class="badge text-bg-secondary position-absolute top-0 end-0 m-2 z-1">Agotado</span>
+                                }
+                                <div class="ratio ratio-4x3">
+                                    @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
+                                    {
+                                        <img src="@producto.ImagenUrl" alt="" class="object-fit-contain p-3" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <span class="d-flex align-items-center justify-content-center text-body-tertiary fs-1">
+                                            <i class="bi bi-box-seam" aria-hidden="true"></i>
+                                        </span>
+                                    }
+                                </div>
+                            </a>
+
+                            <div class="card-body d-flex flex-column p-3">
+                                <p class="small fw-semibold text-uppercase text-body-secondary text-truncate mb-1">@producto.CategoriaNombre</p>
+                                <h3 class="h6 fw-semibold text-truncate mb-3" title="@producto.Nombre">
+                                    <a asp-controller="Productos" asp-action="Detalles" asp-route-id="@producto.ProductoId"
+                                       class="link-body-emphasis text-decoration-none">@producto.Nombre</a>
+                                </h3>
+
+                                <div class="mt-auto">
+                                    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+                                        <span class="fs-5 fw-bold text-body-emphasis">$@FormatearMonto(precio)</span>
+                                        @if (enOferta)
+                                        {
+                                            <span class="small text-body-secondary text-decoration-line-through">$@FormatearMonto(producto.Precio)</span>
+                                        }
+                                    </div>
+
+                                    @if (!agotado)
+                                    {
+                                        <form asp-controller="Carritos" asp-action="Agregar" method="post" data-agregar-carrito>
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@producto.ProductoId" />
+                                            <button type="submit" class="btn btn-primary btn-sm w-100">
+                                                <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>Agregar
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-outline-secondary btn-sm w-100" disabled>Agotado</button>
+                                    }
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <section class="border-top pt-4 pt-lg-5 pb-4 pb-lg-5" aria-labelledby="home-como-comprar-titulo">
+        <div class="d-flex align-items-baseline justify-content-between gap-3 mb-4">
+            <h2 class="h2 fw-bold text-body-emphasis mb-0" id="home-como-comprar-titulo">Cómo comprar</h2>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-12 col-md-4">
+                <div class="border-top pt-3 h-100">
+                    <span class="d-block small fw-bold text-primary mb-2">01</span>
+                    <h3 class="h6 fw-semibold mb-2">Elegí tus productos</h3>
+                    <p class="small text-body-secondary mb-0">Sumá al carrito lo que necesites. Podés revisar el stock y las características en cada ficha.</p>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="border-top pt-3 h-100">
+                    <span class="d-block small fw-bold text-primary mb-2">02</span>
+                    <h3 class="h6 fw-semibold mb-2">Pagá online</h3>
+                    <p class="small text-body-secondary mb-0">Con MercadoPago o transferencia bancaria. Si tenés una tarjeta de regalo, podés aplicarla en el checkout.</p>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="border-top pt-3 h-100">
+                    <span class="d-block small fw-bold text-primary mb-2">03</span>
+                    <h3 class="h6 fw-semibold mb-2">Recibilo o retiralo</h3>
+                    <p class="small text-body-secondary mb-0">Envío a domicilio a todo el país o retiro en el local. Seguí el estado de tu pedido desde tu cuenta.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="pb-3" aria-labelledby="home-contacto-titulo">
+        <div class="card bg-body-tertiary">
+            <div class="card-body p-4 p-lg-5 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-4">
+                <div>
+                    <h2 class="h3 fw-bold text-body-emphasis mb-2" id="home-contacto-titulo">¿Dudas antes de comprar?</h2>
+                    <p class="text-body-secondary mb-0">
+                        Escribinos y te ayudamos con stock, compatibilidad o envíos.
+                        También podés consultar las <a asp-controller="Soporte" asp-action="FAQ" class="link-primary fw-semibold">preguntas frecuentes</a>.
+                    </p>
+                </div>
+                <div class="d-grid d-md-block flex-shrink-0">
+                    @if (!string.IsNullOrEmpty(whatsappDigits))
+                    {
+                        <a href="https://wa.me/@whatsappDigits" target="_blank" rel="noopener" class="btn btn-primary btn-lg px-4">
+                            <i class="bi bi-chat-dots me-2" aria-hidden="true"></i>Chatear ahora
+                        </a>
                     }
                     else
                     {
-                        <h6 class="fw-bold mb-1">Envíos a todo el país</h6>
-                        <small class="text-body-secondary">Despacho a domicilio</small>
+                        <a asp-controller="Soporte" asp-action="Contacto" class="btn btn-primary btn-lg px-4">
+                            <i class="bi bi-chat-dots me-2" aria-hidden="true"></i>Chatear ahora
+                        </a>
                     }
                 </div>
             </div>
-            <div class="col-md-3 col-6">
-                <div class="text-center">
-                    <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 70px; height: 70px;">
-                        <i class="bi bi-shield-check fs-2 text-primary"></i>
-                    </div>
-                    <h6 class="fw-bold mb-1">Garantía Oficial</h6>
-                    <small class="text-body-secondary">En todos los productos</small>
-                </div>
-            </div>
-            <div class="col-md-3 col-6">
-                <div class="text-center">
-                    <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 70px; height: 70px;">
-                        <i class="bi bi-credit-card fs-2 text-primary"></i>
-                    </div>
-                    <h6 class="fw-bold mb-1">12 Cuotas</h6>
-                    <small class="text-body-secondary">Sin interés</small>
-                </div>
-            </div>
-            <div class="col-md-3 col-6">
-                <div class="text-center">
-                    <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 70px; height: 70px;">
-                        <i class="bi bi-headset fs-2 text-primary"></i>
-                    </div>
-                    <h6 class="fw-bold mb-1">Soporte 24/7</h6>
-                    <small class="text-body-secondary">Atención técnica</small>
-                </div>
-            </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<!-- Sección de Categorías -->
-<section class="py-5">
-    <div class="container">
-        <div class="text-center mb-5">
-            <h2 class="fw-bold mb-2">Explora por Categorías</h2>
-            <p class="text-body-secondary">Encuentra exactamente lo que necesitas para tu build</p>
-        </div>
-        <div class="row g-4">
-            <div class="col-lg-3 col-md-6">
-                <div class="card border-0 shadow-sm h-100 hover-card">
-                    <div class="card-body text-center p-4">
-                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
-                            <i class="bi bi-cpu-fill fs-1 text-primary"></i>
-                        </div>
-                        <h5 class="card-title fw-bold mb-2">Procesadores</h5>
-                        <p class="card-text text-body-secondary mb-3">Intel & AMD últimas generaciones</p>
-                        <span class="badge bg-primary-subtle text-primary">250+ productos</span>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div class="card border-0 shadow-sm h-100 hover-card">
-                    <div class="card-body text-center p-4">
-                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
-                            <i class="bi bi-gpu-card fs-1 text-primary"></i>
-                        </div>
-                        <h5 class="card-title fw-bold mb-2">Tarjetas Gráficas</h5>
-                        <p class="card-text text-body-secondary mb-3">NVIDIA RTX & AMD Radeon</p>
-                        <span class="badge bg-primary-subtle text-primary">180+ productos</span>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div class="card border-0 shadow-sm h-100 hover-card">
-                    <div class="card-body text-center p-4">
-                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
-                            <i class="bi bi-memory fs-1 text-primary"></i>
-                        </div>
-                        <h5 class="card-title fw-bold mb-2">Memoria RAM</h5>
-                        <p class="card-text text-body-secondary mb-3">DDR4 & DDR5 alta velocidad</p>
-                        <span class="badge bg-primary-subtle text-primary">120+ productos</span>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div class="card border-0 shadow-sm h-100 hover-card">
-                    <div class="card-body text-center p-4">
-                        <div class="bg-primary bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
-                            <i class="bi bi-device-hdd-fill fs-1 text-primary"></i>
-                        </div>
-                        <h5 class="card-title fw-bold mb-2">Almacenamiento</h5>
-                        <p class="card-text text-body-secondary mb-3">SSD NVMe & SATA alta velocidad</p>
-                        <span class="badge bg-primary-subtle text-primary">200+ productos</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
+</div>
 
-<!-- Sección de Marcas -->
-<section class="py-5 bg-body-tertiary">
-    <div class="container">
-        <div class="text-center mb-5">
-            <h2 class="fw-bold mb-2">Marcas de Confianza</h2>
-            <p class="text-body-secondary">Trabajamos con las mejores marcas del mercado</p>
-        </div>
-        <div class="row g-4 align-items-center justify-content-center">
-            <div class="col-6 col-md-4 col-lg-2">
-                <div class="text-center p-4 border rounded bg-body">
-                    <img src="~/img/logos/Nvidia.svg" alt="NVIDIA" class="img-fluid opacity-75" style="max-height: 50px; max-width: 100px;">
-                </div>
-            </div>
-            <div class="col-6 col-md-4 col-lg-2">
-                <div class="text-center p-4 border rounded bg-body">
-                    <img src="~/img/logos/AMD.svg" alt="AMD" class="img-fluid opacity-75" style="max-height: 50px; max-width: 100px;">
-                </div>
-            </div>
-            <div class="col-6 col-md-4 col-lg-2">
-                <div class="text-center p-4 border rounded bg-body">
-                    <img src="~/img/logos/Intel.svg" alt="Intel" class="img-fluid opacity-75" style="max-height: 50px; max-width: 100px;">
-                </div>
-            </div>
-            <div class="col-6 col-md-4 col-lg-2">
-                <div class="text-center p-4 border rounded bg-body">
-                    <img src="~/img/logos/ASUS.svg" alt="ASUS" class="img-fluid opacity-75" style="max-height: 50px; max-width: 100px;">
-                </div>
-            </div>
-            <div class="col-6 col-md-4 col-lg-2">
-                <div class="text-center p-4 border rounded bg-body">
-                    <img src="~/img/logos/MSI.svg" alt="MSI" class="img-fluid opacity-75" style="max-height: 50px; max-width: 100px;">
-                </div>
-            </div>
-            <div class="col-6 col-md-4 col-lg-2">
-                <div class="text-center p-4 border rounded bg-body">
-                    <img src="~/img/logos/Corsair.svg" alt="Corsair" class="img-fluid opacity-75" style="max-height: 50px; max-width: 100px;">
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- CTA Final -->
-<section class="py-5 mt-5">
-    <div class="container">
-        <div class="row align-items-center">
-            <div class="col-lg-8">
-                <h2 class="fw-bold mb-3">¿Necesitas ayuda para armar tu PC?</h2>
-                <p class="lead mb-lg-0">Nuestros expertos te asesoran gratis para que elijas los mejores componentes según tu presupuesto y necesidades</p>
-            </div>
-            <div class="col-lg-4 text-lg-end">
-                @if (!string.IsNullOrEmpty(whatsappDigits))
-                {
-                    <a href="https://wa.me/@whatsappDigits" target="_blank" rel="noopener" class="btn btn-primary btn-lg px-5">
-                        <i class="bi bi-chat-dots-fill me-2"></i>Chatear ahora
-                    </a>
-                }
-                else
-                {
-                    <a asp-controller="Soporte" asp-action="Contacto" class="btn btn-primary btn-lg px-5">
-                        <i class="bi bi-chat-dots-fill me-2"></i>Chatear ahora
-                    </a>
-                }
-            </div>
-        </div>
-    </div>
-</section>
+@section Scripts {
+    <script src="~/js/Features/Productos/AgregarCarrito.js" asp-append-version="true"></script>
+}

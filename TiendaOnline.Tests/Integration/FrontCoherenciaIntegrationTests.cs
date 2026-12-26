@@ -56,7 +56,7 @@ namespace TiendaOnline.Tests.Integration
             var html = await GetHtmlAsync("/");
 
             Assert.Contains("Envío gratis en compras desde $50.000", html);
-            Assert.Contains("Compras desde $50.000", html);
+            Assert.Contains("Retiro en local", html);
             Assert.DoesNotContain("+$50.000", html);
         }
 
@@ -104,6 +104,58 @@ namespace TiendaOnline.Tests.Integration
 
             Assert.Contains("href=\"https://wa.me/5491155551234\"", html);
             Assert.Contains("Chatear ahora", html);
+        }
+
+        [Fact]
+        public async Task Home_MuestraCategoriasYProductosRealesDelCatalogo()
+        {
+            _app.ResetMocks();
+            var sufijo = Guid.NewGuid().ToString("N")[..8];
+            var nombreCategoria = $"000 Home Cat {sufijo}";
+            var nombreSubcategoria = $"Sub Home {sufijo}";
+            var nombreProducto = $"000 Home Prod {sufijo}";
+            var categoriaId = 0;
+            var productoId = 0;
+
+            _app.WithDb(ctx =>
+            {
+                var categoria = TestDatabase.SeedCategoria(ctx, nombreCategoria);
+                categoriaId = categoria.CategoriaId;
+                var subcategoria = TestDatabase.SeedCategoria(ctx, nombreSubcategoria, categoriaId);
+                var producto = TestDatabase.SeedProducto(ctx, precio: 200000m, stock: 3,
+                    nombre: nombreProducto, categoriaId: subcategoria.CategoriaId);
+                productoId = producto.ProductoId;
+                TestDatabase.SeedOferta(ctx, producto, precioOferta: 150000m);
+                return 0;
+            });
+
+            var html = await GetHtmlAsync("/");
+
+            Assert.Contains(nombreCategoria, html);
+            Assert.Contains(nombreSubcategoria, html);
+            Assert.Contains($"href=\"/Productos?categoriaId={categoriaId}\"", html);
+            Assert.Contains(nombreProducto, html);
+            Assert.Contains($"href=\"/Productos/Detalles?id={productoId}\"", html);
+            Assert.Contains("$150.000", html);
+            Assert.Contains("$200.000", html);
+            Assert.Contains("-25%", html);
+        }
+
+        [Fact]
+        public async Task Home_NoMuestraEstadisticasNiPromesasInventadas()
+        {
+            _app.ResetMocks();
+
+            var html = await GetHtmlAsync("/");
+
+            foreach (var claim in new[]
+            {
+                "500+", "10K+", "250+ productos", "180+ productos", "120+ productos", "200+ productos",
+                "12 Cuotas", "Soporte 24/7", "Garantía Oficial", "0ms de latencia"
+            })
+            {
+                Assert.DoesNotContain(claim, html);
+            }
         }
 
         [Fact]

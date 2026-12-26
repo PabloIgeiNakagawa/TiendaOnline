@@ -4,6 +4,7 @@ using Microsoft.Extensions.Caching.Memory;
 using System.Diagnostics;
 using System.Text;
 using TiendaOnline.Application.AdminOverview;
+using TiendaOnline.Application.Categorias.Queries;
 using TiendaOnline.Application.Productos.Queries;
 using TiendaOnline.Features.Shared;
 using TiendaOnline.Features.Shared.ViewModels;
@@ -14,22 +15,41 @@ namespace TiendaOnline.Features.Home
     {
         private readonly IAdminOverviewService _adminOverviewService;
         private readonly IProductoQueryService _productoQueryService;
+        private readonly ICategoriaQueryService _categoriaQueryService;
         private readonly IMemoryCache _cache;
         private readonly ILogger<HomeController> _logger;
 
-        public HomeController(ILogger<HomeController> logger, IAdminOverviewService adminOverviewService, IProductoQueryService productoQueryService, IMemoryCache cache)
+        public HomeController(
+            ILogger<HomeController> logger,
+            IAdminOverviewService adminOverviewService,
+            IProductoQueryService productoQueryService,
+            ICategoriaQueryService categoriaQueryService,
+            IMemoryCache cache)
         {
             _logger = logger;
             _adminOverviewService = adminOverviewService;
             _productoQueryService = productoQueryService;
+            _categoriaQueryService = categoriaQueryService;
             _cache = cache;
         }
 
         [AllowAnonymous]
         [HttpGet]
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
-            return View();
+            var cancelado = HttpContext.RequestAborted;
+            var categorias = await _categoriaQueryService.ObtenerCategoriasRaizAsync(cancelado);
+            var productos = await _productoQueryService.ObtenerProductosCatalogoAsync(
+                new ObtenerProductosCatalogoRequest { Cantidad = 8 }, cancelado);
+
+            return View(new HomeViewModel
+            {
+                Categorias = categorias
+                    .OrderBy(c => c.Nombre)
+                    .Take(8)
+                    .ToList(),
+                Productos = productos.Items.ToList()
+            });
         }
 
         [AllowAnonymous]
