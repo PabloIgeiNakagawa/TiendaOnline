@@ -13,6 +13,14 @@
     color: var(--bs-primary) !important;
 }
 
+/* Anclas internas: en desktop el header es sticky y taparía el destino
+   (#devoluciones, #garantia2, #resenas). En mobile el header no es fijo. */
+@media (min-width: 992px) {
+    main [id] {
+        scroll-margin-top: 7rem;
+    }
+}
+
 .dropdown-item {
     transition: all 0.2s;
 }

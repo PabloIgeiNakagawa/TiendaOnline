@@ -1,246 +1,281 @@
-﻿@section Styles{
-    <style>
-        :root {
-            --bs-accordion-border-radius: 12px;
-            --bs-accordion-inner-border-radius: 12px;
-        }
+﻿@using System.Globalization
+@using TiendaOnline.Application.Envios
+@{
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    var envioGratisDesde = UmbralEnvioGratis.Leer(AppSettings.GetValue(AppSettingsKeys.EnviosEnvioGratisDesde, UmbralEnvioGratis.ValorDeshabilitado));
+    var umbralTexto = envioGratisDesde > 0m
+        ? envioGratisDesde.ToString(envioGratisDesde % 1m == 0m ? "N0" : "N2", cultura)
+        : null;
 
-        .accordion-button {
-            font-weight: 600;
-            padding: 1.2rem;
-        }
-
-            .accordion-button:focus {
-                box-shadow: none;
-                border-color: rgba(0,0,0,.125);
-            }
-
-        .accordion-item {
-            transition: transform 0.2s ease;
-        }
-
-            .accordion-item:hover {
-                transform: translateY(-2px);
-            }
-
-        .icon-box {
-            width: 45px;
-            height: 45px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        /* Ajuste de sombras suaves */
-        .shadow-sm {
-            box-shadow: 0 .125rem .25rem rgba(0,0,0,.040) !important;
-        }
-    </style>
+    // WhatsApp del panel (AppSettings > Tienda:Whatsapp): el link wa.me se arma
+    // con los dígitos; sin valor configurado el botón no se muestra.
+    var whatsappTexto = AppSettings.GetValue(AppSettingsKeys.TiendaWhatsapp) ?? "";
+    var whatsappDigits = new string(whatsappTexto.Where(char.IsDigit).ToArray());
 }
 
-<div class="container my-5">
-    <partial name="_TituloSeccion" model='("Preguntas frecuentes", "Todo lo que necesitas saber sobre tu próxima build, compatibilidad y procesos de compra en un solo lugar.")' />
+<div class="py-3 py-lg-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item">
+                <a asp-controller="Home" asp-action="Index" class="text-decoration-none">Inicio</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">Preguntas frecuentes</li>
+        </ol>
+    </nav>
 
-    <div class="row justify-content-center">
+    <header class="mb-4 mb-lg-5">
+        <h1 class="h2 fw-bold text-body-emphasis mb-2">Preguntas frecuentes</h1>
+        <p class="text-body-secondary mb-0">
+            Envíos, garantía, devoluciones, pagos y armado de PCs. Si no encontrás lo que buscás, escribinos.
+        </p>
+    </header>
+
+    <div class="row g-4 g-lg-5">
+        <aside class="col-lg-3 d-none d-lg-block">
+            <nav aria-label="Secciones de preguntas frecuentes">
+                <p class="small fw-bold text-uppercase text-body-secondary mb-2">Secciones</p>
+                <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                    <li><a href="#envios" class="link-body-emphasis link-offset-2 link-underline-opacity-0 link-underline-opacity-75-hover">Envíos y entregas</a></li>
+                    <li><a href="#garantia" class="link-body-emphasis link-offset-2 link-underline-opacity-0 link-underline-opacity-75-hover">Garantía y compatibilidad</a></li>
+                    <li><a href="#devoluciones" class="link-body-emphasis link-offset-2 link-underline-opacity-0 link-underline-opacity-75-hover">Cambios y devoluciones</a></li>
+                    <li><a href="#pagos" class="link-body-emphasis link-offset-2 link-underline-opacity-0 link-underline-opacity-75-hover">Pagos y facturación</a></li>
+                    <li><a href="#servicio" class="link-body-emphasis link-offset-2 link-underline-opacity-0 link-underline-opacity-75-hover">Armado y servicio técnico</a></li>
+                </ul>
+            </nav>
+        </aside>
+
         <div class="col-lg-9">
+            <section id="envios" class="border-top pt-4" aria-labelledby="envios-titulo">
+                <h2 class="h4 fw-bold text-body-emphasis mb-3" id="envios-titulo">Envíos y entregas</h2>
 
-            <div class="d-flex align-items-center mb-3 mt-4">
-                <div class="icon-box bg-primary-subtle text-primary rounded-3 p-2 me-3">
-                    <i class="bi bi-truck fs-4"></i>
-                </div>
-                <h3 class="h4 mb-0 fw-bold">Envíos y Entregas</h3>
-            </div>
+                <div class="accordion accordion-flush" id="accordionEnvios">
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#envio1" aria-expanded="false" aria-controls="envio1">
+                                ¿Cuánto tarda en llegar mi pedido?
+                            </button>
+                        </h3>
+                        <div id="envio1" class="accordion-collapse collapse" data-bs-parent="#accordionEnvios">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Dentro de la ciudad, el envío tarda entre <strong>24 y 48 horas hábiles</strong>.
+                                Al resto del país, de 3 a 5 días hábiles según la logística.
+                            </div>
+                        </div>
+                    </div>
 
-            <div class="accordion mb-5" id="accordionEnvios">
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#envio1">
-                            ¿Cuánto tarda en llegar mi pedido?
-                        </button>
-                    </h2>
-                    <div id="envio1" class="accordion-collapse collapse" data-bs-parent="#accordionEnvios">
-                        <div class="accordion-body text-secondary">
-                            Los envíos dentro de la ciudad tardan entre <strong>24 a 48 horas hábiles</strong>. Para envíos nacionales, el tiempo estimado es de 3 a 5 días hábiles dependiendo de la logística.
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#envio2" aria-expanded="false" aria-controls="envio2">
+                                ¿Cuánto cuesta el envío?
+                            </button>
+                        </h3>
+                        <div id="envio2" class="accordion-collapse collapse" data-bs-parent="#accordionEnvios">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                El costo se calcula en el checkout según la provincia de entrega.
+                                @if (umbralTexto != null)
+                                {
+                                    <text>Si el subtotal de tu compra es de $@umbralTexto o más, el envío es gratis.</text>
+                                }
+                                El retiro en el local no tiene costo.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#envio3" aria-expanded="false" aria-controls="envio3">
+                                ¿Hacen envíos de PCs armadas?
+                            </button>
+                        </h3>
+                        <div id="envio3" class="accordion-collapse collapse" data-bs-parent="#accordionEnvios">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Sí. Las PCs se envían con protección interna (espuma expandible) para que la placa de video
+                                y el cooler no se dañen en el viaje. Recomendamos filmar el unboxing cuando llegan.
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#envio2">
-                            ¿Hacen envíos de PCs armadas?
-                        </button>
-                    </h2>
-                    <div id="envio2" class="accordion-collapse collapse" data-bs-parent="#accordionEnvios">
-                        <div class="accordion-body text-secondary">
-                            ¡Sí! Las PCs se envían con protección especial interna (espuma expandible) para que la placa de video y el cooler no sufran daños. <strong>Importante:</strong> Recomendamos filmar el unboxing por seguridad.
+            </section>
+
+            <section id="garantia" class="border-top pt-4 mt-5" aria-labelledby="garantia-titulo">
+                <h2 class="h4 fw-bold text-body-emphasis mb-3" id="garantia-titulo">Garantía y compatibilidad</h2>
+
+                <div class="accordion accordion-flush" id="accordionGarantia">
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#garantia1" aria-expanded="false" aria-controls="garantia1">
+                                ¿Qué pasa si mi componente es incompatible?
+                            </button>
+                        </h3>
+                        <div id="garantia1" class="accordion-collapse collapse" data-bs-parent="#accordionGarantia">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Antes de comprar podés consultarnos y te asesoramos sin cargo. Si compraste un componente
+                                incompatible (por ejemplo, RAM DDR4 para una mother DDR5), tenés <strong>7 días</strong> para
+                                cambiarlo siempre que el empaque esté sellado.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="garantia2" class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#collapseGarantia2" aria-expanded="false" aria-controls="collapseGarantia2">
+                                ¿Cómo tramito un RMA o falla técnica?
+                            </button>
+                        </h3>
+                        <div id="collapseGarantia2" class="accordion-collapse collapse" data-bs-parent="#accordionGarantia">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Escribinos con el comprobante de compra y el empaque original. La revisión técnica demora
+                                entre <strong>7 y 15 días hábiles</strong> y define si corresponde cambio directo o reparación de fábrica.
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="d-flex align-items-center mb-3 mt-4">
-                <div class="icon-box bg-success-subtle text-success rounded-3 p-2 me-3">
-                    <i class="bi bi-shield-check fs-4"></i>
-                </div>
-                <h3 class="h4 mb-0 fw-bold">Garantía y Compatibilidad</h3>
-            </div>
+            <section id="devoluciones" class="border-top pt-4 mt-5" aria-labelledby="devoluciones-titulo">
+                <h2 class="h4 fw-bold text-body-emphasis mb-3" id="devoluciones-titulo">Cambios y devoluciones</h2>
 
-            <div class="accordion mb-5" id="accordionGarantia">
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#garantia1">
-                            ¿Qué pasa si mi componente es incompatible?
-                        </button>
-                    </h2>
-                    <div id="garantia1" class="accordion-collapse collapse" data-bs-parent="#accordionGarantia">
-                        <div class="accordion-body text-secondary">
-                            Ofrecemos asesoría previa gratuita. Si compraste algo incompatible (ej. RAM DDR4 en mother DDR5), tienes <strong>7 días</strong> para el cambio si el empaque está sellado.
+                <div class="accordion accordion-flush" id="accordionDevoluciones">
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#devolucion1" aria-expanded="false" aria-controls="devolucion1">
+                                ¿Cómo hago una devolución?
+                            </button>
+                        </h3>
+                        <div id="devolucion1" class="accordion-collapse collapse" data-bs-parent="#accordionDevoluciones">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Tenés <strong>30 días</strong> desde que recibís el pedido. Escribinos por WhatsApp o desde la
+                                <a asp-action="Contacto">página de contacto</a> con el número de pedido (por ejemplo, #000042) y el
+                                producto a devolver. Coordinamos la vuelta y, cuando llega al local, se revisa el estado: las
+                                unidades vuelven al inventario y queda registrado en tu pedido.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#devolucion2" aria-expanded="false" aria-controls="devolucion2">
+                                ¿En qué condiciones tiene que estar el producto?
+                            </button>
+                        </h3>
+                        <div id="devolucion2" class="accordion-collapse collapse" data-bs-parent="#accordionDevoluciones">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Para la devolución sin cargo, el producto tiene que estar sin uso y con su empaque y accesorios
+                                originales. Si el problema es una falla técnica, corresponde la <a href="#garantia2">garantía (RMA)</a>,
+                                no una devolución.
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#garantia2">
-                            ¿Cómo tramito un RMA o falla técnica?
-                        </button>
-                    </h2>
-                    <div id="garantia2" class="accordion-collapse collapse" data-bs-parent="#accordionGarantia">
-                        <div class="accordion-body text-secondary">
-                            Debes presentar factura de compra y empaque original. El proceso de revisión técnica demora entre <strong>7 y 15 días hábiles</strong> para determinar si aplica cambio directo o reparación de fábrica.
+            </section>
+
+            <section id="pagos" class="border-top pt-4 mt-5" aria-labelledby="pagos-titulo">
+                <h2 class="h4 fw-bold text-body-emphasis mb-3" id="pagos-titulo">Pagos y facturación</h2>
+
+                <div class="accordion accordion-flush" id="accordionPagos">
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#pago1" aria-expanded="false" aria-controls="pago1">
+                                ¿Qué medios de pago aceptan?
+                            </button>
+                        </h3>
+                        <div id="pago1" class="accordion-collapse collapse" data-bs-parent="#accordionPagos">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Podés pagar con MercadoPago o con transferencia bancaria. Si elegís transferencia, después de crear
+                                el pedido te mostramos el CBU y subís el comprobante; el pedido se confirma cuando verificamos el pago.
+                                También podés aplicar una tarjeta de regalo en el checkout.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#pago2" aria-expanded="false" aria-controls="pago2">
+                                ¿Puedo descargar el comprobante de mi pedido?
+                            </button>
+                        </h3>
+                        <div id="pago2" class="accordion-collapse collapse" data-bs-parent="#accordionPagos">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Sí. Cuando el pago está aprobado, en el detalle del pedido (Mis Pedidos) tenés la opción de
+                                descargar el comprobante en PDF.
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <div id="devoluciones"></div>
+            <section id="servicio" class="border-top pt-4 mt-5" aria-labelledby="servicio-titulo">
+                <h2 class="h4 fw-bold text-body-emphasis mb-3" id="servicio-titulo">Armado y servicio técnico</h2>
 
-            <div class="d-flex align-items-center mb-3 mt-4">
-                <div class="icon-box bg-info-subtle text-info rounded-3 p-2 me-3">
-                    <i class="bi bi-arrow-return-left fs-4"></i>
-                </div>
-                <h3 class="h4 mb-0 fw-bold">Cambios y Devoluciones</h3>
-            </div>
+                <div class="accordion accordion-flush" id="accordionServicio">
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#servicio1" aria-expanded="false" aria-controls="servicio1">
+                                ¿El armado de la PC tiene costo extra?
+                            </button>
+                        </h3>
+                        <div id="servicio1" class="accordion-collapse collapse" data-bs-parent="#accordionServicio">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Si comprás todos los componentes con nosotros, el armado y el testeo de estabilidad no tienen costo.
+                                Incluye actualización de BIOS y gestión de cables.
+                            </div>
+                        </div>
+                    </div>
 
-            <div class="accordion mb-5" id="accordionDevoluciones">
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#devolucion1">
-                            ¿Cómo hago una devolución?
-                        </button>
-                    </h2>
-                    <div id="devolucion1" class="accordion-collapse collapse" data-bs-parent="#accordionDevoluciones">
-                        <div class="accordion-body text-secondary">
-                            Tienes <strong>30 días</strong> desde la recepción de tu pedido. Escríbenos por WhatsApp o desde el <a asp-action="Contacto" class="fw-semibold">formulario de contacto</a> con tu número de pedido (ej. #000042) y el producto a devolver. Coordinamos la vuelta del producto y una vez que llega al local se valida el estado: el sistema vuelve a sumar las unidades al inventario y queda registrado en tu pedido.
+                    <div class="accordion-item bg-transparent">
+                        <h3 class="accordion-header">
+                            <button class="accordion-button collapsed bg-transparent px-0 py-3 fw-semibold" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#servicio2" aria-expanded="false" aria-controls="servicio2">
+                                ¿Hacen mantenimiento de hardware?
+                            </button>
+                        </h3>
+                        <div id="servicio2" class="accordion-collapse collapse" data-bs-parent="#accordionServicio">
+                            <div class="accordion-body px-0 pt-2 text-body-secondary">
+                                Sí: limpieza integral, cambio de pasta térmica y optimización de software. Escribinos por WhatsApp
+                                para coordinar un turno.
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#devolucion2">
-                            ¿En qué condiciones debe estar el producto?
-                        </button>
-                    </h2>
-                    <div id="devolucion2" class="accordion-collapse collapse" data-bs-parent="#accordionDevoluciones">
-                        <div class="accordion-body text-secondary">
-                            Para la devolución gratuita, el producto debe estar <strong>sin uso</strong> y con su empaque y accesorios originales. Si el problema es una falla técnica, ese es el camino de la <a href="#garantia2" class="fw-semibold">garantía (RMA)</a>, no de una devolución.
+            </section>
+
+            <section class="border-top pt-4 mt-5" aria-labelledby="faq-contacto-titulo">
+                <div class="card bg-body-tertiary">
+                    <div class="card-body p-4 p-lg-5">
+                        <h2 class="h3 fw-bold text-body-emphasis mb-2" id="faq-contacto-titulo">¿No encontrás tu respuesta?</h2>
+                        <p class="text-body-secondary mb-4">
+                            Si es sobre un pedido, tené a mano el número para que lo podamos ubicar más rápido.
+                        </p>
+                        <div class="d-grid d-sm-flex flex-wrap gap-2">
+                            @if (!string.IsNullOrEmpty(whatsappDigits))
+                            {
+                                <a href="https://wa.me/@whatsappDigits" target="_blank" rel="noopener" class="btn btn-primary btn-lg px-4">
+                                    <i class="bi bi-whatsapp me-2" aria-hidden="true"></i>Escribinos por WhatsApp
+                                </a>
+                                <a asp-action="Contacto" class="btn btn-outline-secondary btn-lg px-4">
+                                    Página de contacto
+                                </a>
+                            }
+                            else
+                            {
+                                <a asp-action="Contacto" class="btn btn-primary btn-lg px-4">
+                                    <i class="bi bi-envelope me-2" aria-hidden="true"></i>Ir a la página de contacto
+                                </a>
+                            }
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <div class="d-flex align-items-center mb-3 mt-4">
-                <div class="icon-box bg-warning-subtle text-warning-emphasis rounded-3 p-2 me-3">
-                    <i class="bi bi-credit-card fs-4"></i>
-                </div>
-                <h3 class="h4 mb-0 fw-bold">Pagos y Facturación</h3>
-            </div>
-
-            <div class="accordion mb-5" id="accordionPagos">
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#pago1">
-                            ¿Tienen cuotas sin interés o descuentos?
-                        </button>
-                    </h2>
-                    <div id="pago1" class="accordion-collapse collapse" data-bs-parent="#accordionPagos">
-                        <div class="accordion-body text-secondary">
-                            Ofrecemos <strong>3 cuotas sin interés</strong> con crédito bancario. Pagando por transferencia o efectivo, obtienes un <strong>10% de descuento</strong> automático.
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#pago2">
-                            ¿Emiten factura A para empresas?
-                        </button>
-                    </h2>
-                    <div id="pago2" class="accordion-collapse collapse" data-bs-parent="#accordionPagos">
-                        <div class="accordion-body text-secondary">
-                            Sí, emitimos Factura A y B. Solo debes cargar tu CUIT en el proceso de compra o enviarlo por mail inmediatamente después de realizar el pedido.
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="d-flex align-items-center mb-3 mt-4">
-                <div class="icon-box bg-danger-subtle text-danger rounded-3 p-2 me-3">
-                    <i class="bi bi-cpu fs-4"></i>
-                </div>
-                <h3 class="h4 mb-0 fw-bold">Armado y Servicio Técnico</h3>
-            </div>
-
-            <div class="accordion mb-5" id="accordionServicio">
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#servicio1">
-                            ¿El armado de la PC tiene costo extra?
-                        </button>
-                    </h2>
-                    <div id="servicio1" class="accordion-collapse collapse" data-bs-parent="#accordionServicio">
-                        <div class="accordion-body text-secondary">
-                            Si compras todos los componentes con nosotros, el <strong>armado y testeo de estabilidad es gratuito</strong>. Incluye actualización de BIOS y gestión de cables.
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item border-0 shadow-sm mb-3">
-                    <h2 class="accordion-header">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#servicio2">
-                            ¿Hacen mantenimiento de hardware?
-                        </button>
-                    </h2>
-                    <div id="servicio2" class="accordion-collapse collapse" data-bs-parent="#accordionServicio">
-                        <div class="accordion-body text-secondary">
-                            Sí, realizamos limpieza integral, cambio de pasta térmica y optimización de software. Consulta turnos disponibles vía WhatsApp.
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card border-0 bg-body-tertiary p-5 rounded-4 text-center mt-5">
-                <div class="card-body">
-                    <h3 class="fw-bold mb-3">¿Aún tienes dudas técnicas?</h3>
-                    <p class="mb-4">Nuestro equipo de expertos está listo para ayudarte a configurar tu setup ideal.</p>
-                    <div class="d-grid d-md-flex justify-content-center gap-3">
-                        @{
-                            // WhatsApp del panel (AppSettings > Tienda:Whatsapp): el link wa.me
-                            // se arma con los dígitos del valor; sin valor configurado el
-                            // botón no se muestra (nada apunta a un número falso).
-                            var whatsappTexto = AppSettings.GetValue(AppSettingsKeys.TiendaWhatsapp) ?? "";
-                            var whatsappDigits = new string(whatsappTexto.Where(char.IsDigit).ToArray());
-                        }
-                        @if (!string.IsNullOrEmpty(whatsappDigits))
-                        {
-                            <a href="https://wa.me/@whatsappDigits" class="btn btn-success btn-lg px-4 rounded-pill">
-                                <i class="bi bi-whatsapp me-2"></i> WhatsApp Técnico
-                            </a>
-                        }
-                        <a asp-action="Contacto" class="btn btn-outline-info btn-lg px-4 rounded-pill">
-                            <i class="bi bi-envelope me-2"></i> Página de Contacto
-                        </a>
-                    </div>
-                </div>
-            </div>
-
+            </section>
         </div>
     </div>
 </div>
