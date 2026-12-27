@@ -32,7 +32,7 @@
     string nombreGrupo = @Regex.Replace(Model.GroupName, "([a-z])([A-Z])", "$1 $2");
 }
 
-<div class="container mt-4">
+<div>
     <partial name="_TituloSeccion" model='($"Configuración de {nombreGrupo}", "")' />
 
     @if (!Model.Settings.Any())

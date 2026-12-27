@@ -82,6 +82,7 @@ namespace TiendaOnline.Features.Home
     public class MovimientoStockItemViewModel
     {
         public string ProductoNombre { get; set; } = string.Empty;
+        public string ImagenUrl { get; set; } = string.Empty;
         public int Cantidad { get; set; }
         public int TipoMovimientoId { get; set; }
         public TipoMovimiento TipoMovimiento => (TipoMovimiento)TipoMovimientoId;
@@ -110,7 +111,7 @@ namespace TiendaOnline.Features.Home
         public string Categoria { get; set; } = string.Empty;
         public int Stock { get; set; }
 
-        public string BadgeClase => Stock == 0 ? "bg-danger" : (Stock <= 3 ? "bg-danger" : "bg-warning");
+        public string BadgeClase => Stock <= 3 ? "text-bg-danger" : "text-bg-warning";
         public string BadgeTexto => Stock == 0 ? "Agotado" : $"{Stock} unidades";
     }
 
@@ -125,12 +126,12 @@ namespace TiendaOnline.Features.Home
 
         public string EstadoBadge => EstadoPedido switch
         {
-            "Nuevo" => "bg-secondary",
-            "EnPreparacion" => "bg-info",
-            "Enviado" => "bg-primary",
-            "Entregado" => "bg-success",
-            "Cancelado" => "bg-danger",
-            _ => "bg-secondary"
+            "Nuevo" => "text-bg-secondary",
+            "EnPreparacion" => "text-bg-info",
+            "Enviado" => "text-bg-primary",
+            "Entregado" => "text-bg-success",
+            "Cancelado" => "text-bg-danger",
+            _ => "text-bg-secondary"
         };
     }
 }

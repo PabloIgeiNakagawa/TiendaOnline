@@ -120,6 +120,7 @@ namespace TiendaOnline.Features.Home
                 UltimosMovimientosStock = datos.UltimosMovimientosStock.Select(m => new MovimientoStockItemViewModel
                 {
                     ProductoNombre = m.ProductoNombre,
+                    ImagenUrl = m.ImagenUrl,
                     Cantidad = m.Cantidad,
                     TipoMovimientoId = m.TipoMovimientoId,
                     Fecha = m.Fecha,

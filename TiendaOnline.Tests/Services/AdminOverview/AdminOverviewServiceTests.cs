@@ -142,6 +142,7 @@ namespace TiendaOnline.Tests.Services.AdminOverview
             Assert.Equal(250m, pendiente.Total); // 5 × 50 + envío 0
 
             var movimiento = Assert.Single(resultado.UltimosMovimientosStock);
+            Assert.Equal("https://img.test/producto.png", movimiento.ImagenUrl);
             Assert.Equal(2, movimiento.Cantidad);
             Assert.Equal((int)TipoMovimiento.EntradaStock, movimiento.TipoMovimientoId);
             Assert.Equal("Alta inicial", movimiento.Observaciones);

@@ -86,6 +86,7 @@ namespace TiendaOnline.Infrastructure.Services.AdminOverview
                     .Select(m => new
                     {
                         ProductoNombre = m.Producto.Nombre,
+                        ImagenUrl = m.Producto.ImagenUrl,
                         m.Cantidad,
                         m.Tipo,
                         m.Fecha,
@@ -96,6 +97,7 @@ namespace TiendaOnline.Infrastructure.Services.AdminOverview
                 dto.UltimosMovimientosStock = movimientos.Select(m => new MovimientoStockDto
                 {
                     ProductoNombre = m.ProductoNombre,
+                    ImagenUrl = m.ImagenUrl,
                     Cantidad = m.Cantidad,
                     TipoMovimientoId = (int)m.Tipo,
                     Fecha = m.Fecha,

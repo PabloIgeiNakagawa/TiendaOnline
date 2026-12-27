@@ -25,22 +25,16 @@
    aparece antes que las demás. El esqueleto de cada uno es la <template> que
    declara en data-esqueleto; los gráficos los arma Dashboard.js al escuchar el
    pintado de cada contenedor (fragmento:pintado). *@
-<div class="container-fluid py-4" data-cargar="@Url.Action("Secciones")">
+<div data-cargar="@Url.Action("Secciones")">
     <!-- Header del Dashboard (estático: no depende de la base) -->
     <div class="row mb-4">
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
                 @* Mismo bloque que el parcial _TituloSeccion, con el relojito vivo:
                    Dashboard.js actualiza #ultimaActualizacion cada minuto. *@
-                <div>
-                    <div class="d-flex align-items-center border-start border-primary border-4 ps-4">
-                        <div>
-                            <h2 class="display-6 fw-black text-primary text-uppercase tracking-widest mb-1 fw-medium" style="letter-spacing: 2px;">
-                                Dashboards
-                            </h2>
-                            <p class="text-secondary small text-uppercase mb-0">Última actualización: <span id="ultimaActualizacion">@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</span></p>
-                        </div>
-                    </div>
+                <div class="mb-4 mb-lg-0 border-start border-primary border-4 ps-3">
+                    <h1 class="h2 fw-bold text-body-emphasis mb-1">Dashboards</h1>
+                    <p class="text-body-secondary mb-0">Última actualización: <span id="ultimaActualizacion">@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</span></p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
                     <div class="dropdown">

@@ -183,6 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function updateThemeUI(theme) {
     const iconClass = theme === 'dark' ? 'bi bi-moon fs-5' : 'bi bi-sun fs-5';
+    const accionTema = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
 
     // Header normal de la tienda
     const icon = document.getElementById('theme-icon');
@@ -194,7 +195,6 @@ function updateThemeUI(theme) {
     // el texto nombra la acción del click, no el modo actual.
     const btnTheme = document.getElementById('btn-theme');
     if (btnTheme && btnTheme.hasAttribute('data-bs-toggle')) {
-        const accionTema = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
         btnTheme.setAttribute('aria-label', accionTema);
         const tooltipTema = window.bootstrap?.Tooltip?.getInstance(btnTheme);
         if (tooltipTema) {
@@ -204,6 +204,17 @@ function updateThemeUI(theme) {
         }
         btnTheme.setAttribute('data-bs-original-title', accionTema);
     }
+
+    // Layouts con botones de tema sin id (admin): el ícono conserva su tamaño.
+    document.querySelectorAll('.js-btn-theme').forEach(btn => {
+        const icono = btn.querySelector('.js-theme-icon');
+        if (icono) {
+            const tamanio = icono.classList.contains('fs-4') ? 'fs-4' : 'fs-5';
+            icono.className = `bi ${theme === 'dark' ? 'bi-moon' : 'bi-sun'} ${tamanio} js-theme-icon`;
+        }
+        btn.setAttribute('aria-label', accionTema);
+        btn.setAttribute('title', accionTema);
+    });
 
     // Admin layout - desktop
     const iconDesktop = document.getElementById('theme-icon-desktop');
@@ -234,17 +245,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const theme = document.documentElement.getAttribute('data-bs-theme') || 'light';
     updateThemeUI(theme);
 
-    const btn = document.getElementById('btn-theme');
-    if (btn) {
+    // querySelectorAll también alcanza a los layouts con un botón por breakpoint
+    // (repartidor); el admin tiene un único botón con clase .js-btn-theme.
+    document.querySelectorAll('#btn-theme, .js-btn-theme').forEach(btn => {
         btn.addEventListener('click', toggleTheme);
-    }
+    });
 
     // Toggle sidebar
     const sidebarToggle = document.getElementById('sidebarToggle');
     if (sidebarToggle) {
+        const sidebar = document.querySelector('.sidebar');
+        const wrapper = document.querySelector('.main-wrapper');
         sidebarToggle.addEventListener('click', function () {
-            document.querySelector('.sidebar')?.classList.toggle('collapsed');
-            document.querySelector('.main-wrapper')?.classList.toggle('sidebar-collapsed');
+            sidebar?.classList.toggle('collapsed');
+            wrapper?.classList.toggle('sidebar-collapsed');
+            sidebarToggle.setAttribute('aria-expanded',
+                sidebar?.classList.contains('collapsed') ? 'false' : 'true');
         });
     }
 

@@ -4,32 +4,48 @@
 @* Fragmento del widget "Movimientos de Stock Recientes". *@
 @if (Model.Count == 0)
 {
-    <div class="text-center py-3">
-        <i class="bi bi-box-seam fs-1 text-muted opacity-50"></i>
-        <p class="text-muted mt-2 small">No hay movimientos de stock registrados</p>
-    </div>
+    <p class="text-body-secondary small text-center py-4 mb-0">No hay movimientos de stock registrados.</p>
 }
 else
 {
-    <div class="row row-cols-1 row-cols-sm-2 g-2 p-2">
-        @foreach (var mov in Model)
-        {
-            <div class="col">
-                <div class="card bg-body-tertiary border border-secondary-subtle border-1 h-100">
-                    <div class="card-body py-2">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="small">@mov.ProductoNombre</span>
-                            <span class="badge @(mov.Cantidad > 0 ? "bg-success" : "bg-danger")">
-                                @(mov.Cantidad > 0 ? "+" : "")@mov.Cantidad
-                            </span>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <partial name="_TipoMovimientoBadge" model="@mov.TipoMovimiento" />
-                            <span class="small text-muted">@mov.FechaRelativa</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        }
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr class="small text-body-secondary">
+                    <th class="fw-medium ps-3 w-50">Producto</th>
+                    <th class="fw-medium d-none d-sm-table-cell">Tipo</th>
+                    <th class="fw-medium text-end">Cantidad</th>
+                    <th class="fw-medium text-end pe-3">Fecha</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var mov in Model)
+                {
+                    <tr>
+                        <td class="ps-3">
+                            <div class="d-flex align-items-center gap-2">
+                                @if (!string.IsNullOrWhiteSpace(mov.ImagenUrl))
+                                {
+                                    <img src="@mov.ImagenUrl" alt="" class="admin-thumb rounded flex-shrink-0" />
+                                }
+                                else
+                                {
+                                    <span class="admin-thumb d-inline-flex align-items-center justify-content-center bg-body-tertiary border rounded flex-shrink-0" aria-hidden="true">
+                                        <i class="bi bi-box-seam text-body-secondary"></i>
+                                    </span>
+                                }
+                                <div>
+                                    <div>@mov.ProductoNombre</div>
+                                    <div class="d-sm-none mt-1"><partial name="_TipoMovimientoBadge" model="@mov.TipoMovimiento" /></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="d-none d-sm-table-cell"><partial name="_TipoMovimientoBadge" model="@mov.TipoMovimiento" /></td>
+                        <td class="text-end fw-medium text-nowrap @(mov.Cantidad > 0 ? "text-success" : "text-danger")">@(mov.Cantidad > 0 ? "+" : "")@mov.Cantidad</td>
+                        <td class="text-end pe-3 small text-body-secondary text-nowrap">@mov.FechaRelativa</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     </div>
 }

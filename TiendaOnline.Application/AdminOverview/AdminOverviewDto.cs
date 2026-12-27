@@ -68,6 +68,7 @@
     public class MovimientoStockDto
     {
         public string ProductoNombre { get; set; } = string.Empty;
+        public string ImagenUrl { get; set; } = string.Empty;
         public int Cantidad { get; set; }
         public int TipoMovimientoId { get; set; }
         public DateTime Fecha { get; set; }

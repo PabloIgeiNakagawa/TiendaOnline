@@ -21,6 +21,16 @@
     width: 260px;
 }
 
+.admin-topbar {
+    min-height: 60px;
+}
+
+.admin-thumb {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+}
+
 @media (min-width: 768px) {
     .sidebar {
         transition: margin-left 0.25s ease;
