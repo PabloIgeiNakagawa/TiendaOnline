@@ -190,6 +190,21 @@ function updateThemeUI(theme) {
         icon.className = theme === 'dark' ? 'bi bi-moon fs-4' : 'bi bi-sun fs-4';
     }
 
+    // Tooltip y label del botón de tema (en los headers con tooltip de Bootstrap):
+    // el texto nombra la acción del click, no el modo actual.
+    const btnTheme = document.getElementById('btn-theme');
+    if (btnTheme && btnTheme.hasAttribute('data-bs-toggle')) {
+        const accionTema = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+        btnTheme.setAttribute('aria-label', accionTema);
+        const tooltipTema = window.bootstrap?.Tooltip?.getInstance(btnTheme);
+        if (tooltipTema) {
+            tooltipTema.setContent({ '.tooltip-inner': accionTema });
+        } else {
+            btnTheme.setAttribute('title', accionTema);
+        }
+        btnTheme.setAttribute('data-bs-original-title', accionTema);
+    }
+
     // Admin layout - desktop
     const iconDesktop = document.getElementById('theme-icon-desktop');
     if (iconDesktop) iconDesktop.className = iconClass;
@@ -199,13 +214,20 @@ function updateThemeUI(theme) {
     if (iconMobile) iconMobile.className = theme === 'dark' ? 'bi bi-moon fs-4' : 'bi bi-sun fs-4';
 }
 
-function toggleTheme() {
+function toggleTheme(event) {
     const currentTheme = document.documentElement.getAttribute('data-bs-theme');
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
 
     localStorage.setItem('theme', newTheme);
     applyTheme(newTheme);
     updateThemeUI(newTheme);
+
+    // Un click con mouse deja el foco en el botón y el tooltip (trigger hover focus)
+    // seguiría visible hasta perder el foco. Se suelta el foco al terminar el click;
+    // los clicks por teclado tienen detail 0 y conservan el foco.
+    if (event && event.detail > 0) {
+        document.activeElement?.blur?.();
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
