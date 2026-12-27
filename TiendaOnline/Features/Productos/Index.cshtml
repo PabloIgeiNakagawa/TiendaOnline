@@ -1,9 +1,12 @@
-﻿@using TiendaOnline.Features.Productos
+﻿@using System.Globalization
+@using TiendaOnline.Features.Productos
 @using TiendaOnline.Features.Shared.ViewModels
 @model ProductoIndexViewModel
 
 @{
     ViewData[ViewDataKeys.Title] = "Tienda";
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    string FormatearMonto(decimal monto) => monto.ToString(monto % 1m == 0m ? "N0" : "N2", cultura);
 
     // 1. DICCIONARIO MAESTRO
     // Creamos un diccionario base solo con los valores que existen.
@@ -12,8 +15,8 @@
 
     if (!string.IsNullOrEmpty(Model.Busqueda)) filtrosBase.Add("busqueda", Model.Busqueda);
     if (Model.CategoriaId.HasValue) filtrosBase.Add("categoriaId", Model.CategoriaId.Value.ToString());
-    if (Model.PrecioMin.HasValue) filtrosBase.Add("precioMin", Model.PrecioMin.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-    if (Model.PrecioMax.HasValue) filtrosBase.Add("precioMax", Model.PrecioMax.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+    if (Model.PrecioMin.HasValue) filtrosBase.Add("precioMin", Model.PrecioMin.Value.ToString("0.##", CultureInfo.InvariantCulture));
+    if (Model.PrecioMax.HasValue) filtrosBase.Add("precioMax", Model.PrecioMax.Value.ToString("0.##", CultureInfo.InvariantCulture));
     if (!string.IsNullOrEmpty(Model.Orden)) filtrosBase.Add("orden", Model.Orden);
 
     // Siempre enviamos el tamaño de página
@@ -28,15 +31,15 @@
     string? valorPrecio = null;
     if (Model.PrecioMin.HasValue && Model.PrecioMax.HasValue)
     {
-        valorPrecio = $"${Model.PrecioMin.Value:N0} – ${Model.PrecioMax.Value:N0}";
+        valorPrecio = $"${Model.PrecioMin.Value.ToString("N0", cultura)} – ${Model.PrecioMax.Value.ToString("N0", cultura)}";
     }
     else if (Model.PrecioMin.HasValue)
     {
-        valorPrecio = $"desde ${Model.PrecioMin.Value:N0}";
+        valorPrecio = $"desde ${Model.PrecioMin.Value.ToString("N0", cultura)}";
     }
     else if (Model.PrecioMax.HasValue)
     {
-        valorPrecio = $"hasta ${Model.PrecioMax.Value:N0}";
+        valorPrecio = $"hasta ${Model.PrecioMax.Value.ToString("N0", cultura)}";
     }
 
     string? ordenPill = null;
@@ -59,84 +62,54 @@
 
     // Contador para el botón Filtros del mobile (el orden no cuenta: nunca filtra resultados)
     var filtrosActivos = pillsFiltros.Count(p => p.Propiedad != "orden");
+
+    var ordenActual = string.IsNullOrEmpty(Model.Orden) ? "nombre" : Model.Orden;
+    var etiquetaOrden = ordenActual switch
+    {
+        "precio-asc" => "Precio: Menor a Mayor",
+        "precio-desc" => "Precio: Mayor a Menor",
+        _ => "Nombre A-Z"
+    };
 }
 
-@section Styles {
-    <style>
-        .card {
-            transition: all 0.3s ease;
-        }
+<div class="py-3 py-lg-4">
+    <h1 class="h3 fw-bold text-body-emphasis mb-3">Productos</h1>
 
-            .card:hover {
-                transform: translateY(-5px);
-                box-shadow: 0 8px 25px rgba(0,0,0,0.15) !important;
-            }
-
-        /* La hoja de filtros en el celular ocupa casi toda la pantalla vía la variable
-           oficial de Bootstrap --bs-offcanvas-height (el default es 30vh y las pilas de
-           campos no entran), por encima del botón flotante de WhatsApp, y la cabecera
-           lleva aire extra (el título y la X quedaban apretados contra el borde).
-           El comportamiento hoja/en-flujo del offcanvas-md lo resuelve Bootstrap solo. */
-        #filtrosCatalogo {
-            --bs-offcanvas-height: 85vh;
-        }
-
-        @@media (max-width: 767.98px) {
-            #filtrosCatalogo.offcanvas-bottom {
-                z-index: 1055;
-            }
-
-            #filtrosCatalogo .card-header {
-                padding-top: 1rem;
-                padding-bottom: 1rem;
-            }
-        }
-    </style>
-}
-
-<div class="container-fluid py-4">
-    <h1 class="h5 mb-3">Productos</h1>
-
-    <div class="row">
-        <div class="col-lg-3 col-md-4">
+    <div class="row g-4">
+        <aside class="col-lg-3 col-md-4">
             <button class="btn btn-outline-primary w-100 mb-3 d-md-none" type="button"
                     data-bs-toggle="offcanvas" data-bs-target="#filtrosCatalogo"
                     aria-controls="filtrosCatalogo">
-                <i class="bi bi-funnel me-1"></i>Filtros
+                <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtros
                 @if (filtrosActivos > 0)
                 {
-                    <span class="badge bg-primary rounded-pill ms-1">@filtrosActivos</span>
+                    <span class="badge rounded-pill bg-primary ms-1">@filtrosActivos</span>
                 }
             </button>
 
-            <div class="offcanvas-md offcanvas-bottom" tabindex="-1" id="filtrosCatalogo">
-                <div class="offcanvas-body p-0">
-            <form asp-action="Index" method="get" id="formFiltros">
-                <input type="hidden" name="orden" value="@Model.Orden" />
-                <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
-                <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.RegistrosPorPagina" />
+            <div class="offcanvas-md offcanvas-bottom" tabindex="-1" id="filtrosCatalogo"
+                 aria-labelledby="filtrosCatalogoTitulo" style="--bs-offcanvas-height: 85vh; z-index: 1055;">
+                <div class="offcanvas-header border-bottom">
+                    <h2 class="offcanvas-title h5 fw-semibold mb-0" id="filtrosCatalogoTitulo">Filtros</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+                </div>
+                <div class="offcanvas-body">
+                    <form asp-action="Index" method="get" id="formFiltros" class="w-100 d-flex flex-column gap-4">
+                        <input type="hidden" name="orden" value="@Model.Orden" />
+                        <input type="hidden" name="categoriaId" value="@Model.CategoriaId" />
+                        <input type="hidden" name="tamanoPagina" value="@Model.Paginacion.RegistrosPorPagina" />
 
-                <div class="card rounded-3 shadow-sm border-0 mb-4">
-                    <div class="card-header border-bottom d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0 fw-semibold"><i class="bi bi-funnel me-2 text-primary"></i>Filtros</h5>
-                        <button type="button" class="btn-close d-md-none" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
-                    </div>
-
-                    <div class="card-body p-0">
-                        <div class="border-bottom">
-                            <div class="p-3 bg-body-tertiary fw-semibold text-secondary small border-bottom">
-                                <i class="bi bi-search me-2"></i>Buscar
-                            </div>
-                            <div class="p-3">
+                        <div>
+                            <label for="busquedaProducto" class="form-label small fw-semibold text-uppercase text-body-secondary mb-2">Buscar</label>
+                            <div class="input-group">
+                                <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
                                 <input type="search" name="busqueda" id="busquedaProducto" class="form-control"
                                        placeholder="Buscar productos..." value="@Model.Busqueda">
                             </div>
                         </div>
 
-                        <div class="border-bottom">
-                            <div class="p-3 bg-body-tertiary fw-semibold text-secondary small border-bottom">
-                                <i class="bi bi-tags me-2"></i>Categorías
-                            </div>
+                        <div>
+                            <p class="small fw-semibold text-uppercase text-body-secondary mb-2">Categorías</p>
 
                             @{
                                 var rTodas = new Dictionary<string, string>(filtrosBase);
@@ -144,237 +117,252 @@
                                 rTodas["pagina"] = "1";
                             }
 
-                            <div class="p-3">
-                                <a asp-action="Index" asp-all-route-data="rTodas"
-                                   class="text-decoration-none d-flex align-items-center py-2 px-2 rounded-2 mb-1 @(Model.CategoriaId == null ? "bg-primary-subtle text-primary fw-bold" : "text-reset")">
-                                    <span class="small">Todas las categorías</span>
-                                </a>
-                            </div>
-                            
+                            <div class="d-flex flex-column gap-1">
+                                <div class="d-flex align-items-center gap-1">
+                                    <span class="flex-shrink-0" style="width: 1.75rem;" aria-hidden="true"></span>
+                                    <a asp-action="Index" asp-all-route-data="rTodas"
+                                       class="flex-grow-1 text-decoration-none small py-1 px-2 rounded-2 @(Model.CategoriaId == null ? "bg-primary-subtle text-primary fw-semibold" : "text-body")">
+                                        Todas las categorías
+                                    </a>
+                                </div>
 
-                            @foreach (var cat in Model.CategoriasRaiz)
-                            {
-                                var esActiva = Model.CategoriaId == cat.CategoriaId;
-                                var tieneHijos = cat.Subcategorias?.Any() ?? false;
-                                var esPadreDeActiva = cat.Subcategorias?.Any(s => s.CategoriaId == Model.CategoriaId) ?? false;
-                                var collapseId = "cat-" + cat.CategoriaId;
+                                @foreach (var cat in Model.CategoriasRaiz)
+                                {
+                                    var esActiva = Model.CategoriaId == cat.CategoriaId;
+                                    var tieneHijos = cat.Subcategorias?.Any() ?? false;
+                                    var esPadreDeActiva = cat.Subcategorias?.Any(s => s.CategoriaId == Model.CategoriaId) ?? false;
+                                    var abierto = esPadreDeActiva || esActiva;
+                                    var collapseId = "cat-" + cat.CategoriaId;
+                                    var rCat = new Dictionary<string, string>(filtrosBase) { ["categoriaId"] = cat.CategoriaId.ToString(), ["pagina"] = "1" };
 
-                                <div class="categoria-group mb-2">
-                                    <div class="d-flex align-items-center py-1 px-2 rounded-2 @(esActiva ? "bg-primary-subtle text-primary fw-bold" : "text-reset")">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-1">
+                                            @if (tieneHijos)
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-link p-0 lh-1 flex-shrink-0 text-body-secondary text-decoration-none"
+                                                        style="width: 1.75rem;"
+                                                        data-bs-toggle="collapse" data-bs-target="#@collapseId"
+                                                        aria-expanded="@(abierto ? "true" : "false")" aria-controls="@collapseId"
+                                                        aria-label="@(abierto ? "Ocultar" : "Mostrar") subcategorías de @cat.Nombre">
+                                                    <i class="bi @(abierto ? "bi-chevron-down" : "bi-chevron-right")" aria-hidden="true"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <span class="flex-shrink-0" style="width: 1.75rem;" aria-hidden="true"></span>
+                                            }
+                                            <a asp-action="Index" asp-all-route-data="rCat"
+                                               class="flex-grow-1 text-decoration-none small py-1 px-2 rounded-2 @(esActiva ? "bg-primary-subtle text-primary fw-semibold" : "text-body")">
+                                                @cat.Nombre
+                                            </a>
+                                        </div>
+
                                         @if (tieneHijos)
                                         {
-                                            <i class="bi bi-chevron-right me-1 flecha-toggle @(esPadreDeActiva || esActiva ? "rotate-90" : "")"
-                                               data-bs-toggle="collapse" data-bs-target="#@collapseId" style="cursor: pointer; padding:5px; transition: transform 0.2s;"></i>
-                                        }
-                                        else
-                                        {
-                                            <span class="me-4"></span>
-                                        }
-
-                                        @{
-                                            var rCat = new Dictionary<string, string>(filtrosBase) { ["categoriaId"] = cat.CategoriaId.ToString(), ["pagina"] = "1" };
-                                        }
-                                        <a asp-action="Index" asp-all-route-data="rCat" class="text-decoration-none flex-grow-1 small @(esActiva ? "bg-primary-subtle text-primary fw-bold" : "text-reset")">
-                                            @cat.Nombre
-                                        </a>
-                                    </div>
-
-                                    @if (tieneHijos)
-                                    {
-                                        <div id="@collapseId" class="collapse @(esPadreDeActiva || esActiva ? "show" : "")">
-                                            <div class="ms-4 ps-2 border-start mt-1">
-                                                @foreach (var sub in cat.Subcategorias!)
-                                                {
-                                                    var rSub = new Dictionary<string, string>(filtrosBase) { ["categoriaId"] = sub.CategoriaId.ToString(), ["pagina"] = "1" };
-                                                    <a asp-action="Index" asp-all-route-data="rSub"
-                                                       class="d-block py-2 px-2 small text-decoration-none rounded-2 @(Model.CategoriaId == sub.CategoriaId ? "bg-primary-subtle text-primary fw-bold" : "text-reset")">
-                                                        @sub.Nombre
-                                                    </a>
-                                                }
+                                            <div id="@collapseId" class="collapse @(abierto ? "show" : "")">
+                                                <div class="ms-4 ps-2 border-start mt-1 d-flex flex-column gap-1">
+                                                    @foreach (var sub in cat.Subcategorias!)
+                                                    {
+                                                        var rSub = new Dictionary<string, string>(filtrosBase) { ["categoriaId"] = sub.CategoriaId.ToString(), ["pagina"] = "1" };
+                                                        <a asp-action="Index" asp-all-route-data="rSub"
+                                                           class="d-block text-decoration-none small py-1 px-2 rounded-2 @(Model.CategoriaId == sub.CategoriaId ? "bg-primary-subtle text-primary fw-semibold" : "text-body")">
+                                                            @sub.Nombre
+                                                        </a>
+                                                    }
+                                                </div>
                                             </div>
-                                        </div>
-                                    }
-                                </div>
-                            }
-                        </div>
-                        <div class="border-bottom">
-                            <div class="p-3 bg-body-tertiary fw-semibold text-secondary small border-bottom">
-                                <i class="bi bi-currency-dollar me-2"></i>Rango de Precio
-                            </div>
-                            <div class="p-3">
-                                <label class="form-label small fw-bold text-secondary mb-2">PRECIO</label>
-                                <div class="row g-2">
-                                    <div class="col-6"><input type="number" name="precioMin" class="form-control form-control-sm" placeholder="Mín" step="0.01" min="0" value="@(Model.PrecioMin?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"></div>
-                                    <div class="col-6"><input type="number" name="precioMax" class="form-control form-control-sm" placeholder="Máx" step="0.01" min="0" value="@(Model.PrecioMax?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"></div>
-                                </div>
-                                <button type="submit" class="btn btn-primary btn-sm w-100 mt-3">Aplicar</button>
+                                        }
+                                    </div>
+                                }
                             </div>
                         </div>
-                        
-                        <div class="p-3 border-top text-center">
-                            <a asp-action="Index" class="text-decoration-none small text-muted"><i class="bi bi-x-circle me-1"></i>Limpiar todo</a>
+
+                        <div>
+                            <p class="small fw-semibold text-uppercase text-body-secondary mb-2">Precio</p>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label for="precioMin" class="form-label small text-body-secondary mb-1">Mínimo</label>
+                                    <input type="number" id="precioMin" name="precioMin" class="form-control form-control-sm"
+                                           placeholder="0" step="0.01" min="0"
+                                           value="@(Model.PrecioMin?.ToString("0.##", CultureInfo.InvariantCulture))">
+                                </div>
+                                <div class="col-6">
+                                    <label for="precioMax" class="form-label small text-body-secondary mb-1">Máximo</label>
+                                    <input type="number" id="precioMax" name="precioMax" class="form-control form-control-sm"
+                                           placeholder="0" step="0.01" min="0"
+                                           value="@(Model.PrecioMax?.ToString("0.##", CultureInfo.InvariantCulture))">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm w-100 mt-3">Aplicar filtros</button>
                         </div>
-                    </div>
-                </div>
-            </form>
+                    </form>
                 </div>
             </div>
-        </div>
+        </aside>
 
         <div class="col-lg-9 col-md-8">
             @if (pillsFiltros.Count > 0)
             {
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                     <partial name="_FiltrosAplicados" model='new FiltrosAplicadosViewModel { Filtros = pillsFiltros, ActionName = "Index" }' />
                 </div>
             }
 
-            <div class="p-3 rounded-3 border mb-4 shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span class="text-muted small">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-3">
+                <p class="small text-body-secondary mb-0">
                     Mostrando <strong>@Model.Paginacion.Items.Count()</strong> de <strong>@Model.Paginacion.TotalRegistros</strong>
-                </span>
+                </p>
                 <div class="d-flex align-items-center gap-2">
                     <div class="dropdown">
-                        <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                            <i class="bi bi-sort-down me-1"></i>
-                            @switch (Model.Orden)
-                            {
-                                case "precio-asc":
-                                    <text>Precio: Menor a Mayor</text>
-                                    break;
-                                case "precio-desc":
-                                    <text>Precio: Mayor a Menor</text>
-                                    break;
-                                default:
-                                    <text>Nombre A-Z</text>
-                                    break;
-                            }
+                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button"
+                                data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-sort-down me-1" aria-hidden="true"></i>@etiquetaOrden
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
                             @{
                                 var rNombre = new Dictionary<string, string>(filtrosBase) { ["orden"] = "nombre", ["pagina"] = "1" };
                             }
-                            <li><a class="dropdown-item" asp-action="Index" asp-all-route-data="rNombre">Nombre A-Z</a></li>
+                            <li>
+                                <a class="dropdown-item @(ordenActual == "nombre" ? "active" : null)" asp-action="Index" asp-all-route-data="rNombre">Nombre A-Z</a>
+                            </li>
 
                             @{
                                 var rAsc = new Dictionary<string, string>(filtrosBase) { ["orden"] = "precio-asc", ["pagina"] = "1" };
                             }
-                            <li><a class="dropdown-item" asp-action="Index" asp-all-route-data="rAsc">Precio: Menor a Mayor</a></li>
+                            <li>
+                                <a class="dropdown-item @(ordenActual == "precio-asc" ? "active" : null)" asp-action="Index" asp-all-route-data="rAsc">Precio: Menor a Mayor</a>
+                            </li>
 
                             @{
                                 var rDesc = new Dictionary<string, string>(filtrosBase) { ["orden"] = "precio-desc", ["pagina"] = "1" };
                             }
-                            <li><a class="dropdown-item" asp-action="Index" asp-all-route-data="rDesc">Precio: Mayor a Menor</a></li>
+                            <li>
+                                <a class="dropdown-item @(ordenActual == "precio-desc" ? "active" : null)" asp-action="Index" asp-all-route-data="rDesc">Precio: Mayor a Menor</a>
+                            </li>
                         </ul>
                     </div>
 
-                    <div class="btn-group btn-group-sm">
-                        <button id="btnGrid" class="btn btn-outline-secondary">
-                            <i class="bi bi-grid-3x3-gap"></i>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Vista de productos">
+                        <button type="button" id="btnGrid" class="btn btn-outline-secondary active"
+                                aria-pressed="true" title="Vista en grilla" aria-label="Vista en grilla">
+                            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
                         </button>
-
-                        <button id="btnList" class="btn btn-outline-secondary">
-                            <i class="bi bi-list"></i>
+                        <button type="button" id="btnList" class="btn btn-outline-secondary"
+                                aria-pressed="false" title="Vista en lista" aria-label="Vista en lista">
+                            <i class="bi bi-list" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <div id="productosContainer" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            <div id="productosContainer" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
                 @if (Model.Paginacion.Items.Any())
                 {
                     foreach (var producto in Model.Paginacion.Items)
                     {
-                        <div class="col">
-                            <div class="card h-100 border-1 transition-hover position-relative">
-                                <a asp-controller="Productos" asp-action="Detalles" asp-route-id="@producto.ProductoId" class="text-decoration-none">
-                                    <div class="position-relative text-center" style="height: 220px;">
-                                        @if (producto.Stock <= 0)
-                                        {
-                                            <span class="position-absolute top-0 start-0 m-3 badge bg-danger">Agotado</span>
-                                        }
-                                        else if (producto.Stock <= 5)
-                                        {
-                                            <span class="position-absolute top-0 start-0 m-3 badge bg-warning text-dark">Últimas unidades</span>
-                                        }
+                        var enOferta = producto.PrecioOferta.HasValue;
+                        var precio = producto.PrecioOferta ?? producto.Precio;
+                        var descuento = enOferta && producto.Precio > 0
+                            ? Math.Round(100m - (producto.PrecioOferta!.Value / producto.Precio) * 100m, 0, MidpointRounding.AwayFromZero)
+                            : -1m;
+                        var agotado = producto.Stock <= 0;
+                        var ultimasUnidades = !agotado && producto.Stock <= 5;
 
-                                        <img src="@(string.IsNullOrEmpty(producto.ImagenUrl) ? "/img/placeholder.png" : producto.ImagenUrl)"
-                                             class="img-fluid h-100 object-fit-contain" alt="@producto.Nombre" loading="lazy">
-                                    </div>
-                                </a>
-                                @if (Model.MostrarFavoritos)
-                                {
-                                    var esFavorito = Model.Favoritos.Contains(producto.ProductoId);
-                                    <form asp-controller="Favoritos" asp-action="Alternar" method="post"
-                                          class="position-absolute top-0 end-0 m-2 z-2"
-                                          data-favorito data-favorito-producto="@producto.ProductoId">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="productoId" value="@producto.ProductoId" />
-                                        <button type="submit"
-                                                class="btn btn-light btn-sm rounded-circle shadow-sm btn-favorito @(esFavorito ? "es-favorito" : null)"
-                                                aria-label="@(esFavorito ? "Quitar de favoritos" : "Guardar en favoritos")"
-                                                aria-pressed="@(esFavorito ? "true" : "false")"
-                                                title="@(esFavorito ? "Quitar de favoritos" : "Guardar en favoritos")">
-                                            <i class="bi @(esFavorito ? "bi-heart-fill text-danger" : "bi-heart")"></i>
-                                        </button>
-                                    </form>
-                                }
-                                <div class="card-body d-flex flex-column border-top">
-                                    <small class="text-muted mb-1">@producto.CategoriaNombre</small>
-                                    <h6 class="card-title fw-bold text-truncate" title="@producto.Nombre">@producto.Nombre</h6>
-                                    <div class="mt-auto pt-3">
-                                        <div class="d-flex justify-content-between align-items-center mb-3">
-                                            <div>
-                                                @if (producto.PrecioOferta.HasValue)
-                                                {
-                                                    var descuento = producto.Precio > 0
-                                                        ? Math.Round(100m - (producto.PrecioOferta.Value / producto.Precio) * 100m, 0, MidpointRounding.AwayFromZero)
-                                                        : -1m;
-                                                    <span class="badge bg-danger mb-1">@(descuento > 0 ? $"{descuento:0}% OFF" : "EN OFERTA")</span>
-                                                    <div class="d-flex align-items-baseline gap-2">
-                                                        <span class="fs-5 fw-bold text-danger">$@producto.PrecioOferta.Value.ToString("N0")</span>
-                                                        <span class="small text-muted text-decoration-line-through">$@producto.Precio.ToString("N0")</span>
-                                                    </div>
-                                                }
-                                                else
-                                                {
-                                                    <span class="fs-5 fw-bold">$@producto.Precio.ToString("N0")</span>
-                                                }
-                                            </div>
-                                            <small class="@(producto.Stock > 0 ? "text-success" : "text-danger") fw-semibold">
-                                                @(producto.Stock > 0 ? "Disponible" : "Sin Stock")
-                                            </small>
+                        <div class="col">
+                            <article class="card h-100 overflow-hidden" data-producto-card>
+                                <div class="position-relative bg-body-tertiary" data-producto-imagen>
+                                    <a asp-controller="Productos" asp-action="Detalles" asp-route-id="@producto.ProductoId"
+                                       class="d-block w-100 text-decoration-none" tabindex="-1" aria-hidden="true">
+                                        @if (enOferta)
+                                        {
+                                            <span class="badge text-bg-primary position-absolute top-0 start-0 m-2 z-1">@(descuento > 0 ? $"-{descuento.ToString("0", cultura)}%" : "Oferta")</span>
+                                        }
+                                        @if (agotado)
+                                        {
+                                            <span class="badge text-bg-secondary position-absolute bottom-0 start-0 m-2 z-1">Agotado</span>
+                                        }
+                                        else if (ultimasUnidades)
+                                        {
+                                            <span class="badge text-bg-warning position-absolute bottom-0 start-0 m-2 z-1">Últimas unidades</span>
+                                        }
+                                        <div class="ratio ratio-4x3">
+                                            @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
+                                            {
+                                                <img src="@producto.ImagenUrl" alt="" class="object-fit-contain p-2 p-md-3 @(agotado ? "opacity-50" : null)" loading="lazy" />
+                                            }
+                                            else
+                                            {
+                                                <span class="d-flex align-items-center justify-content-center text-body-tertiary fs-1">
+                                                    <i class="bi bi-box-seam" aria-hidden="true"></i>
+                                                </span>
+                                            }
                                         </div>
-                                        @if (producto.Stock > 0)
+                                    </a>
+
+                                    @if (Model.MostrarFavoritos)
+                                    {
+                                        var esFavorito = Model.Favoritos.Contains(producto.ProductoId);
+                                        <form asp-controller="Favoritos" asp-action="Alternar" method="post"
+                                              class="position-absolute top-0 end-0 m-2 z-2"
+                                              data-favorito data-favorito-producto="@producto.ProductoId">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="productoId" value="@producto.ProductoId" />
+                                            <button type="submit"
+                                                    class="btn btn-light btn-sm rounded-circle shadow-sm btn-favorito @(esFavorito ? "es-favorito" : null)"
+                                                    aria-label="@(esFavorito ? "Quitar de favoritos" : "Guardar en favoritos")"
+                                                    aria-pressed="@(esFavorito ? "true" : "false")"
+                                                    title="@(esFavorito ? "Quitar de favoritos" : "Guardar en favoritos")">
+                                                <i class="bi @(esFavorito ? "bi-heart-fill text-danger" : "bi-heart")" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+
+                                <div class="card-body d-flex flex-column p-3">
+                                    <p class="small fw-semibold text-uppercase text-body-secondary text-truncate mb-1">@producto.CategoriaNombre</p>
+                                    <h2 class="h6 fw-semibold text-truncate mb-3" title="@producto.Nombre">
+                                        <a asp-controller="Productos" asp-action="Detalles" asp-route-id="@producto.ProductoId"
+                                           class="link-body-emphasis text-decoration-none">@producto.Nombre</a>
+                                    </h2>
+
+                                    <div class="mt-auto">
+                                        <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+                                            <span class="fs-5 fw-bold text-body-emphasis">$@FormatearMonto(precio)</span>
+                                            @if (enOferta)
+                                            {
+                                                <span class="small text-body-secondary text-decoration-line-through">$@FormatearMonto(producto.Precio)</span>
+                                            }
+                                        </div>
+
+                                        @if (!agotado)
                                         {
                                             <form asp-controller="Carritos" asp-action="Agregar" method="post" data-agregar-carrito>
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="id" value="@producto.ProductoId" />
-                                                <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100">
-                                                    <i class="bi bi-cart-plus me-1"></i> Agregar al carrito
+                                                <button type="submit" class="btn btn-primary btn-sm w-100" data-accion-card>
+                                                    <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>Agregar al carrito
                                                 </button>
                                             </form>
                                         }
                                         else
                                         {
-                                            <button class="btn btn-secondary btn-sm rounded-pill w-100 disabled" disabled>
-                                                Agotado
-                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm w-100" data-accion-card disabled>Agotado</button>
                                         }
                                     </div>
                                 </div>
-                            </div>
+                            </article>
                         </div>
                     }
                 }
                 else
                 {
                     <div class="col-12">
-                        <div class="text-center py-5">
-                            <i class="bi bi-search text-muted opacity-25" style="font-size: 4rem;"></i>
-                            <h4 class="mt-3 text-secondary">No encontramos productos</h4>
-                            <p class="text-muted">Intenta ajustar los filtros.</p>
-                            <a asp-action="Index" class="btn btn-outline-primary mt-2">Limpiar Filtros</a>
+                        <div class="border rounded-3 text-center py-5 px-3">
+                            <i class="bi bi-search fs-1 text-body-tertiary" aria-hidden="true"></i>
+                            <h2 class="h5 fw-semibold mt-3 mb-1">No encontramos productos</h2>
+                            <p class="text-body-secondary mb-3">Probá ajustar la búsqueda o los filtros.</p>
+                            <a asp-action="Index" class="btn btn-outline-primary">Limpiar filtros</a>
                         </div>
                     </div>
                 }
@@ -382,8 +370,8 @@
 
             @if (Model.Paginacion.TotalPaginas > 1)
             {
-                <nav aria-label="Navegación de productos" class="mt-5">
-                    <ul class="pagination justify-content-center">
+                <nav aria-label="Navegación de productos" class="mt-4 mt-lg-5">
+                    <ul class="pagination justify-content-center flex-wrap">
                         @{
                             int paginaActual = Model.Paginacion.PaginaActual;
                             int totalPaginas = Model.Paginacion.TotalPaginas;
@@ -394,7 +382,9 @@
                             @{
                                 var rPrev = new Dictionary<string, string>(filtrosBase) { ["pagina"] = (paginaActual - 1).ToString() };
                             }
-                            <a class="page-link" asp-action="Index" asp-all-route-data="rPrev"><i class="bi bi-chevron-left"></i></a>
+                            <a class="page-link" asp-action="Index" asp-all-route-data="rPrev" aria-label="Página anterior">
+                                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                            </a>
                         </li>
 
                         @for (int i = 1; i <= totalPaginas; i++)
@@ -404,7 +394,8 @@
                                 // IMPORTANTE: Creamos una variable nueva para ESTE botón específico
                                 var rPagina = new Dictionary<string, string>(filtrosBase) { ["pagina"] = i.ToString() };
                                 <li class="page-item @(i == paginaActual ? "active" : "")">
-                                    <a class="page-link" asp-action="Index" asp-all-route-data="rPagina">@i</a>
+                                    <a class="page-link" asp-action="Index" asp-all-route-data="rPagina"
+                                       aria-current="@(i == paginaActual ? "page" : null)">@i</a>
                                 </li>
                             }
                             else if (i == paginaActual - rango - 1 || i == paginaActual + rango + 1)
@@ -417,7 +408,9 @@
                             @{
                                 var rNext = new Dictionary<string, string>(filtrosBase) { ["pagina"] = (paginaActual + 1).ToString() };
                             }
-                            <a class="page-link" asp-action="Index" asp-all-route-data="rNext"><i class="bi bi-chevron-right"></i></a>
+                            <a class="page-link" asp-action="Index" asp-all-route-data="rNext" aria-label="Página siguiente">
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </a>
                         </li>
                     </ul>
                 </nav>
