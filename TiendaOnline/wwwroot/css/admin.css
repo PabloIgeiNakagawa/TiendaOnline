@@ -40,6 +40,14 @@
     object-fit: contain;
 }
 
+.admin-costo-input {
+    max-width: 160px;
+}
+
+.admin-input-orden {
+    max-width: 90px;
+}
+
 @media (min-width: 768px) {
     .sidebar {
         transition: margin-left 0.25s ease;
