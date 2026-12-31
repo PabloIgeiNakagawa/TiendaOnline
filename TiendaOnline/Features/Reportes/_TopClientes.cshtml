@@ -4,31 +4,25 @@
    La tarjeta vive en el caparazón. *@
 @if (Model.Any())
 {
-    <div class="table-responsive bg-transparent">
-        <table class="table table-hover align-middle">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
             <thead>
-                <tr>
-                    <th class="bg-transparent text-muted small uppercase">Cliente</th>
-                    <th class="text-end bg-transparent text-muted small uppercase">Pedidos</th>
-                    <th class="text-end bg-transparent text-muted small uppercase">Total</th>
+                <tr class="small text-body-secondary">
+                    <th class="fw-medium ps-3">Cliente</th>
+                    <th class="fw-medium text-end">Pedidos</th>
+                    <th class="fw-medium text-end pe-3">Total</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var cliente in Model.Take(5))
                 {
                     <tr>
-                        <td class="bg-transparent">
-                            <div>
-                                <div class="fw-medium">@cliente.NombreCompleto</div>
-                                <small class="text-muted">@cliente.Email</small>
-                            </div>
+                        <td class="ps-3">
+                            <div class="small fw-medium">@cliente.NombreCompleto</div>
+                            <div class="small text-body-secondary">@cliente.Email</div>
                         </td>
-                        <td class="text-end bg-transparent">
-                            <span class="fw-semibold">@cliente.TotalPedidos</span>
-                        </td>
-                        <td class="text-end fw-semibold bg-transparent">
-                            @cliente.TotalGastado.ToString("C")
-                        </td>
+                        <td class="text-end">@cliente.TotalPedidos</td>
+                        <td class="text-end pe-3 fw-medium text-nowrap">@cliente.TotalGastado.ToString("C")</td>
                     </tr>
                 }
             </tbody>
@@ -37,5 +31,5 @@
 }
 else
 {
-    <p class="text-muted text-center py-4">No hay datos disponibles</p>
+    <p class="text-body-secondary small text-center py-4 mb-0">Todavía no hay clientes con compras.</p>
 }

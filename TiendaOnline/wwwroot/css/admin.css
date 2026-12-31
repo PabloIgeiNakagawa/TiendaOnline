@@ -106,3 +106,55 @@
 .filtros-panel {
     --bs-offcanvas-height: 85vh;
 }
+
+/* .table y .list-group de Bootstrap pintan sus celdas con --bs-table-bg /
+   --bs-list-group-bg (body bg) y dentro de una card bg-body-tertiary se veía
+   otro fondo (blanco sobre gris en claro, más oscuro que la card en oscuro):
+   heredan el de la card. Las variantes de fila (tr.table-light/table-secondary)
+   siguen pintando su color porque declaran la variable en la propia fila. */
+.card .table {
+    --bs-table-bg: transparent;
+}
+
+.card .list-group {
+    --bs-list-group-bg: transparent;
+}
+
+.card .pagination {
+    --bs-pagination-bg: transparent;
+    --bs-pagination-hover-bg: var(--bs-secondary-bg);
+}
+
+/* Reportes: Bootstrap no trae utilidades de alto máximo para canvas/progreso
+   ni alto para los placeholders de esqueleto. */
+.reportes-dashboard .reportes-canvas {
+    max-height: 320px;
+}
+
+.reportes-dashboard .reportes-canvas-sm {
+    max-height: 220px;
+}
+
+.reportes-dashboard .reportes-progreso {
+    height: 8px;
+}
+
+.reportes-dashboard .reportes-esqueleto-grafico {
+    height: 240px;
+}
+
+.reportes-dashboard .reportes-esqueleto-barra {
+    height: 8px;
+}
+
+@media print {
+    .reportes-dashboard .btn,
+    .reportes-dashboard .card-header button,
+    .reportes-dashboard .dropdown-menu {
+        display: none !important;
+    }
+
+    .reportes-dashboard .card {
+        break-inside: avoid;
+    }
+}

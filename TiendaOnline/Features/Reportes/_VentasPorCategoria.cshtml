@@ -4,21 +4,27 @@
    con más ventas. La tarjeta vive en el caparazón. *@
 @if (Model.Any())
 {
-    @foreach (var categoria in Model.Take(5))
+    var categorias = Model.Take(5).ToList();
+    @for (int i = 0; i < categorias.Count; i++)
     {
-        <div class="mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="fw-medium">@categoria.Categoria</span>
-                <span class="text-muted small">@categoria.TotalVentas.ToString("C")</span>
+        var categoria = categorias[i];
+        <div class="@(i < categorias.Count - 1 ? "mb-3" : "")">
+            <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+                <span class="small fw-medium text-truncate">@categoria.Categoria</span>
+                <span class="small text-body-secondary text-nowrap">@categoria.TotalVentas.ToString("C")</span>
             </div>
-            <div class="progress" style="height: 8px;">
-                <div class="progress-bar bg-primary" role="progressbar" style="width: @categoria.PorcentajeDelTotal%"></div>
+            <div class="progress reportes-progreso" role="progressbar"
+                 aria-label="@categoria.Categoria"
+                 aria-valuenow="@categoria.PorcentajeDelTotal" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar" style="width: @categoria.PorcentajeDelTotal%"></div>
             </div>
-            <small class="text-muted">@categoria.CantidadProductos productos vendidos (@categoria.PorcentajeDelTotal%)</small>
+            <div class="small text-body-secondary mt-1">
+                @categoria.CantidadProductos productos vendidos · @categoria.PorcentajeDelTotal%
+            </div>
         </div>
     }
 }
 else
 {
-    <p class="text-muted text-center py-4">No hay datos disponibles</p>
+    <p class="text-body-secondary small text-center py-4 mb-0">No hay ventas registradas.</p>
 }

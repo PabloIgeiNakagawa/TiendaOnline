@@ -102,5 +102,79 @@ namespace TiendaOnline.Tests.Integration
 
             Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
         }
+
+        [Fact]
+        public async Task Exportar_ConPeriodo_FiltraElReporteYLoDeclaraEnElResumen()
+        {
+            _app.ResetMocks();
+            var adminId = _app.WithDb(ctx =>
+            {
+                var admin = TestDatabase.SeedUsuario(ctx, "reportes-periodo-admin@test.local", Rol.Administrador);
+                var clienteReciente = TestDatabase.SeedUsuario(ctx, "reportes-periodo-reciente@test.local");
+                var clienteViejo = TestDatabase.SeedUsuario(ctx, "reportes-periodo-viejo@test.local");
+                var producto = TestDatabase.SeedProducto(ctx, precio: 250m);
+                TestDatabase.SeedPedido(ctx, clienteReciente, producto, cantidad: 2,
+                    estado: EstadoPedido.Entregado, estadoPago: EstadoPago.Aprobado,
+                    fechaPedido: DateTime.Now.AddDays(-2)); // $500 en 7d
+                TestDatabase.SeedPedido(ctx, clienteViejo, producto, cantidad: 4,
+                    estado: EstadoPedido.Entregado, estadoPago: EstadoPago.Aprobado,
+                    fechaPedido: DateTime.Now.AddDays(-60)); // $1000 fuera de 7d
+                return admin.UsuarioId;
+            });
+
+            var client = _app.CreateClientAs(adminId, new[] { "Administrador" });
+
+            // Top clientes con ?periodo=7d: solo el que compró en la ventana.
+            var top = await client.GetAsync("/admin/AdminReportes/Exportar?reporte=TopClientes&periodo=7d");
+            Assert.Equal(HttpStatusCode.OK, top.StatusCode);
+            var topCsv = Encoding.UTF8.GetString(await top.Content.ReadAsByteArrayAsync());
+            Assert.Contains("reportes-periodo-reciente@test.local", topCsv);
+            Assert.DoesNotContain("reportes-periodo-viejo@test.local", topCsv);
+
+            // Resumen filtrado: declara el período y cambia los labels a "del período".
+            var resumen = await client.GetAsync("/admin/AdminReportes/Exportar?reporte=Resumen&periodo=7d");
+            Assert.Equal(HttpStatusCode.OK, resumen.StatusCode);
+            var resumenCsv = Encoding.UTF8.GetString(await resumen.Content.ReadAsByteArrayAsync());
+            Assert.Contains("Métrica;Valor", resumenCsv);
+            Assert.Contains("Período;Última semana", resumenCsv);
+            Assert.Contains("Ventas del período;", resumenCsv);
+            Assert.Contains("Pedidos del período;", resumenCsv);
+            Assert.Contains("Variación de ventas vs período anterior (%)", resumenCsv);
+            Assert.DoesNotContain("Ventas del mes", resumenCsv);
+            Assert.DoesNotContain("vs mes anterior", resumenCsv);
+
+            // Sin período (o con todo) el resumen conserva los labels históricos.
+            var resumenTodo = await client.GetAsync("/admin/AdminReportes/Exportar?reporte=Resumen&periodo=todo");
+            Assert.Equal(HttpStatusCode.OK, resumenTodo.StatusCode);
+            var resumenTodoCsv = Encoding.UTF8.GetString(await resumenTodo.Content.ReadAsByteArrayAsync());
+            Assert.Contains("Período;Todo", resumenTodoCsv);
+            Assert.Contains("Ventas totales;", resumenTodoCsv);
+            Assert.Contains("Variación de ventas vs mes anterior (%)", resumenTodoCsv);
+        }
+
+        [Fact]
+        public async Task Dashboard_ConPeriodo_RenderizaElSelectorYElTituloDelPeriodo()
+        {
+            _app.ResetMocks();
+            var adminId = _app.WithDb(ctx =>
+                TestDatabase.SeedUsuario(ctx, "reportes-shell@test.local", Rol.Administrador).UsuarioId);
+
+            var client = _app.CreateClientAs(adminId, new[] { "Administrador" });
+
+            var filtrado = await client.GetAsync("/admin/AdminReportes/Dashboard?periodo=7d");
+            Assert.Equal(HttpStatusCode.OK, filtrado.StatusCode);
+            var html = WebUtility.HtmlDecode(await filtrado.Content.ReadAsStringAsync());
+            Assert.Contains("Período: Última semana", html);
+            Assert.Contains("Ventas de la última semana", html);
+            Assert.Contains("Secciones?periodo=7d", html);
+            Assert.Contains("Exportar?periodo=7d", html);
+
+            var porDefecto = await client.GetAsync("/admin/AdminReportes/Dashboard");
+            Assert.Equal(HttpStatusCode.OK, porDefecto.StatusCode);
+            var htmlTodo = WebUtility.HtmlDecode(await porDefecto.Content.ReadAsStringAsync());
+            Assert.Contains("Período: Todo", htmlTodo);
+            Assert.Contains("Ventas de los últimos 12 meses", htmlTodo);
+            Assert.Contains("Secciones?periodo=todo", htmlTodo);
+        }
     }
 }

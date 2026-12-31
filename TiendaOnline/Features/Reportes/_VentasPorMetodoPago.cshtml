@@ -5,54 +5,28 @@
    escuchar el pintado del contenedor. *@
 @if (Model.Any())
 {
-    <canvas id="graficoMetodoPago" style="max-height: 200px;" class="mb-3"></canvas>
+    <canvas id="graficoMetodoPago" class="reportes-canvas-sm mb-3"></canvas>
     <script type="application/json" id="datosMetodoPago">
         @Html.Raw(Json.Serialize(Model))
     </script>
-    <div class="table-responsive bg-transparent">
-        <table class="table table-hover align-middle">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
             <thead>
-                <tr>
-                    <th class="bg-transparent text-muted small uppercase">Método</th>
-                    <th class="text-end bg-transparent text-muted small uppercase">Pedidos</th>
-                    <th class="text-end bg-transparent text-muted small uppercase">Total</th>
-                    <th class="text-end bg-transparent text-muted small uppercase">%</th>
+                <tr class="small text-body-secondary">
+                    <th class="fw-medium">Método</th>
+                    <th class="fw-medium text-end">Pedidos</th>
+                    <th class="fw-medium text-end">Total</th>
+                    <th class="fw-medium text-end">%</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var metodo in Model)
                 {
                     <tr>
-                        <td class="bg-transparent">
-                            <div class="d-flex align-items-center">
-                                @if (metodo.MetodoDePago.Contains("Mercado"))
-                                {
-                                    <i class="bi bi-wallet2 text-info me-2"></i>
-                                }
-                                else if (metodo.MetodoDePago.Contains("Transferencia"))
-                                {
-                                    <i class="bi bi-bank text-success me-2"></i>
-                                }
-                                else if (metodo.MetodoDePago.Contains("Tarjeta"))
-                                {
-                                    <i class="bi bi-credit-card text-primary me-2"></i>
-                                }
-                                else
-                                {
-                                    <i class="bi bi-cash text-warning me-2"></i>
-                                }
-                                <span class="fw-medium">@metodo.MetodoDePago</span>
-                            </div>
-                        </td>
-                        <td class="text-end bg-transparent">
-                            <span class="fw-semibold">@metodo.CantidadPedidos</span>
-                        </td>
-                        <td class="text-end fw-semibold bg-transparent">
-                            @metodo.TotalVentas.ToString("C")
-                        </td>
-                        <td class="text-end bg-transparent">
-                            <span class="badge bg-primary bg-opacity-10 text-primary">@metodo.PorcentajeDelTotal%</span>
-                        </td>
+                        <td>@metodo.MetodoDePago</td>
+                        <td class="text-end">@metodo.CantidadPedidos</td>
+                        <td class="text-end fw-medium text-nowrap">@metodo.TotalVentas.ToString("C")</td>
+                        <td class="text-end text-body-secondary">@metodo.PorcentajeDelTotal%</td>
                     </tr>
                 }
             </tbody>
@@ -61,5 +35,5 @@
 }
 else
 {
-    <p class="text-muted text-center py-4">No hay datos disponibles</p>
+    <p class="text-body-secondary small text-center py-4 mb-0">Todavía no hay ventas registradas.</p>
 }

@@ -6,9 +6,28 @@ if (typeof Chart === "undefined") {
     const averia = document.getElementById("graficos-averia");
     if (averia) averia.classList.remove("d-none");
 } else {
-    // Configuración global de Chart.js (debe vivir tras el guard)
+    // Paleta y tipografía leen el tema vigente al cargar (site.js aplica el
+    // tema guardado en el <head>, antes de este script): los gráficos no
+    // quedan con texto gris oscuro sobre fondo negro.
+    const esTemaOscuro = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    const colorTexto = esTemaOscuro ? "#b6b1c9" : "#6c757d";
+    const colorGrilla = esTemaOscuro ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)";
+    const fondoTarjeta = esTemaOscuro ? "#1f1c2b" : "#f8f9fa";
+
     Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-    Chart.defaults.color = '#6c757d';
+    Chart.defaults.color = colorTexto;
+    Chart.defaults.borderColor = colorGrilla;
+
+    const tooltipBase = {
+        backgroundColor: "rgba(0, 0, 0, 0.85)",
+        padding: 10,
+        cornerRadius: 6
+    };
+
+    const formatearPesos = (valor) => "$" + Number(valor || 0).toLocaleString("es-AR", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+    });
 
     // Los datos de cada gráfico viajan como <script type="application/json">
     // junto a su canvas (los arma Razor en el parcial de cada sección). Si el
@@ -25,49 +44,47 @@ if (typeof Chart === "undefined") {
     const hayDatos = (datos) => Array.isArray(datos) && datos.length > 0;
 
     const armarVentasMensuales = () => {
-        const canvas = document.getElementById('graficoVentasMensuales');
+        const canvas = document.getElementById("graficoVentasMensuales");
         if (!canvas || Chart.getChart(canvas)) return;
 
-        const datos = leerDatos('datosVentas');
+        const datos = leerDatos("datosVentas");
         if (!hayDatos(datos)) return;
 
         new Chart(canvas, {
-            type: 'line',
+            type: "line",
             data: {
                 labels: datos.map(v => v.nombreMes),
                 datasets: [{
-                    label: 'Ventas',
+                    label: "Ventas",
                     data: datos.map(v => v.totalVentas),
-                    borderColor: '#7c3aed',
-                    backgroundColor: 'rgba(124, 58, 237, 0.1)',
-                    borderWidth: 3,
+                    borderColor: "#7c3aed",
+                    backgroundColor: "rgba(124, 58, 237, 0.12)",
+                    borderWidth: 2,
                     fill: true,
-                    tension: 0.4,
-                    pointRadius: 4,
-                    pointHoverRadius: 6,
-                    pointBackgroundColor: '#7c3aed',
-                    pointBorderColor: '#fff',
+                    tension: 0.35,
+                    pointRadius: 3,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: "#7c3aed",
+                    pointBorderColor: fondoTarjeta,
                     pointBorderWidth: 2
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
+                interaction: {
+                    mode: "index",
+                    intersect: false
+                },
                 plugins: {
                     legend: {
                         display: false
                     },
                     tooltip: {
-                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                        padding: 12,
-                        titleFont: { size: 14, weight: 'bold' },
-                        bodyFont: { size: 13 },
+                        ...tooltipBase,
                         callbacks: {
                             label: function (context) {
-                                return ' Ventas: $' + context.parsed.y.toLocaleString('es-AR', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 0
-                                });
+                                return " Ventas: " + formatearPesos(context.parsed.y);
                             }
                         }
                     }
@@ -77,14 +94,11 @@ if (typeof Chart === "undefined") {
                         beginAtZero: true,
                         ticks: {
                             callback: function (value) {
-                                return '$' + value.toLocaleString('es-AR', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 0
-                                });
+                                return formatearPesos(value);
                             }
                         },
                         grid: {
-                            color: 'rgba(0, 0, 0, 0.05)'
+                            color: colorGrilla
                         }
                     },
                     x: {
@@ -98,16 +112,16 @@ if (typeof Chart === "undefined") {
     };
 
     const armarEstadosPedidos = () => {
-        const canvas = document.getElementById('graficoEstadosPedidos');
+        const canvas = document.getElementById("graficoEstadosPedidos");
         if (!canvas || Chart.getChart(canvas)) return;
 
-        const datos = leerDatos('datosEstados');
+        const datos = leerDatos("datosEstados");
         if (!datos || Array.isArray(datos)) return;
 
         new Chart(canvas, {
-            type: 'doughnut',
+            type: "doughnut",
             data: {
-                labels: [' Nuevos', ' En preparacion',' Enviados', ' Entregados', ' Cancelados'],
+                labels: ["Nuevos", "En preparación", "Enviados", "Entregados", "Cancelados"],
                 datasets: [{
                     data: [
                         datos.totalNuevos || 0,
@@ -117,42 +131,43 @@ if (typeof Chart === "undefined") {
                         datos.totalCancelados || 0
                     ],
                     backgroundColor: [
-                        '#6c757d',      // Nuevo (secondary)
-                        '#0dcaf0',      // En Preparación (info)
-                        '#7c3aed',      // Enviado (primary)
-                        '#198754',      // Entregado (success)
-                        '#dc3545'       // Cancelado (danger)
+                        "#6c757d",      // Nuevo (secondary)
+                        "#0dcaf0",      // En Preparación (info)
+                        "#7c3aed",      // Enviado (primary)
+                        "#198754",      // Entregado (success)
+                        "#dc3545"       // Cancelado (danger)
                     ],
-                    borderWidth: 1,
-                    borderColor: '#fff'
+                    borderWidth: 2,
+                    borderColor: fondoTarjeta
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
+                cutout: "60%",
                 plugins: {
                     legend: {
-                        position: 'bottom',
+                        position: "bottom",
                         labels: {
-                            padding: 15,
+                            padding: 12,
                             usePointStyle: true,
+                            boxWidth: 8,
                             font: {
                                 size: 12
                             }
                         }
                     },
                     tooltip: {
-                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                        padding: 12,
+                        ...tooltipBase,
                         callbacks: {
                             label: function (context) {
-                                const label = context.label || '';
+                                const label = context.label || "";
                                 const value = context.parsed || 0;
                                 // Sin pedidos, value/total = NaN% en el tooltip: si
                                 // el total es 0, el porcentaje es 0.
                                 const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
-                                return label + ': ' + value + ' (' + percentage + '%)';
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : "0.0";
+                                return label + ": " + value + " (" + percentage + "%)";
                             }
                         }
                     }
@@ -162,57 +177,42 @@ if (typeof Chart === "undefined") {
     };
 
     const armarMetodoPago = () => {
-        const canvas = document.getElementById('graficoMetodoPago');
+        const canvas = document.getElementById("graficoMetodoPago");
         if (!canvas || Chart.getChart(canvas)) return;
 
-        const datos = leerDatos('datosMetodoPago');
+        const datos = leerDatos("datosMetodoPago");
         if (!hayDatos(datos)) return;
 
-        const coloresMetodoPago = [
-            '#7c3aed',  // primary
-            '#198754',  // success
-            '#0dcaf0',  // info
-            '#ffc107',  // warning
-            '#6f42c1',  // purple
-            '#d63384',  // pink
-            '#20c997',  // teal
-            '#fd7e14'   // orange
-        ];
         new Chart(canvas, {
-            type: 'bar',
+            type: "bar",
             data: {
                 labels: datos.map(m => m.metodoDePago),
                 datasets: [{
-                    label: 'Ventas',
+                    label: "Ventas",
                     data: datos.map(m => m.totalVentas),
-                    backgroundColor: coloresMetodoPago.slice(0, datos.length),
+                    backgroundColor: "#7c3aed",
                     borderWidth: 0,
-                    borderRadius: 6
+                    borderRadius: 4,
+                    maxBarThickness: 32
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
-                indexAxis: 'y',
+                indexAxis: "y",
                 plugins: {
                     legend: {
                         display: false
                     },
                     tooltip: {
-                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                        padding: 12,
-                        titleFont: { size: 14, weight: 'bold' },
-                        bodyFont: { size: 13 },
+                        ...tooltipBase,
                         callbacks: {
                             label: function (context) {
-                                return ' Ventas: $' + context.parsed.x.toLocaleString('es-AR', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 0
-                                });
+                                return " Ventas: " + formatearPesos(context.parsed.x);
                             },
                             afterLabel: function (context) {
                                 const item = datos[context.dataIndex];
-                                return ' Pedidos: ' + item.cantidadPedidos + ' (' + item.porcentajeDelTotal + '%)';
+                                return " Pedidos: " + item.cantidadPedidos + " (" + item.porcentajeDelTotal + "%)";
                             }
                         }
                     }
@@ -222,14 +222,11 @@ if (typeof Chart === "undefined") {
                         beginAtZero: true,
                         ticks: {
                             callback: function (value) {
-                                return '$' + value.toLocaleString('es-AR', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 0
-                                });
+                                return formatearPesos(value);
                             }
                         },
                         grid: {
-                            color: 'rgba(0, 0, 0, 0.05)'
+                            color: colorGrilla
                         }
                     },
                     y: {
@@ -243,41 +240,41 @@ if (typeof Chart === "undefined") {
     };
 
     const armarDiaHora = () => {
-        const canvas = document.getElementById('graficoDiaHora');
+        const canvas = document.getElementById("graficoDiaHora");
         if (!canvas || Chart.getChart(canvas)) return;
 
-        const datos = leerDatos('datosDiaHora');
+        const datos = leerDatos("datosDiaHora");
         if (!hayDatos(datos)) return;
 
-        const diasOrdenados = datos.sort((a, b) => a.ordenDia - b.ordenDia);
+        const diasOrdenados = [...datos].sort((a, b) => a.ordenDia - b.ordenDia);
         new Chart(canvas, {
-            type: 'bar',
+            type: "bar",
             data: {
                 labels: diasOrdenados.map(d => d.diaSemana),
                 datasets: [
                     {
-                        label: 'Madrugada (00-06)',
+                        label: "Madrugada (00-06)",
                         data: diasOrdenados.map(d => d.madrugada),
-                        backgroundColor: '#6f42c1',
-                        borderRadius: 4
+                        backgroundColor: "#4c1d95",
+                        borderRadius: 3
                     },
                     {
-                        label: 'Mañana (06-12)',
+                        label: "Mañana (06-12)",
                         data: diasOrdenados.map(d => d.manana),
-                        backgroundColor: '#0dcaf0',
-                        borderRadius: 4
+                        backgroundColor: "#7c3aed",
+                        borderRadius: 3
                     },
                     {
-                        label: 'Tarde (12-18)',
+                        label: "Tarde (12-18)",
                         data: diasOrdenados.map(d => d.tarde),
-                        backgroundColor: '#ffc107',
-                        borderRadius: 4
+                        backgroundColor: "#a78bfa",
+                        borderRadius: 3
                     },
                     {
-                        label: 'Noche (18-00)',
+                        label: "Noche (18-00)",
                         data: diasOrdenados.map(d => d.noche),
-                        backgroundColor: '#7c3aed',
-                        borderRadius: 4
+                        backgroundColor: "#c4b5fd",
+                        borderRadius: 3
                     }
                 ]
             },
@@ -286,21 +283,19 @@ if (typeof Chart === "undefined") {
                 maintainAspectRatio: true,
                 plugins: {
                     legend: {
-                        position: 'bottom',
+                        position: "bottom",
                         labels: {
-                            padding: 15,
+                            padding: 12,
                             usePointStyle: true,
+                            boxWidth: 8,
                             font: { size: 12 }
                         }
                     },
                     tooltip: {
-                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                        padding: 12,
-                        titleFont: { size: 14, weight: 'bold' },
-                        bodyFont: { size: 13 },
+                        ...tooltipBase,
                         callbacks: {
                             label: function (context) {
-                                return ' ' + context.dataset.label + ': ' + context.parsed.y + ' pedidos';
+                                return " " + context.dataset.label + ": " + context.parsed.y + " pedidos";
                             }
                         }
                     }
@@ -314,10 +309,10 @@ if (typeof Chart === "undefined") {
                         stacked: true,
                         beginAtZero: true,
                         ticks: {
-                            stepSize: 1
+                            precision: 0
                         },
                         grid: {
-                            color: 'rgba(0, 0, 0, 0.05)'
+                            color: colorGrilla
                         }
                     }
                 }
@@ -336,33 +331,31 @@ if (typeof Chart === "undefined") {
         armarDiaHora();
     };
 
-    document.addEventListener('fragmento:pintado', armarGraficos);
+    document.addEventListener("fragmento:pintado", armarGraficos);
     // Cinturón y tirantes: si el reparto corrió antes de este script, el
     // pintado ya pasó — el armado directo lo recupera.
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', armarGraficos);
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", armarGraficos);
     } else {
         armarGraficos();
     }
 }
 
-// Relojito vivo: #ultimaActualizacion vive en el header estático del caparazón
-// (antes el intervalo tiraba TypeError cada 60s buscando un elemento que ya no
-// estaba).
+// Relojito vivo: #ultimaActualizacion vive en el header estático del caparazón.
 setInterval(() => {
-    const reloj = document.getElementById('ultimaActualizacion');
+    const reloj = document.getElementById("ultimaActualizacion");
     if (!reloj) return;
     const fecha = new Date();
     const opciones = {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
     };
-    reloj.textContent = fecha.toLocaleString('es-AR', opciones);
+    reloj.textContent = fecha.toLocaleString("es-AR", opciones);
 }, 60000);
 
 // Imprimir: los estilos @media print del dashboard ocultan botones y menús;
 // el diálogo del navegador permite guardar el reporte como PDF.
-document.getElementById('btnImprimir')?.addEventListener('click', () => window.print());
+document.getElementById("btnImprimir")?.addEventListener("click", () => window.print());

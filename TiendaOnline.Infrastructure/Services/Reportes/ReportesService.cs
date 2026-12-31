@@ -24,37 +24,118 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             _cache = cache ?? new MemoryCache(new MemoryCacheOptions());
         }
 
-        public async Task<DashboardDto> ObtenerDatosAsync(CancellationToken ct = default)
+        public Task<DashboardDto> ObtenerDatosAsync(CancellationToken ct = default)
+            => ObtenerDatosAsync(PeriodoReportes.Todo, ct);
+
+        public async Task<DashboardDto> ObtenerDatosAsync(PeriodoReportes periodo, CancellationToken ct = default)
         {
-            // El armado recorre TODOS los pedidos del negocio (promedio de
-            // preparación, mapa calendario, stock inmovilizado...). Es la consulta
-            // más cara del panel y su resultado no exige frescura al segundo: se
-            // guarda 60 segundos, así cada visita de un admin curioso (F5 sobre
-            // F5) deja de repaginar la base completa.
-            return await _cache.GetOrCreateAsync(ClaveCacheDashboard, async entrada =>
+            // El armado recorre los pedidos del negocio (promedio de preparación,
+            // mapa calendario, stock inmovilizado...). Es la consulta más cara del
+            // panel y su resultado no exige frescura al segundo: se guarda 60
+            // segundos con una entrada por período, así F5 sobre F5 (o cambiar de
+            // preset y volver) deja de repaginar la base completa.
+            var clave = $"{ClaveCacheDashboard}:{periodo.Clave()}";
+            return await _cache.GetOrCreateAsync(clave, async entrada =>
             {
                 entrada.AbsoluteExpirationRelativeToNow = VigenciaDelDashboard;
+                var ventana = VentanaReportes.Calcular(periodo, DateTime.Now);
 
-                var dashboard = new DashboardDto
+                return new DashboardDto
                 {
-                    MetricasGenerales = await ObtenerMetricasGeneralesAsync(ct),
-                    TopProductos = await ObtenerTopProductosAsync(10, ct),
-                    TopClientes = await ObtenerTopClientesAsync(10, ct),
-                    VentasPorCategoria = await ObtenerVentasPorCategoriaAsync(ct),
-                    VentasPorMes = await ObtenerVentasPorMesAsync(12, ct),
-                    EstadisticasPedidos = await ObtenerEstadisticasPedidosAsync(ct),
-                    VentasPorMetodoDePago = await ObtenerVentasPorMetodoDePagoAsync(ct),
-                    VentasPorDiaHora = await ObtenerVentasPorDiaHoraAsync(ct),
+                    Periodo = periodo,
+                    MetricasGenerales = await ObtenerMetricasGeneralesAsync(ventana, ct),
+                    TopProductos = await ObtenerTopProductosAsync(10, ventana, ct),
+                    TopClientes = await ObtenerTopClientesAsync(10, ventana, ct),
+                    VentasPorCategoria = await ObtenerVentasPorCategoriaAsync(ventana, ct),
+                    VentasPorMes = await ObtenerVentasPorMesAsync(ventana, ct),
+                    EstadisticasPedidos = await ObtenerEstadisticasPedidosAsync(ventana, ct),
+                    VentasPorMetodoDePago = await ObtenerVentasPorMetodoDePagoAsync(ventana, ct),
+                    VentasPorDiaHora = await ObtenerVentasPorDiaHoraAsync(ventana, ct),
                     StockInmovilizado = await ObtenerStockInmovilizadoAsync(ct)
                 };
-
-                return dashboard;
             }) ?? new DashboardDto();
         }
 
-        private async Task<MetricasGeneralesDto> ObtenerMetricasGeneralesAsync(CancellationToken ct)
+        /// <summary>
+        /// Ventana de fechas de un período del dashboard. En Todo no filtra
+        /// (Filtrado = false): las consultas quedan como el dashboard histórico.
+        /// En un preset la ventana arranca a las 00:00 (o día 1 del mes, en 12m)
+        /// y cierra en "ahora"; la comparación es contra la ventana anterior de
+        /// igual duración [Desde - duración, Desde).
+        /// </summary>
+        private readonly record struct VentanaReportes(
+            PeriodoReportes Periodo,
+            bool Filtrado,
+            DateTime Desde,
+            DateTime Hasta,
+            DateTime DesdeAnterior,
+            DateTime Ahora)
         {
-            var fechaActual = DateTime.Now;
+            public static VentanaReportes Calcular(PeriodoReportes periodo, DateTime ahora)
+            {
+                if (periodo == PeriodoReportes.Todo)
+                {
+                    return new VentanaReportes(periodo, false, ahora, ahora, ahora, ahora);
+                }
+
+                var hoy = ahora.Date;
+                var desde = periodo switch
+                {
+                    PeriodoReportes.UltimoDia => hoy,
+                    PeriodoReportes.Ultimos3Dias => hoy.AddDays(-2),
+                    PeriodoReportes.UltimaSemana => hoy.AddDays(-6),
+                    PeriodoReportes.UltimoMes => hoy.AddDays(-29),
+                    PeriodoReportes.Ultimos3Meses => hoy.AddDays(-89),
+                    PeriodoReportes.Ultimos6Meses => hoy.AddDays(-179),
+                    PeriodoReportes.Ultimos12Meses => new DateTime(hoy.Year, hoy.Month, 1).AddMonths(-11),
+                    _ => hoy
+                };
+
+                var duracion = ahora - desde;
+                return new VentanaReportes(periodo, true, desde, ahora, desde - duracion, ahora);
+            }
+        }
+
+        private IQueryable<Pedido> PedidosEnVentana(VentanaReportes ventana)
+        {
+            IQueryable<Pedido> query = _context.Pedidos.AsNoTracking();
+            if (ventana.Filtrado)
+            {
+                var desde = ventana.Desde;
+                var hasta = ventana.Hasta;
+                query = query.Where(p => p.FechaPedido >= desde && p.FechaPedido <= hasta);
+            }
+
+            return query;
+        }
+
+        private IQueryable<Pedido> PedidosAprobadosEnVentana(VentanaReportes ventana)
+            => PedidosEnVentana(ventana).Where(p => p.EstadoPago == EstadoPago.Aprobado);
+
+        private IQueryable<DetallePedido> DetallesAprobadosEnVentana(VentanaReportes ventana)
+        {
+            var query = _context.DetallesPedido
+                .AsNoTracking()
+                .Where(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado);
+
+            if (ventana.Filtrado)
+            {
+                var desde = ventana.Desde;
+                var hasta = ventana.Hasta;
+                query = query.Where(dp => dp.Pedido.FechaPedido >= desde && dp.Pedido.FechaPedido <= hasta);
+            }
+
+            return query;
+        }
+
+        private async Task<MetricasGeneralesDto> ObtenerMetricasGeneralesAsync(VentanaReportes ventana, CancellationToken ct)
+        {
+            if (ventana.Filtrado)
+            {
+                return await ObtenerMetricasGeneralesDelPeriodoAsync(ventana, ct);
+            }
+
+            var fechaActual = ventana.Ahora;
             var inicioMesActual = new DateTime(fechaActual.Year, fechaActual.Month, 1);
             // Bordes exclusivos: "inicio del mes siguiente" en vez de "último
             // día del mes" — un corte <= último-día-00:00 dejaba fuera todos los
@@ -139,7 +220,7 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             var pedidosCobrados = pedidos?.Cobrados ?? 0;
             var promedioVentaPorPedido = pedidosCobrados > 0 ? ventasTotales / pedidosCobrados : 0;
 
-            var tiempoPromedioPreparacionHoras = await CalcularTiempoPromedioPreparacionAsync(ct);
+            var tiempoPromedioPreparacionHoras = await CalcularTiempoPromedioPreparacionAsync(ventana, ct);
 
             return new MetricasGeneralesDto
             {
@@ -158,14 +239,112 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             };
         }
 
-        private async Task<double> CalcularTiempoPromedioPreparacionAsync(CancellationToken ct)
+        private async Task<MetricasGeneralesDto> ObtenerMetricasGeneralesDelPeriodoAsync(VentanaReportes ventana, CancellationToken ct)
+        {
+            var desde = ventana.Desde;
+            var hasta = ventana.Hasta;
+            var desdeAnterior = ventana.DesdeAnterior;
+
+            var ventas = await _context.DetallesPedido
+                .AsNoTracking()
+                .GroupBy(dp => 1)
+                .Select(g => new
+                {
+                    Periodo = g.Sum(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado
+                        && dp.Pedido.FechaPedido >= desde
+                        && dp.Pedido.FechaPedido <= hasta
+                        ? dp.Cantidad * dp.PrecioUnitario
+                        : 0m),
+                    Anterior = g.Sum(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado
+                        && dp.Pedido.FechaPedido >= desdeAnterior
+                        && dp.Pedido.FechaPedido < desde
+                        ? dp.Cantidad * dp.PrecioUnitario
+                        : 0m)
+                })
+                .FirstOrDefaultAsync(ct);
+
+            var pedidos = await _context.Pedidos
+                .AsNoTracking()
+                .GroupBy(p => 1)
+                .Select(g => new
+                {
+                    Periodo = g.Count(p => p.FechaPedido >= desde && p.FechaPedido <= hasta),
+                    Anterior = g.Count(p => p.FechaPedido >= desdeAnterior && p.FechaPedido < desde),
+                    Cobrados = g.Count(p => p.EstadoPago == EstadoPago.Aprobado
+                        && p.FechaPedido >= desde
+                        && p.FechaPedido <= hasta),
+                    EnvioPeriodo = g.Sum(p => p.EstadoPago == EstadoPago.Aprobado
+                        && p.FechaPedido >= desde
+                        && p.FechaPedido <= hasta
+                        ? p.CostoEnvio
+                        : 0m),
+                    EnvioAnterior = g.Sum(p => p.EstadoPago == EstadoPago.Aprobado
+                        && p.FechaPedido >= desdeAnterior
+                        && p.FechaPedido < desde
+                        ? p.CostoEnvio
+                        : 0m)
+                })
+                .FirstOrDefaultAsync(ct);
+
+            var clientes = await _context.Usuarios
+                .AsNoTracking()
+                .Where(u => u.Rol == Rol.Usuario && u.Activo)
+                .GroupBy(u => 1)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    Periodo = g.Count(u => u.FechaCreacion >= desde && u.FechaCreacion <= hasta),
+                    Anterior = g.Count(u => u.FechaCreacion >= desdeAnterior && u.FechaCreacion < desde)
+                })
+                .FirstOrDefaultAsync(ct);
+
+            var productosBajoStock = await _context.Productos
+                .AsNoTracking()
+                .Where(p => p.Stock < 10 && p.Activo)
+                .CountAsync(ct);
+
+            var ventasPeriodo = (ventas?.Periodo ?? 0m) + (pedidos?.EnvioPeriodo ?? 0m);
+            var ventasAnterior = (ventas?.Anterior ?? 0m) + (pedidos?.EnvioAnterior ?? 0m);
+            var pedidosPeriodo = pedidos?.Periodo ?? 0;
+            var pedidosAnterior = pedidos?.Anterior ?? 0;
+            var cobradosPeriodo = pedidos?.Cobrados ?? 0;
+
+            var tiempoPromedioPreparacionHoras = await CalcularTiempoPromedioPreparacionAsync(ventana, ct);
+
+            return new MetricasGeneralesDto
+            {
+                VentasTotales = ventasPeriodo,
+                VentasMesActual = ventasPeriodo,
+                TotalPedidos = pedidosPeriodo,
+                PedidosMesActual = pedidosPeriodo,
+                TotalClientes = clientes?.Total ?? 0,
+                ClientesMesActual = clientes?.Periodo ?? 0,
+                ProductosBajoStock = productosBajoStock,
+                PromedioVentaPorPedido = cobradosPeriodo > 0 ? ventasPeriodo / cobradosPeriodo : 0,
+                TiempoPromedioPreparacionHoras = tiempoPromedioPreparacionHoras,
+                PorcentajeCambioVentas = CalcularPorcentajeCambio(ventasAnterior, ventasPeriodo),
+                PorcentajeCambioPedidos = CalcularPorcentajeCambio(pedidosAnterior, pedidosPeriodo),
+                PorcentajeCambioClientes = CalcularPorcentajeCambio(clientes?.Anterior ?? 0, clientes?.Periodo ?? 0)
+            };
+        }
+
+        private async Task<double> CalcularTiempoPromedioPreparacionAsync(VentanaReportes ventana, CancellationToken ct)
         {
             // La base filtra lo inútil (solo pedidos con ambas fechas); el
             // promedio es en memoria porque la aritmética de TIME por servidor
             // (DateDiff de SQL Server) no existe en el proveedor SQLite de los tests.
-            var conAmbasFechas = await _context.Pedidos
+            var query = _context.Pedidos
                 .AsNoTracking()
-                .Where(p => p.FechaEnPreparacion.HasValue && p.FechaEnvio.HasValue)
+                .Where(p => p.FechaEnPreparacion.HasValue && p.FechaEnvio.HasValue);
+
+            if (ventana.Filtrado)
+            {
+                var desde = ventana.Desde;
+                var hasta = ventana.Hasta;
+                query = query.Where(p => p.FechaPedido >= desde && p.FechaPedido <= hasta);
+            }
+
+            var conAmbasFechas = await query
                 .Select(p => new { p.FechaEnPreparacion, p.FechaEnvio })
                 .ToListAsync(ct);
 
@@ -177,15 +356,29 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             return horas.Any() ? horas.Average() : 0;
         }
 
-        private async Task<List<VentasPorDiaHoraDto>> ObtenerVentasPorDiaHoraAsync(CancellationToken ct)
+        private async Task<List<VentasPorDiaHoraDto>> ObtenerVentasPorDiaHoraAsync(VentanaReportes ventana, CancellationToken ct)
         {
-            // Ventana de 12 meses: el mapa de calor describe la operación actual,
-            // no la historia completa (es tráfico de pedidos, no plata: por eso
-            // vale el filtro de cancelados además del rango).
-            var haceDoceMeses = DateTime.Now.AddMonths(-12);
-            var pedidos = await _context.Pedidos
+            // Ventana de 12 meses en Todo: el mapa de calor describe la operación
+            // actual, no la historia completa (es tráfico de pedidos, no plata:
+            // por eso vale el filtro de cancelados además del rango). Con un
+            // período elegido manda la ventana del período.
+            var query = _context.Pedidos
                 .AsNoTracking()
-                .Where(p => p.FechaPedido >= haceDoceMeses && p.Estado != EstadoPedido.Cancelado)
+                .Where(p => p.Estado != EstadoPedido.Cancelado);
+
+            if (ventana.Filtrado)
+            {
+                var desde = ventana.Desde;
+                var hasta = ventana.Hasta;
+                query = query.Where(p => p.FechaPedido >= desde && p.FechaPedido <= hasta);
+            }
+            else
+            {
+                var haceDoceMeses = ventana.Ahora.AddMonths(-12);
+                query = query.Where(p => p.FechaPedido >= haceDoceMeses);
+            }
+
+            var pedidos = await query
                 .Select(p => new { p.FechaPedido })
                 .ToListAsync(ct);
 
@@ -250,6 +443,8 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
 
         private async Task<List<StockInmovilizadoDto>> ObtenerStockInmovilizadoAsync(CancellationToken ct)
         {
+            // Stock inmovilizado es una foto actual (ventana propia de 90 días),
+            // no depende del período elegido en el dashboard.
             var fechaLimite = DateTime.Now.AddDays(-90);
 
             // Producto + categoría se proyectan juntos: no hace falta materializar
@@ -315,11 +510,9 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             return stockInmovilizado;
         }
 
-        private async Task<List<ProductoMasVendidoDto>> ObtenerTopProductosAsync(int cantidad, CancellationToken ct)
+        private async Task<List<ProductoMasVendidoDto>> ObtenerTopProductosAsync(int cantidad, VentanaReportes ventana, CancellationToken ct)
         {
-            return await _context.DetallesPedido
-                .AsNoTracking()
-                .Where(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado)
+            return await DetallesAprobadosEnVentana(ventana)
                 .GroupBy(dp => new { dp.ProductoId, dp.Producto.Nombre, dp.Producto.ImagenUrl, Categoria = dp.Producto.Categoria!.Nombre })
                 .Select(g => new ProductoMasVendidoDto
                 {
@@ -335,11 +528,10 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
                 .ToListAsync(ct);
         }
 
-        private async Task<List<ClienteTopDto>> ObtenerTopClientesAsync(int cantidad, CancellationToken ct)
+        private async Task<List<ClienteTopDto>> ObtenerTopClientesAsync(int cantidad, VentanaReportes ventana, CancellationToken ct)
         {
-            var clientes = await _context.Pedidos
-                .AsNoTracking()
-                .Where(p => p.EstadoPago == EstadoPago.Aprobado && p.Usuario.Rol == Rol.Usuario)
+            var clientes = await PedidosAprobadosEnVentana(ventana)
+                .Where(p => p.Usuario.Rol == Rol.Usuario)
                 .GroupBy(p => new { p.UsuarioId, p.Usuario.Nombre, p.Usuario.Apellido, p.Usuario.Email })
                 .Select(g => new
                 {
@@ -365,11 +557,9 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             }).ToList();
         }
 
-        private async Task<List<VentaPorCategoriaDto>> ObtenerVentasPorCategoriaAsync(CancellationToken ct)
+        private async Task<List<VentaPorCategoriaDto>> ObtenerVentasPorCategoriaAsync(VentanaReportes ventana, CancellationToken ct)
         {
-            var ventas = await _context.DetallesPedido
-                .AsNoTracking()
-                .Where(dp => dp.Pedido.EstadoPago == EstadoPago.Aprobado)
+            var ventas = await DetallesAprobadosEnVentana(ventana)
                 .GroupBy(dp => dp.Producto.Categoria!.Nombre)
                 .Select(g => new VentaPorCategoriaDto
                 {
@@ -389,13 +579,32 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             return ventas;
         }
 
-        private async Task<List<VentaPorMesDto>> ObtenerVentasPorMesAsync(int meses, CancellationToken ct)
+        private async Task<List<VentaPorMesDto>> ObtenerVentasPorMesAsync(VentanaReportes ventana, CancellationToken ct)
         {
-            var fechaInicio = DateTime.Now.AddMonths(-meses);
+            // La evolución adapta la granularidad: diaria hasta Último mes (un
+            // punto por día, label dd/MM) y mensual de 3 meses en adelante (3 y 6
+            // meses arrancan en el mes de Desde; 12m y Todo muestran los 12 meses
+            // calendario desde el día 1 del mes -11). Los períodos sin ventas se
+            // rellenan con 0.
+            if (ventana.Periodo is PeriodoReportes.UltimoDia
+                or PeriodoReportes.Ultimos3Dias
+                or PeriodoReportes.UltimaSemana
+                or PeriodoReportes.UltimoMes)
+            {
+                return await ObtenerVentasPorDiaAsync(ventana, ct);
+            }
+
+            var inicioMes = ventana.Periodo is PeriodoReportes.Ultimos3Meses or PeriodoReportes.Ultimos6Meses
+                ? new DateTime(ventana.Desde.Year, ventana.Desde.Month, 1)
+                : new DateTime(ventana.Ahora.Year, ventana.Ahora.Month, 1).AddMonths(-11);
+            var finExclusivo = new DateTime(ventana.Ahora.Year, ventana.Ahora.Month, 1).AddMonths(1);
+
+            var inicioDatos = ventana.Filtrado ? ventana.Desde : inicioMes;
+            var finDatos = ventana.Filtrado ? ventana.Hasta.AddTicks(1) : finExclusivo;
 
             var ventasPorMes = await _context.Pedidos
                 .AsNoTracking()
-                .Where(p => p.FechaPedido >= fechaInicio && p.EstadoPago == EstadoPago.Aprobado)
+                .Where(p => p.FechaPedido >= inicioDatos && p.FechaPedido < finDatos && p.EstadoPago == EstadoPago.Aprobado)
                 .GroupBy(p => new { p.FechaPedido.Year, p.FechaPedido.Month })
                 .Select(g => new
                 {
@@ -404,23 +613,67 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
                     TotalVentas = g.SelectMany(p => p.DetallesPedido).Sum(dp => dp.Cantidad * dp.PrecioUnitario) + g.Sum(p => p.CostoEnvio),
                     CantidadPedidos = g.Count()
                 })
-                .OrderBy(v => v.Year).ThenBy(v => v.Month)
                 .ToListAsync(ct);
 
-            return ventasPorMes.Select(v => new VentaPorMesDto
+            var porMes = ventasPorMes.ToDictionary(v => (v.Year, v.Month));
+            var serie = new List<VentaPorMesDto>();
+            for (var mes = inicioMes; mes < finExclusivo; mes = mes.AddMonths(1))
             {
-                Mes = v.Month,
-                Anio = v.Year,
-                NombreMes = ObtenerNombreMes(v.Month, v.Year),
-                TotalVentas = v.TotalVentas,
-                CantidadPedidos = v.CantidadPedidos
-            }).ToList();
+                porMes.TryGetValue((mes.Year, mes.Month), out var venta);
+                serie.Add(new VentaPorMesDto
+                {
+                    Mes = mes.Month,
+                    Anio = mes.Year,
+                    NombreMes = ObtenerNombreMes(mes.Month, mes.Year),
+                    TotalVentas = venta?.TotalVentas ?? 0m,
+                    CantidadPedidos = venta?.CantidadPedidos ?? 0
+                });
+            }
+
+            return serie;
         }
 
-        private async Task<EstadisticasPedidosDto> ObtenerEstadisticasPedidosAsync(CancellationToken ct)
+        private async Task<List<VentaPorMesDto>> ObtenerVentasPorDiaAsync(VentanaReportes ventana, CancellationToken ct)
         {
-            var estados = await _context.Pedidos
+            var inicio = ventana.Desde.Date;
+            var fin = ventana.Ahora.Date;
+            var finDatos = ventana.Hasta.AddTicks(1);
+
+            var ventasPorDia = await _context.Pedidos
                 .AsNoTracking()
+                .Where(p => p.FechaPedido >= inicio && p.FechaPedido < finDatos && p.EstadoPago == EstadoPago.Aprobado)
+                .GroupBy(p => new { p.FechaPedido.Year, p.FechaPedido.Month, p.FechaPedido.Day })
+                .Select(g => new
+                {
+                    g.Key.Year,
+                    g.Key.Month,
+                    g.Key.Day,
+                    TotalVentas = g.SelectMany(p => p.DetallesPedido).Sum(dp => dp.Cantidad * dp.PrecioUnitario) + g.Sum(p => p.CostoEnvio),
+                    CantidadPedidos = g.Count()
+                })
+                .ToListAsync(ct);
+
+            var porDia = ventasPorDia.ToDictionary(v => new DateTime(v.Year, v.Month, v.Day));
+            var serie = new List<VentaPorMesDto>();
+            for (var dia = inicio; dia <= fin; dia = dia.AddDays(1))
+            {
+                porDia.TryGetValue(dia, out var venta);
+                serie.Add(new VentaPorMesDto
+                {
+                    Mes = dia.Month,
+                    Anio = dia.Year,
+                    NombreMes = dia.ToString("dd/MM", CultureInfo.InvariantCulture),
+                    TotalVentas = venta?.TotalVentas ?? 0m,
+                    CantidadPedidos = venta?.CantidadPedidos ?? 0
+                });
+            }
+
+            return serie;
+        }
+
+        private async Task<EstadisticasPedidosDto> ObtenerEstadisticasPedidosAsync(VentanaReportes ventana, CancellationToken ct)
+        {
+            var estados = await PedidosEnVentana(ventana)
                 .GroupBy(p => p.Estado)
                 .Select(g => new { Estado = g.Key, Cantidad = g.Count() })
                 .ToListAsync(ct);
@@ -448,14 +701,12 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
             };
         }
 
-        private async Task<List<VentaPorMetodoDePagoDto>> ObtenerVentasPorMetodoDePagoAsync(CancellationToken ct)
+        private async Task<List<VentaPorMetodoDePagoDto>> ObtenerVentasPorMetodoDePagoAsync(VentanaReportes ventana, CancellationToken ct)
         {
             // Fetch del enum (la columna es texto) y agrupación en memoria: los
             // GroupBy sobre columnas con converter son frágiles de traducir y el
             // volumen lo permite (el dashboard cachea 60 s).
-            var filas = await _context.Pedidos
-                .AsNoTracking()
-                .Where(p => p.EstadoPago == EstadoPago.Aprobado)
+            var filas = await PedidosAprobadosEnVentana(ventana)
                 .Select(p => new
                 {
                     p.MetodoPago,
@@ -496,5 +747,3 @@ namespace TiendaOnline.Infrastructure.Services.Reportes
         }
     }
 }
-
-

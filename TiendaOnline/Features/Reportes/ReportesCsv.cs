@@ -34,7 +34,7 @@ namespace TiendaOnline.Features.Reportes
 
         public static string Armar(ReporteExportable reporte, DashboardDto datos) => reporte switch
         {
-            ReporteExportable.Resumen => ArmarResumen(datos.MetricasGenerales),
+            ReporteExportable.Resumen => ArmarResumen(datos),
             ReporteExportable.VentasPorMes => ArmarVentasPorMes(datos.VentasPorMes),
             ReporteExportable.EstadosPedidos => ArmarEstadosPedidos(datos.EstadisticasPedidos),
             ReporteExportable.VentasPorCategoria => ArmarVentasPorCategoria(datos.VentasPorCategoria),
@@ -83,29 +83,41 @@ namespace TiendaOnline.Features.Reportes
             return memoria.ToArray();
         }
 
-        private static string ArmarResumen(MetricasGeneralesDto metricas)
+        private static string ArmarResumen(DashboardDto datos)
         {
+            var metricas = datos.MetricasGenerales;
+            var esTodo = datos.Periodo == PeriodoReportes.Todo;
             var sb = new StringBuilder();
             Fila(sb, "Métrica", "Valor");
-            Fila(sb, "Ventas totales", metricas.VentasTotales.ToString("N2", Cultura));
-            Fila(sb, "Ventas del mes", metricas.VentasMesActual.ToString("N2", Cultura));
-            Fila(sb, "Pedidos totales", metricas.TotalPedidos.ToString(Cultura));
-            Fila(sb, "Pedidos del mes", metricas.PedidosMesActual.ToString(Cultura));
+            Fila(sb, "Período", datos.Periodo.Etiqueta());
+            if (esTodo)
+            {
+                Fila(sb, "Ventas totales", metricas.VentasTotales.ToString("N2", Cultura));
+                Fila(sb, "Ventas del mes", metricas.VentasMesActual.ToString("N2", Cultura));
+                Fila(sb, "Pedidos totales", metricas.TotalPedidos.ToString(Cultura));
+                Fila(sb, "Pedidos del mes", metricas.PedidosMesActual.ToString(Cultura));
+            }
+            else
+            {
+                Fila(sb, "Ventas del período", metricas.VentasTotales.ToString("N2", Cultura));
+                Fila(sb, "Pedidos del período", metricas.TotalPedidos.ToString(Cultura));
+            }
             Fila(sb, "Clientes activos", metricas.TotalClientes.ToString(Cultura));
-            Fila(sb, "Clientes nuevos del mes", metricas.ClientesMesActual.ToString(Cultura));
+            Fila(sb, esTodo ? "Clientes nuevos del mes" : "Clientes nuevos del período", metricas.ClientesMesActual.ToString(Cultura));
             Fila(sb, "Productos con stock bajo", metricas.ProductosBajoStock.ToString(Cultura));
             Fila(sb, "Ticket promedio", metricas.PromedioVentaPorPedido.ToString("N2", Cultura));
             Fila(sb, "Tiempo promedio de preparación (horas)", metricas.TiempoPromedioPreparacionHoras.ToString("N1", Cultura));
-            Fila(sb, "Variación de ventas vs mes anterior (%)", metricas.PorcentajeCambioVentas.ToString("N1", Cultura));
-            Fila(sb, "Variación de pedidos vs mes anterior (%)", metricas.PorcentajeCambioPedidos.ToString("N1", Cultura));
-            Fila(sb, "Variación de clientes vs mes anterior (%)", metricas.PorcentajeCambioClientes.ToString("N1", Cultura));
+            var comparacion = esTodo ? "vs mes anterior" : "vs período anterior";
+            Fila(sb, $"Variación de ventas {comparacion} (%)", metricas.PorcentajeCambioVentas.ToString("N1", Cultura));
+            Fila(sb, $"Variación de pedidos {comparacion} (%)", metricas.PorcentajeCambioPedidos.ToString("N1", Cultura));
+            Fila(sb, $"Variación de clientes {comparacion} (%)", metricas.PorcentajeCambioClientes.ToString("N1", Cultura));
             return sb.ToString();
         }
 
         private static string ArmarVentasPorMes(List<VentaPorMesDto> ventas)
         {
             var sb = new StringBuilder();
-            Fila(sb, "Mes", "Pedidos", "Ventas");
+            Fila(sb, "Período", "Pedidos", "Ventas");
             foreach (var venta in ventas)
             {
                 Fila(sb,

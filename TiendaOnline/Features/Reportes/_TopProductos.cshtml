@@ -4,27 +4,33 @@
    producto. La tarjeta vive en el caparazón. *@
 @if (Model.Any())
 {
-    <div class="list-group list-group-flush">
+    <ul class="list-group list-group-flush">
         @foreach (var producto in Model.Take(5))
         {
-            <div class="list-group-item bg-transparent border-0">
-                <div class="d-flex align-items-center">
-                    <img src="@producto.ImagenUrl" alt="@producto.Nombre"
-                         class="rounded me-3" style="width: 50px; height: 50px; object-fit: cover;">
-                    <div class="flex-grow-1">
-                        <h6 class="mb-0">@producto.Nombre</h6>
-                        <small class="text-muted">@producto.Categoria</small>
-                    </div>
-                    <div class="text-center">
-                        <div class="fw-bold">@producto.CantidadVendida</div>
-                        <small class="text-muted">unidades</small>
-                    </div>
+            <li class="list-group-item d-flex align-items-center gap-3">
+                @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
+                {
+                    <img src="@producto.ImagenUrl" alt="" class="admin-thumb rounded flex-shrink-0" />
+                }
+                else
+                {
+                    <span class="admin-thumb d-inline-flex align-items-center justify-content-center bg-body-tertiary border rounded flex-shrink-0" aria-hidden="true">
+                        <i class="bi bi-box-seam text-body-secondary"></i>
+                    </span>
+                }
+                <div class="flex-grow-1 overflow-hidden text-break">
+                    <div class="small fw-medium">@producto.Nombre</div>
+                    <div class="small text-body-secondary">@producto.Categoria</div>
                 </div>
-            </div>
+                <div class="text-end flex-shrink-0">
+                    <div class="small fw-semibold">@producto.CantidadVendida</div>
+                    <div class="small text-body-secondary">unidades</div>
+                </div>
+            </li>
         }
-    </div>
+    </ul>
 }
 else
 {
-    <p class="text-muted text-center py-4">No hay datos disponibles</p>
+    <p class="text-body-secondary small text-center py-4 mb-0">Todavía no hay productos vendidos.</p>
 }

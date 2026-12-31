@@ -2,6 +2,7 @@
 {
     public class DashboardDto
     {
+        public PeriodoReportes Periodo { get; set; } = PeriodoReportes.Todo;
         public MetricasGeneralesDto MetricasGenerales { get; set; } = new();
         public List<ProductoMasVendidoDto> TopProductos { get; set; } = new();
         public List<ClienteTopDto> TopClientes { get; set; } = new();

@@ -23,6 +23,12 @@ namespace TiendaOnline.Features.Reportes
     // Métricas generales del negocio
     public class MetricasGenerales
     {
+        // Labels de las tarjetas: en Todo hablan del mes en curso; con un
+        // período filtrado hablan del período elegido.
+        public string EtiquetaVentas { get; set; } = "Ventas del mes";
+        public string EtiquetaPedidos { get; set; } = "Pedidos del mes";
+        public string LeyendaComparacion { get; set; } = "vs mes anterior";
+
         public decimal VentasTotales { get; set; }
         public decimal VentasMesActual { get; set; }
         public int TotalPedidos { get; set; }

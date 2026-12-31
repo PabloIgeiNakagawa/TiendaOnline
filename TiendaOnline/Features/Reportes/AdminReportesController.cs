@@ -24,9 +24,9 @@ namespace TiendaOnline.Features.Reportes
         // esqueletos son maquinaria de site.js con data-* de la vista, igual que
         // en el panel de /admin.
         [HttpGet("[action]")]
-        public IActionResult Dashboard()
+        public IActionResult Dashboard(string? periodo)
         {
-            return View();
+            return View(PeriodoReportesExtensions.Parsear(periodo));
         }
 
         // TODO DE GOLPE: el caparazón pide su cuerpo completo en UN fetch. La
@@ -35,14 +35,18 @@ namespace TiendaOnline.Features.Reportes
         // site.js reparte por clave y pinta el dashboard junto. La base corre
         // UNA vez por carga (los datos viven en cache del service).
         [HttpGet("[action]")]
-        public async Task<IActionResult> Secciones()
+        public async Task<IActionResult> Secciones(string? periodo)
         {
-            var datosDto = await _reportesService.ObtenerDatosAsync(HttpContext.RequestAborted);
+            var periodoSeleccionado = PeriodoReportesExtensions.Parsear(periodo);
+            var datosDto = await _reportesService.ObtenerDatosAsync(periodoSeleccionado, HttpContext.RequestAborted);
 
             var viewModel = new DashboardViewModel
             {
                 MetricasGenerales = new MetricasGenerales
                 {
+                    EtiquetaVentas = datosDto.Periodo.EtiquetaVentas(),
+                    EtiquetaPedidos = datosDto.Periodo.EtiquetaPedidos(),
+                    LeyendaComparacion = datosDto.Periodo.LeyendaComparacion(),
                     VentasTotales = datosDto.MetricasGenerales.VentasTotales,
                     VentasMesActual = datosDto.MetricasGenerales.VentasMesActual,
                     TotalPedidos = datosDto.MetricasGenerales.TotalPedidos,
@@ -148,7 +152,7 @@ namespace TiendaOnline.Features.Reportes
         // mismos datos cacheados del dashboard (lo que se ve es lo que se baja).
         // GET sin efectos: no lleva antiforgery.
         [HttpGet("[action]")]
-        public async Task<IActionResult> Exportar(string? reporte)
+        public async Task<IActionResult> Exportar(string? reporte, string? periodo)
         {
             ReporteExportable? tipo = null;
             if (!string.IsNullOrWhiteSpace(reporte))
@@ -162,7 +166,8 @@ namespace TiendaOnline.Features.Reportes
                 tipo = parseado;
             }
 
-            var datos = await _reportesService.ObtenerDatosAsync(HttpContext.RequestAborted);
+            var periodoSeleccionado = PeriodoReportesExtensions.Parsear(periodo);
+            var datos = await _reportesService.ObtenerDatosAsync(periodoSeleccionado, HttpContext.RequestAborted);
 
             if (tipo is null)
             {

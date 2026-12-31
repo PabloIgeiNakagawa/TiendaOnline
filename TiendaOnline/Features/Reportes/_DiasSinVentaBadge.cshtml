@@ -1,0 +1,18 @@
+@model int?
+@* Badge de días sin venta de un producto del stock inmovilizado. *@
+@if (Model is null)
+{
+    <span class="badge text-bg-secondary text-nowrap">Nunca se vendió</span>
+}
+else if (Model > 120)
+{
+    <span class="badge text-bg-danger text-nowrap">@Model días</span>
+}
+else if (Model > 90)
+{
+    <span class="badge text-bg-warning text-nowrap">@Model días</span>
+}
+else
+{
+    <span class="badge text-bg-secondary text-nowrap">@Model días</span>
+}

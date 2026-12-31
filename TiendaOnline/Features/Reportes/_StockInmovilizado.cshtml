@@ -2,98 +2,109 @@
 @model List<StockInmovilizado>
 @* Contenido de Stock Inmovilizado: productos con stock sin ventas en 90 días.
    La tarjeta vive en el caparazón; el recorte a 15 filas es de display —
-   el conteo completo del stock inmovilizado se calcula server-side. *@
+   el conteo completo del stock inmovilizado se calcula server-side.
+   Tabla en desktop y lista en mobile (mismo patrón que el widget de
+   pedidos recientes del panel). *@
 @if (Model.Any())
 {
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <p class="text-muted mb-0 small">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-bottom">
+        <p class="text-body-secondary small mb-0">
             @Model.Count productos con stock sin ventas en los últimos 90 días
         </p>
-        <span class="badge bg-danger">
+        <span class="small fw-medium text-danger">
             $@Model.Sum(s => s.ValorInvertido).ToString("N0") invertido
         </span>
     </div>
-    <div class="table-responsive bg-transparent">
-        <table class="table table-hover align-middle">
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-sm table-hover align-middle mb-0">
             <thead>
-                <tr>
-                    <th class="bg-transparent text-muted small uppercase">Producto</th>
-                    <th class="text-center bg-transparent text-muted small uppercase">Stock</th>
-                    <th class="text-end bg-transparent text-muted small uppercase">Precio</th>
-                    <th class="text-end bg-transparent text-muted small uppercase">Valor Invertido</th>
-                    <th class="text-center bg-transparent text-muted small uppercase">Última Venta</th>
-                    <th class="text-center bg-transparent text-muted small uppercase">Días sin venta</th>
+                <tr class="small text-body-secondary">
+                    <th class="fw-medium ps-3">Producto</th>
+                    <th class="fw-medium text-end">Stock</th>
+                    <th class="fw-medium text-end">Precio</th>
+                    <th class="fw-medium text-end">Valor invertido</th>
+                    <th class="fw-medium text-end">Última venta</th>
+                    <th class="fw-medium text-end pe-3">Días sin venta</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var producto in Model.Take(15))
                 {
                     <tr>
-                        <td class="bg-transparent">
-                            <div class="d-flex align-items-center">
-                                <img src="@producto.ImagenUrl" alt="@producto.Nombre"
-                                     class="rounded me-3" style="width: 45px; height: 45px; object-fit: cover;">
-                                <div>
-                                    <div class="fw-medium">@producto.Nombre</div>
-                                    <small class="text-muted">@producto.Categoria</small>
+                        <td class="ps-3">
+                            <div class="d-flex align-items-center gap-3">
+                                @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
+                                {
+                                    <img src="@producto.ImagenUrl" alt="" class="admin-thumb rounded flex-shrink-0" />
+                                }
+                                else
+                                {
+                                    <span class="admin-thumb d-inline-flex align-items-center justify-content-center bg-body-tertiary border rounded flex-shrink-0" aria-hidden="true">
+                                        <i class="bi bi-box-seam text-body-secondary"></i>
+                                    </span>
+                                }
+                                <div class="text-break">
+                                    <div class="small fw-medium">@producto.Nombre</div>
+                                    <div class="small text-body-secondary">@producto.Categoria</div>
                                 </div>
                             </div>
                         </td>
-                        <td class="text-center bg-transparent">
-                            <span class="fw-bold">@producto.Stock</span>
+                        <td class="text-end">@producto.Stock</td>
+                        <td class="text-end text-nowrap">@producto.Precio.ToString("C")</td>
+                        <td class="text-end fw-medium text-danger text-nowrap">@producto.ValorInvertido.ToString("C")</td>
+                        <td class="text-end small text-body-secondary text-nowrap">
+                            @(producto.UltimaVenta.HasValue ? producto.UltimaVenta.Value.ToString("dd/MM/yyyy") : "Nunca")
                         </td>
-                        <td class="text-end bg-transparent">
-                            @producto.Precio.ToString("C")
-                        </td>
-                        <td class="text-end bg-transparent">
-                            <span class="fw-bold text-danger">
-                                @producto.ValorInvertido.ToString("C")
-                            </span>
-                        </td>
-                        <td class="text-center bg-transparent">
-                            @if (producto.UltimaVenta.HasValue)
-                            {
-                                <small class="text-muted">@producto.UltimaVenta.Value.ToString("dd/MM/yyyy")</small>
-                            }
-                            else
-                            {
-                                <small class="text-muted">Nunca</small>
-                            }
-                        </td>
-                        <td class="text-center bg-transparent">
-                            @if (producto.DiasSinVenta is null)
-                            {
-                                <span class="badge bg-secondary">Nunca se vendió</span>
-                            }
-                            else if (producto.DiasSinVenta > 120)
-                            {
-                                <span class="badge bg-danger">@producto.DiasSinVenta días</span>
-                            }
-                            else if (producto.DiasSinVenta > 90)
-                            {
-                                <span class="badge bg-warning text-dark">@producto.DiasSinVenta días</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary">@producto.DiasSinVenta días</span>
-                            }
+                        <td class="text-end pe-3">
+                            <partial name="_DiasSinVentaBadge" model="producto.DiasSinVenta" />
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
     </div>
+    <div class="d-md-none">
+        <ul class="list-group list-group-flush">
+            @foreach (var producto in Model.Take(15))
+            {
+                <li class="list-group-item">
+                    <div class="d-flex align-items-center gap-3">
+                        @if (!string.IsNullOrWhiteSpace(producto.ImagenUrl))
+                        {
+                            <img src="@producto.ImagenUrl" alt="" class="admin-thumb rounded flex-shrink-0" />
+                        }
+                        else
+                        {
+                            <span class="admin-thumb d-inline-flex align-items-center justify-content-center bg-body-tertiary border rounded flex-shrink-0" aria-hidden="true">
+                                <i class="bi bi-box-seam text-body-secondary"></i>
+                            </span>
+                        }
+                        <div class="flex-grow-1 overflow-hidden">
+                            <div class="small fw-medium text-break">@producto.Nombre</div>
+                            <div class="small text-body-secondary">@producto.Categoria</div>
+                        </div>
+                        <partial name="_DiasSinVentaBadge" model="producto.DiasSinVenta" />
+                    </div>
+                    <div class="d-flex flex-wrap column-gap-3 row-gap-1 mt-2 small text-body-secondary">
+                        <span>Stock: <span class="text-body fw-medium">@producto.Stock</span></span>
+                        <span>Precio: <span class="text-body">@producto.Precio.ToString("C")</span></span>
+                        <span>Invertido: <span class="text-danger fw-medium">@producto.ValorInvertido.ToString("C")</span></span>
+                        <span>Última venta: @(producto.UltimaVenta.HasValue ? producto.UltimaVenta.Value.ToString("dd/MM/yyyy") : "Nunca")</span>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
     @if (Model.Count > 15)
     {
-        <p class="text-muted text-center small mt-2">
+        <p class="text-body-secondary small text-center py-2 border-top mb-0">
             Mostrando 15 de @Model.Count productos
         </p>
     }
 }
 else
 {
-    <p class="text-success text-center py-4">
-        <i class="bi bi-check-circle fs-3 d-block mb-2"></i>
-        Todos los productos con stock han tenido ventas recientes
+    <p class="text-body-secondary small text-center py-4 mb-0">
+        Todos los productos con stock tuvieron ventas en los últimos 90 días.
     </p>
 }

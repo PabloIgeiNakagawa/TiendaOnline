@@ -1,20 +1,10 @@
-﻿@using TiendaOnline.Extensions
+﻿@using TiendaOnline.Application.Reportes
+@using TiendaOnline.Extensions
 @using TiendaOnline.Features.Reportes
+@model PeriodoReportes
 @{
     ViewData[ViewDataKeys.Title] = "Dashboard";
-}
-@section Styles{
-    <style>
-        @@media print {
-            .btn, .card-header button, .dropdown-menu {
-                display: none !important;
-            }
-
-            .card {
-                break-inside: avoid;
-            }
-        }
-    </style>
+    var periodoClave = Model.Clave();
 }
 
 @* CAPARAZÓN TODO DE GOLPE (mismo patrón que el panel de /admin): la página no
@@ -25,196 +15,177 @@
    aparece antes que las demás. El esqueleto de cada uno es la <template> que
    declara en data-esqueleto; los gráficos los arma Dashboard.js al escuchar el
    pintado de cada contenedor (fragmento:pintado). *@
-<div data-cargar="@Url.Action("Secciones")">
+<div class="reportes-dashboard" data-cargar="@Url.Action("Secciones", new { periodo = periodoClave })">
     <!-- Header del Dashboard (estático: no depende de la base) -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-                @* Mismo bloque que el parcial _TituloSeccion, con el relojito vivo:
-                   Dashboard.js actualiza #ultimaActualizacion cada minuto. *@
-                <div class="mb-4 mb-lg-0 border-start border-primary border-4 ps-3">
-                    <h1 class="h2 fw-bold text-body-emphasis mb-1">Dashboards</h1>
-                    <p class="text-body-secondary mb-0">Última actualización: <span id="ultimaActualizacion">@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</span></p>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <div class="dropdown">
-                        <button id="btnExportar" class="btn btn-outline-primary dropdown-toggle" type="button"
-                                data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-download me-1"></i>Exportar
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="btnExportar">
-                            <li>
-                                <a class="dropdown-item fw-semibold" href="@Url.Action("Exportar")">
-                                    <i class="bi bi-file-earmark-zip me-1"></i>Todos los reportes (ZIP)
-                                </a>
-                            </li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.Resumen })">Resumen general</a></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.VentasPorMes })">Ventas por mes</a></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.EstadosPedidos })">Estados de pedidos</a></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.VentasPorCategoria })">Ventas por categoría</a></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.VentasPorMetodoPago })">Ventas por método de pago</a></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.TopProductos })">Top productos</a></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.TopClientes })">Top clientes</a></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.PedidosPorDiaHora })">Pedidos por día y hora</a></li>
-                            <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.StockInmovilizado })">Stock inmovilizado</a></li>
-                        </ul>
-                    </div>
-                    <button id="btnImprimir" class="btn btn-outline-secondary" type="button">
-                        <i class="bi bi-printer me-1"></i>Imprimir
-                    </button>
-                </div>
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        @* Mismo bloque que el parcial _TituloSeccion, con el relojito vivo:
+           Dashboard.js actualiza #ultimaActualizacion cada minuto. *@
+        <div class="border-start border-primary border-4 ps-3">
+            <h1 class="h2 fw-bold text-body-emphasis mb-1">Dashboards</h1>
+            <p class="text-body-secondary mb-0">Última actualización: <span id="ultimaActualizacion">@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</span></p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <div class="dropdown">
+                <button id="btnPeriodo" class="btn btn-outline-secondary dropdown-toggle" type="button"
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Período: @Model.Etiqueta()
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="btnPeriodo">
+                    @foreach (var opcion in PeriodoReportesExtensions.Todos)
+                    {
+                        var esActual = opcion == Model;
+                        <li>
+                            <a class="dropdown-item d-flex justify-content-between align-items-center gap-3 @(esActual ? "fw-semibold" : "")"
+                               href="@Url.Action("Dashboard", new { periodo = opcion.Clave() })"
+                               aria-current="@(esActual ? "true" : null)">
+                                <span>@opcion.Etiqueta()</span>
+                                @if (esActual)
+                                {
+                                    <i class="bi bi-check2" aria-hidden="true"></i>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ul>
             </div>
+            <div class="dropdown">
+                <button id="btnExportar" class="btn btn-primary dropdown-toggle" type="button"
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-download me-1" aria-hidden="true"></i>Exportar
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="btnExportar">
+                    <li>
+                        <a class="dropdown-item fw-semibold" href="@Url.Action("Exportar", new { periodo = periodoClave })">
+                            <i class="bi bi-file-earmark-zip me-1" aria-hidden="true"></i>Todos los reportes (ZIP)
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.Resumen, periodo = periodoClave })">Resumen general</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.VentasPorMes, periodo = periodoClave })">Ventas por mes</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.EstadosPedidos, periodo = periodoClave })">Estados de pedidos</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.VentasPorCategoria, periodo = periodoClave })">Ventas por categoría</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.VentasPorMetodoPago, periodo = periodoClave })">Ventas por método de pago</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.TopProductos, periodo = periodoClave })">Top productos</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.TopClientes, periodo = periodoClave })">Top clientes</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.PedidosPorDiaHora, periodo = periodoClave })">Pedidos por día y hora</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("Exportar", new { reporte = ReporteExportable.StockInmovilizado, periodo = periodoClave })">Stock inmovilizado</a></li>
+                </ul>
+            </div>
+            <button id="btnImprimir" class="btn btn-outline-secondary" type="button">
+                <i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir
+            </button>
         </div>
     </div>
 
-    @* Si Chart.js no llega (CDN caído, bloqueo de red), el JS muere en silencio y
-       el dashboard queda sin gráficos ni explicación: este banner lo despierta. *@
+    @* Si Chart.js no llega (archivo ausente, bloqueo de red), el JS muere en
+       silencio y el dashboard queda sin gráficos ni explicación: este banner
+       lo despierta. *@
     <div id="graficos-averia" class="alert alert-warning d-none mb-4" role="alert">
-        <i class="bi bi-exclamation-triangle me-2"></i>Los gráficos no pudieron cargarse. Probá recargar la página; si persiste, avisá al equipo técnico.
+        Los gráficos no pudieron cargarse. Probá recargar la página; si persiste, avisá al equipo técnico.
     </div>
 
-    <!-- Tarjetas de Métricas Principales -->
+    <!-- Métricas principales -->
     <div class="row g-3 mb-4"
          data-seccion="metricas"
          data-esqueleto="tpl-skeleton-metricas"></div>
 
-    <!-- Métrica Secundaria: Tiempo de Preparación -->
-    <div class="row g-3 mb-4"
-         data-seccion="preparacion"
-         data-esqueleto="tpl-skeleton-tarjeta"></div>
-
-    <!-- Gráficos Principales -->
+    <!-- Evolución de ventas del período + Estado de pedidos -->
     <div class="row g-3 mb-4">
-        <!-- Gráfico de Ventas por Mes -->
         <div class="col-12 col-lg-8">
-            <div class="card bg-body-tertiary border-0 shadow-sm h-100">
-                <div class="card-header bg-transparent border-0 pt-4 pb-0">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="bi bi-graph-up text-primary me-2"></i>
-                        Ventas de los Últimos 12 Meses
-                    </h5>
+            <div class="card bg-body-tertiary h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0">@Model.TituloEvolucion()</h2>
                 </div>
                 <div class="card-body"
                      data-seccion="grafico-ventas"
                      data-esqueleto="tpl-skeleton-grafico"></div>
             </div>
         </div>
-
-        <!-- Gráfico de Estados de Pedidos -->
         <div class="col-12 col-lg-4">
-            <div class="card bg-body-tertiary border-0 shadow-sm h-100">
-                <div class="card-header bg-transparent border-0 pt-4 pb-0">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="bi bi-pie-chart text-primary me-2"></i>
-                        Estado de Pedidos
-                    </h5>
+            <div class="card bg-body-tertiary h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0">Estado de pedidos</h2>
                 </div>
-                <div class="card-body d-flex align-items-center justify-content-center"
+                <div class="card-body"
                      data-seccion="grafico-estados"
                      data-esqueleto="tpl-skeleton-grafico"></div>
             </div>
         </div>
     </div>
 
-    <!-- Ventas por Categoría y Método de Pago -->
+    <!-- Ventas por categoría + Ventas por método de pago -->
     <div class="row g-3 mb-4">
-        <!-- Ventas por Categoría -->
         <div class="col-12 col-lg-6">
-            <div class="card bg-body-tertiary border-0 shadow-sm h-100">
-                <div class="card-header bg-transparent border-0 pt-4 pb-3">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="bi bi-tag text-primary me-2"></i>
-                        Ventas por Categoría
-                    </h5>
+            <div class="card bg-body-tertiary h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0">Ventas por categoría</h2>
                 </div>
                 <div class="card-body"
                      data-seccion="ventas-categoria"
                      data-esqueleto="tpl-skeleton-progress"></div>
             </div>
         </div>
-
-        <!-- Ventas por Método de Pago -->
         <div class="col-12 col-lg-6">
-            <div class="card bg-body-tertiary border-0 shadow-sm h-100">
-                <div class="card-header bg-transparent border-0 pt-4 pb-3">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="bi bi-credit-card text-primary me-2"></i>
-                        Ventas por Método de Pago
-                    </h5>
+            <div class="card bg-body-tertiary h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0">Ventas por método de pago</h2>
                 </div>
                 <div class="card-body"
                      data-seccion="ventas-metodo-pago"
-                     data-esqueleto="tpl-skeleton-tabla"></div>
+                     data-esqueleto="tpl-skeleton-grafico"></div>
             </div>
         </div>
     </div>
 
-    <!-- Top Productos y Top Clientes -->
+    <!-- Top productos + Top clientes -->
     <div class="row g-3 mb-4">
-        <!-- Top Productos -->
         <div class="col-12 col-lg-6">
-            <div class="card bg-body-tertiary border-0 shadow-sm h-100">
-                <div class="card-header bg-transparent border-0 pt-4 pb-3">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="bi bi-trophy text-primary me-2"></i>
-                        Top 5 Productos Más Vendidos
-                    </h5>
+            <div class="card bg-body-tertiary h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0">Top 5 productos más vendidos</h2>
                 </div>
-                <div class="card-body"
+                <div class="card-body p-0"
                      data-seccion="top-productos"
                      data-esqueleto="tpl-skeleton-lista"></div>
             </div>
         </div>
-
-        <!-- Top Clientes -->
         <div class="col-12 col-lg-6">
-            <div class="card bg-body-tertiary border-0 shadow-sm h-100">
-                <div class="card-header bg-transparent border-0 pt-4 pb-3">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="bi bi-star text-primary me-2"></i>
-                        Top 5 Mejores Clientes
-                    </h5>
+            <div class="card bg-body-tertiary h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0">Top 5 clientes</h2>
                 </div>
-                <div class="card-body"
+                <div class="card-body p-0"
                      data-seccion="top-clientes"
                      data-esqueleto="tpl-skeleton-tabla"></div>
             </div>
         </div>
     </div>
 
-    <!-- Pedidos por Día y Hora -->
+    <!-- Pedidos por día y hora + Tiempo de preparación -->
     <div class="row g-3 mb-4">
-        <div class="col-12">
-            <div class="card bg-body-tertiary border-0 shadow-sm">
-                <div class="card-header bg-transparent border-0 pt-4 pb-3">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="bi bi-calendar2-week text-primary me-2"></i>
-                        Pedidos por Día y Hora
-                    </h5>
+        <div class="col-12 col-lg-8">
+            <div class="card bg-body-tertiary h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0">Pedidos por día y hora</h2>
                 </div>
                 <div class="card-body"
                      data-seccion="dia-hora"
                      data-esqueleto="tpl-skeleton-grafico"></div>
             </div>
         </div>
+        <div class="col-12 col-lg-4"
+             data-seccion="preparacion"
+             data-esqueleto="tpl-skeleton-tarjeta"></div>
     </div>
 
-    <!-- Stock Inmovilizado (Productos "Hueso") -->
-    <div class="row g-3 mb-4">
-        <div class="col-12">
-            <div class="card bg-body-tertiary border-0 shadow-sm">
-                <div class="card-header bg-transparent border-0 pt-4 pb-3">
-                    <h5 class="mb-0 fw-semibold">
-                        <i class="bi bi-box-seam text-danger me-2"></i>
-                        Stock Inmovilizado (sin ventas en 90 días)
-                    </h5>
-                </div>
-                <div class="card-body"
-                     data-seccion="stock-inmovilizado"
-                     data-esqueleto="tpl-skeleton-tabla"></div>
-            </div>
+    <!-- Stock inmovilizado -->
+    <div class="card bg-body-tertiary">
+        <div class="card-header bg-transparent">
+            <h2 class="h6 mb-0">Stock inmovilizado</h2>
         </div>
+        <div class="card-body p-0"
+             data-seccion="stock-inmovilizado"
+             data-esqueleto="tpl-skeleton-tabla"></div>
     </div>
 </div>
 
@@ -225,11 +196,11 @@
     @for (int i = 0; i < 4; i++)
     {
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card bg-body-tertiary border-0 shadow-sm h-100" aria-hidden="true">
+            <div class="card bg-body-tertiary h-100" aria-hidden="true">
                 <div class="card-body placeholder-glow">
-                    <p class="small text-muted mb-1"><span class="placeholder col-6"></span></p>
-                    <h3 class="mb-0"><span class="placeholder col-7"></span></h3>
-                    <div class="mt-3"><span class="placeholder col-4"></span></div>
+                    <p class="small text-body-secondary mb-1"><span class="placeholder col-6"></span></p>
+                    <p class="fs-3 fw-semibold mb-2"><span class="placeholder col-5"></span></p>
+                    <p class="small mb-0"><span class="placeholder col-4"></span></p>
                 </div>
             </div>
         </div>
@@ -237,22 +208,20 @@
 </template>
 
 <template id="tpl-skeleton-tarjeta">
-    <div class="col-12 col-md-6 col-xl-4">
-        <div class="card bg-body-tertiary border-0 shadow-sm h-100" aria-hidden="true">
-            <div class="card-body placeholder-glow">
-                <div class="d-flex justify-content-between align-items-start">
-                    <p class="small text-muted mb-1 flex-grow-1"><span class="placeholder col-8"></span></p>
-                    <span class="placeholder rounded-3" style="width: 48px; height: 48px;"></span>
-                </div>
-                <h3 class="mt-3 mb-0"><span class="placeholder col-6"></span></h3>
-            </div>
+    <div class="card bg-body-tertiary h-100" aria-hidden="true">
+        <div class="card-header bg-transparent placeholder-glow">
+            <h2 class="h6 mb-0"><span class="placeholder col-6"></span></h2>
+        </div>
+        <div class="card-body placeholder-glow">
+            <p class="fs-3 fw-semibold mb-2"><span class="placeholder col-5"></span></p>
+            <p class="small mb-0"><span class="placeholder col-7"></span></p>
         </div>
     </div>
 </template>
 
 <template id="tpl-skeleton-grafico">
     <div class="placeholder-glow" aria-hidden="true">
-        <span class="placeholder w-100" style="height: 240px;"></span>
+        <span class="placeholder d-block w-100 reportes-esqueleto-grafico"></span>
     </div>
 </template>
 
@@ -265,7 +234,7 @@
                     <span class="placeholder col-4"></span>
                     <span class="placeholder col-2"></span>
                 </div>
-                <span class="placeholder col-10" style="height: 8px;"></span>
+                <span class="placeholder d-block w-100 reportes-esqueleto-barra"></span>
                 <div class="mt-1"><span class="placeholder col-6"></span></div>
             </div>
         }
@@ -273,13 +242,13 @@
 </template>
 
 <template id="tpl-skeleton-tabla">
-    <div class="placeholder-glow" aria-hidden="true">
-        <table class="table">
+    <div class="p-3 placeholder-glow" aria-hidden="true">
+        <table class="table table-sm mb-0">
             <thead>
                 <tr>
                     @for (int i = 0; i < 4; i++)
                     {
-                        <th class="bg-transparent"><span class="placeholder col-7"></span></th>
+                        <th><span class="placeholder col-7"></span></th>
                     }
                 </tr>
             </thead>
@@ -287,10 +256,10 @@
                 @for (int i = 0; i < 4; i++)
                 {
                     <tr>
-                        <td class="bg-transparent"><span class="placeholder col-6"></span></td>
-                        <td class="bg-transparent"><span class="placeholder col-4"></span></td>
-                        <td class="bg-transparent"><span class="placeholder col-5"></span></td>
-                        <td class="bg-transparent text-end"><span class="placeholder col-4"></span></td>
+                        <td><span class="placeholder col-6"></span></td>
+                        <td><span class="placeholder col-4"></span></td>
+                        <td><span class="placeholder col-5"></span></td>
+                        <td class="text-end"><span class="placeholder col-4"></span></td>
                     </tr>
                 }
             </tbody>
@@ -299,11 +268,11 @@
 </template>
 
 <template id="tpl-skeleton-lista">
-    <div class="placeholder-glow" aria-hidden="true">
-        @for (int i = 0; i < 3; i++)
+    <div class="p-3 placeholder-glow" aria-hidden="true">
+        @for (int i = 0; i < 5; i++)
         {
-            <div class="d-flex align-items-center mb-3">
-                <span class="placeholder rounded me-3" style="width: 50px; height: 50px;"></span>
+            <div class="d-flex align-items-center gap-3 @(i < 4 ? "pb-3 mb-3 border-bottom" : "")">
+                <span class="placeholder rounded admin-thumb flex-shrink-0"></span>
                 <div class="flex-grow-1">
                     <span class="placeholder col-6 d-block mb-1"></span>
                     <span class="placeholder col-4"></span>
@@ -315,19 +284,15 @@
 </template>
 
 <template id="tpl-error-widget">
-    <div class="text-center py-4">
-        <i class="bi bi-wifi-off fs-1 text-secondary opacity-50"></i>
-        <p class="text-muted mt-2 mb-2">No se pudo cargar esta sección. Podés reintentar; si persiste, avisale a soporte.</p>
-        <button type="button" class="btn btn-sm btn-outline-primary js-reintentar-widget">
-            <i class="bi bi-arrow-clockwise me-1"></i>Reintentar
-        </button>
+    <div class="text-center py-4 px-3">
+        <p class="text-body-secondary small mb-2">No se pudo cargar esta sección. Podés reintentar; si persiste, avisale a soporte.</p>
+        <button type="button" class="btn btn-sm btn-outline-secondary js-reintentar-widget">Reintentar</button>
     </div>
 </template>
 
 @section Scripts {
-    <!-- Chart.js AUTOALOJADO (D2): antes venía por CDN — tercero imprescindible
-         para que el dashboard tenga gráficos. El archivo vive en wwwroot y
-         asp-append-version lo refresca por huella. -->
+    <!-- Chart.js AUTOALOJADO (D2): el archivo vive en wwwroot y asp-append-version
+         lo refresca por huella. -->
     <script src="~/lib/chartjs/chart.umd.min.js" asp-append-version="true"></script>
     <script src="~/js/Features/Reportes/Dashboard.js" asp-append-version="true"></script>
 }

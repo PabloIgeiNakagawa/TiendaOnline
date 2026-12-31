@@ -1,9 +1,18 @@
 @using TiendaOnline.Features.Reportes
 @model List<VentaPorMes>
-@* Cuerpo del gráfico de Ventas de los Últimos 12 Meses: la tarjeta y su header
-   viven en el caparazón; acá van el canvas y los datos que Dashboard.js arma
-   al escuchar el pintado del contenedor (fragmento:pintado de site.js). *@
-<canvas id="graficoVentasMensuales" style="max-height: 300px;"></canvas>
-<script type="application/json" id="datosVentas">
-    @Html.Raw(Json.Serialize(Model))
-</script>
+@* Cuerpo del gráfico de evolución de ventas del período (la tarjeta y su
+   header viven en el caparazón; acá van el canvas y los datos que Dashboard.js
+   arma al escuchar el pintado del contenedor (fragmento:pintado de site.js).
+   El label de cada punto viene en nombreMes: mes y año (mensual) o dd/MM
+   (diario, para 7d/30d). *@
+@if (Model.Any())
+{
+    <canvas id="graficoVentasMensuales" class="reportes-canvas"></canvas>
+    <script type="application/json" id="datosVentas">
+        @Html.Raw(Json.Serialize(Model))
+    </script>
+}
+else
+{
+    <p class="text-body-secondary small text-center py-4 mb-0">No hay ventas registradas en el período.</p>
+}

@@ -2,7 +2,18 @@
 @model EstadisticasPedidos
 @* Cuerpo del doughnut de Estado de Pedidos: la tarjeta y su header viven en
    el caparazón; Dashboard.js arma el gráfico al escuchar el pintado. *@
-<canvas id="graficoEstadosPedidos" style="max-height: 250px;"></canvas>
-<script type="application/json" id="datosEstados">
-    @Html.Raw(Json.Serialize(Model))
-</script>
+@{
+    var totalPedidos = Model.TotalNuevos + Model.TotalEnPreparacion + Model.TotalEnviados
+        + Model.TotalEntregados + Model.TotalCancelados;
+}
+@if (totalPedidos > 0)
+{
+    <canvas id="graficoEstadosPedidos" class="reportes-canvas-sm"></canvas>
+    <script type="application/json" id="datosEstados">
+        @Html.Raw(Json.Serialize(Model))
+    </script>
+}
+else
+{
+    <p class="text-body-secondary small text-center py-4 mb-0">Todavía no hay pedidos registrados.</p>
+}
