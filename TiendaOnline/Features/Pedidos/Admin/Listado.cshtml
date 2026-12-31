@@ -1,3 +1,4 @@
+@using System.Globalization
 @using TiendaOnline.Domain.Entities
 @using TiendaOnline.Extensions
 @using TiendaOnline.Features.Pedidos.Admin
@@ -22,113 +23,88 @@
 }
 
 <div>
-
     <partial name="_TituloSeccion" model='("Gestión de pedidos", "Administra todos los pedidos del sistema")' />
 
-    <!-- Filtros y Búsqueda -->
-    <button class="btn btn-outline-primary w-100 mb-3 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#filtrosPedidos" aria-controls="filtrosPedidos">
-        <i class="bi bi-funnel me-1"></i>Filtros
+    <!-- Filtros y búsqueda -->
+    <button class="btn btn-outline-secondary w-100 mb-3 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#filtrosPedidos" aria-controls="filtrosPedidos">
+        <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtros
         @if (filtrosActivos.Count > 0)
         {
-            <span class="badge bg-primary rounded-pill ms-1">@filtrosActivos.Count</span>
+            <span class="badge text-bg-primary ms-1">@filtrosActivos.Count</span>
         }
     </button>
 
     <div class="offcanvas-md offcanvas-bottom filtros-panel" id="filtrosPedidos">
         <div class="offcanvas-body">
-            <div class="d-md-none text-end mb-2">
+            <div class="d-md-none d-flex justify-content-between align-items-center mb-3">
+                <span class="fw-semibold">Filtros</span>
                 <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
             </div>
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border">
-                <div class="card-body">
-                    <div class="row g-3">
-                        <form asp-action="Listado" method="get" class="row g-3">
-                            <div class="col-md-6 col-lg-2">
-                                <label class="form-label fw-bold">Mostrar</label>
-                                <select name="TamanoPagina" class="form-select">
-                                    @{
-                                        int[] opciones = { 10, 25, 50, 75, 100 };
-                                        foreach (var cantidad in opciones)
-                                        {
-                                            <option value="@cantidad" selected="@(Model.PedidosPaginados.RegistrosPorPagina == cantidad ? "selected" : null)">
-                                                @cantidad registros
-                                            </option>
-                                        }
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-6 col-lg-3">
-                                <label for="campoBusqueda" class="form-label fw-semibold">
-                                    <i class="bi bi-search me-1"></i>Buscar
-                                </label>
-                                <input type="text" name="Busqueda" value="@Model.Busqueda" class="form-control" placeholder="ID pedido o cliente...">
-                            </div>
-                            <div class="col-md-6 col-lg-2">
-                                <label class="form-label fw-semibold">
-                                    <i class="bi bi-funnel me-1"></i>Estado
-                                </label>
-                                <select asp-for="EstadoId" asp-items="Model.EstadosPedido" class="form-select">
-                                    <option value="">Todos los estados</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6 col-lg-2">
-                                <label class="form-label fw-semibold">
-                                    <i class="bi bi-credit-card me-1"></i>Estado del pago
-                                </label>
-                                <select asp-for="EstadoPagoId" asp-items="Model.EstadosPago" class="form-select">
-                                    <option value="">Todos los pagos</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6 col-lg-4">
-                                <label class="form-label fw-semibold">
-                                    <i class="bi bi-currency-dollar me-1"></i>Rango de Monto
-                                </label>
-                                <div class="input-group">
-                                    <input type="number" name="MontoMin" value="@(Model.MontoMin?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" class="form-control" placeholder="Mín" step="0.01">
-                                    <span class="input-group-text">-</span>
-                                    <input type="number" name="MontoMax" value="@(Model.MontoMax?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" class="form-control" placeholder="Máx" step="0.01">
-                                </div>
-                            </div>
-                            <div class="col-md-6 col-lg-4">
-                                <label class="form-label fw-semibold">
-                                    <i class="bi bi-calendar-range me-1"></i>Periodo de Fechas
-                                </label>
-                                <div class="input-group">
-                                    <input type="date" name="FechaDesde" 
-                                           value="@Model.FechaDesde?.ToString("yyyy-MM-dd")" 
-                                           class="form-control" title="Fecha Desde">
-        
-                                    <span class="input-group-text">al</span>
-        
-                                    <input type="date" name="FechaHasta" 
-                                           value="@Model.FechaHasta?.ToString("yyyy-MM-dd")" 
-                                           class="form-control" title="Fecha Hasta">
-                                </div>
-                            </div>
-                            <div class="col-md-6 col-lg-3 d-flex align-items-end gap-2">
-                                <button type="submit" class="btn btn-primary rounded-3 flex-fill">
-                                    <i class="bi bi-filter me-1"></i>
-                                </button>
-                                <button type="submit" class="btn btn-outline-success rounded-3 flex-fill"
-                                        formaction="@Url.Action("Exportar")" title="Exportar el listado (con estos filtros) a CSV">
-                                    <i class="bi bi-filetype-csv me-1"></i>CSV
-                                </button>
-                                <a asp-action="Listado" class="btn btn-outline-secondary rounded-3 flex-fill">
-                                    <i class="bi bi-arrow-clockwise me-1"></i>
-                                </a>
-                            </div>
-                        </form>
+
+            <form asp-action="Listado" method="get" class="row g-3 mb-4">
+                <div class="col-md-6 col-lg-2">
+                    <label for="tamanoPedidos" class="form-label small fw-medium">Mostrar</label>
+                    <select id="tamanoPedidos" name="TamanoPagina" class="form-select">
+                        @{
+                            int[] opciones = { 10, 25, 50, 75, 100 };
+                            foreach (var cantidad in opciones)
+                            {
+                                <option value="@cantidad" selected="@(Model.PedidosPaginados.RegistrosPorPagina == cantidad ? "selected" : null)">
+                                    @cantidad registros
+                                </option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <label for="campoBusqueda" class="form-label small fw-medium">Buscar</label>
+                    <input id="campoBusqueda" type="text" name="Busqueda" value="@Model.Busqueda" class="form-control" placeholder="ID de pedido o cliente...">
+                </div>
+                <div class="col-md-6 col-lg-2">
+                    <label asp-for="EstadoId" class="form-label small fw-medium">Estado</label>
+                    <select asp-for="EstadoId" asp-items="Model.EstadosPedido" class="form-select">
+                        <option value="">Todos los estados</option>
+                    </select>
+                </div>
+                <div class="col-md-6 col-lg-2">
+                    <label asp-for="EstadoPagoId" class="form-label small fw-medium">Estado del pago</label>
+                    <select asp-for="EstadoPagoId" asp-items="Model.EstadosPago" class="form-select">
+                        <option value="">Todos los pagos</option>
+                    </select>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <label for="montoMin" class="form-label small fw-medium">Monto</label>
+                    <div class="input-group">
+                        <input id="montoMin" type="number" name="MontoMin" value="@(Model.MontoMin?.ToString("0.##", CultureInfo.InvariantCulture))" class="form-control" placeholder="Mín" step="0.01" aria-label="Monto mínimo">
+                        <span class="input-group-text">a</span>
+                        <input type="number" name="MontoMax" value="@(Model.MontoMax?.ToString("0.##", CultureInfo.InvariantCulture))" class="form-control" placeholder="Máx" step="0.01" aria-label="Monto máximo">
                     </div>
                 </div>
-            </div>
-        </div>
-    </div>
+                <div class="col-md-6 col-lg-4">
+                    <label for="fechaDesde" class="form-label small fw-medium">Período</label>
+                    <div class="input-group">
+                        <input id="fechaDesde" type="date" name="FechaDesde" value="@Model.FechaDesde?.ToString("yyyy-MM-dd")" class="form-control" title="Fecha desde" aria-label="Desde">
+                        <span class="input-group-text">al</span>
+                        <input type="date" name="FechaHasta" value="@Model.FechaHasta?.ToString("yyyy-MM-dd")" class="form-control" title="Fecha hasta" aria-label="Hasta">
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3 d-flex align-items-end gap-2 ms-lg-auto">
+                    <button type="submit" class="btn btn-primary flex-fill">
+                        <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtrar
+                    </button>
+                    <button type="submit" class="btn btn-outline-secondary flex-fill"
+                            formaction="@Url.Action("Exportar")" title="Exportar el listado (con estos filtros) a CSV">
+                        <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV
+                    </button>
+                    <a asp-action="Listado" class="btn btn-outline-secondary" title="Restablecer filtros" aria-label="Restablecer filtros">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </form>
         </div>
     </div>
 
-    <partial name="_ResumenResultados" 
+    <partial name="_ResumenResultados"
         model="@(new ResumenResultadosViewModel{
                     TotalRegistros = Model.PedidosPaginados.TotalRegistros,
                     Desde = Model.PedidosPaginados.DesdeRegistro,
@@ -139,244 +115,178 @@
     })" />
 
     <!-- Tabla de Pedidos -->
-    <div class="row">
-        <div class="col-12">
-            <div class="card shadow-sm border-0">
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="border-bottom">
-                                <tr>
-                                    <th class="border-0 py-3">
-                                        <div class="d-flex align-items-center">
-                                            <i class="bi bi-hash me-2 text-primary"></i>ID Pedido
-                                        </div>
-                                    </th>
-                                    <th class="border-0 py-3">
-                                        <div class="d-flex align-items-center">
-                                            <i class="bi bi-person me-2 text-primary"></i>Cliente
-                                        </div>
-                                    </th>
-                                    <th class="border-0 py-3">
-                                        <div class="d-flex align-items-center">
-                                            <i class="bi bi-calendar me-2 text-primary"></i>Fecha Pedido
-                                        </div>
-                                    </th>
-                                    <th class="border-0 py-3">
-                                        <div class="d-flex align-items-center">
-                                            <i class="bi bi-truck me-2 text-primary"></i>Fecha Entrega
-                                        </div>
-                                    </th>
-                                    <th class="border-0 py-3">
-                                        <div class="d-flex align-items-center">
-                                            <i class="bi bi-currency-dollar me-2 text-primary"></i>Total
-                                        </div>
-                                    </th>
-                                    <th class="border-0 py-3">
-                                        <div class="d-flex align-items-center">
-                                            <i class="bi bi-credit-card me-2 text-primary"></i>Pago
-                                        </div>
-                                    </th>
-                                    <th class="border-0 py-3">
-                                        <div class="d-flex align-items-center">
-                                            <i class="bi bi-flag me-2 text-primary"></i>Estado
-                                        </div>
-                                    </th>
-                                    <th class="border-0 py-3 text-center">
-                                        <i class="bi bi-gear me-1 text-primary"></i>Acciones
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var pedido in Model.PedidosPaginados.Items)
-                                {
-                                    <tr>
-                                        <td class="py-3">
-                                            <div class="d-flex align-items-center">
-                                                <div class="fw-semibold px-3 py-2 text-uppercase"
-                                                     style="font-size: 0.9rem; letter-spacing: 0.5px;">
-                                                    #@pedido.PedidoId.ToString("D6")
-                                                </div>
+    <div class="card bg-body-tertiary">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr class="small text-body-secondary">
+                            <th class="fw-medium ps-3">Pedido</th>
+                            <th class="fw-medium">Cliente</th>
+                            <th class="fw-medium">Fecha</th>
+                            <th class="fw-medium">Entrega</th>
+                            <th class="fw-medium text-end">Total</th>
+                            <th class="fw-medium">Pago</th>
+                            <th class="fw-medium">Estado</th>
+                            <th class="fw-medium text-end pe-3">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var pedido in Model.PedidosPaginados.Items)
+                        {
+                            var estadoPago = (EstadoPago)pedido.EstadoPagoId;
+                            var colorPago = estadoPago switch
+                            {
+                                EstadoPago.Aprobado => "success",
+                                EstadoPago.Rechazado => "danger",
+                                EstadoPago.Reembolsado => "info",
+                                _ => "warning"
+                            };
+
+                            var estadoPedido = (EstadoPedido)pedido.EstadoId;
+                            var colorEstado = estadoPedido switch
+                            {
+                                EstadoPedido.Nuevo => "info",
+                                EstadoPedido.EnPreparacion => "warning",
+                                EstadoPedido.Enviado => "primary",
+                                EstadoPedido.Entregado => "success",
+                                EstadoPedido.Cancelado => "danger",
+                                _ => "secondary"
+                            };
+
+                            <tr>
+                                <td class="ps-3 fw-medium text-nowrap">#@pedido.PedidoId.ToString("D6")</td>
+                                <td>
+                                    <div class="small fw-medium">@pedido.NombreCliente</div>
+                                    <div class="small text-body-secondary">@pedido.EmailCliente</div>
+                                </td>
+                                <td class="text-nowrap">
+                                    <div class="small">@pedido.FechaPedido.ToString("dd/MM/yyyy")</div>
+                                    <div class="small text-body-secondary">@pedido.FechaPedido.ToString("HH:mm")</div>
+                                </td>
+                                <td class="text-nowrap">
+                                    @if (pedido.FechaEntrega.HasValue)
+                                    {
+                                        <div class="small">@pedido.FechaEntrega.Value.ToString("dd/MM/yyyy")</div>
+                                        <div class="small text-body-secondary">@pedido.FechaEntrega.Value.ToString("HH:mm")</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="small text-body-secondary">Sin fecha</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-medium text-nowrap">@pedido.Total.ToString("C0")</td>
+                                <td>
+                                    <span class="badge text-bg-@colorPago">@estadoPago.GetDisplayName()</span>
+                                    @if (pedido.MetodoPagoId == (int)MetodoPago.Transferencia && pedido.EstadoId == (int)EstadoPedido.Nuevo)
+                                    {
+                                        @if (pedido.TieneComprobante)
+                                        {
+                                            <div class="small text-body-secondary mt-1">
+                                                <i class="bi bi-paperclip me-1" aria-hidden="true"></i>Comprobante adjunto
                                             </div>
-                                        </td>
-                                        <td class="py-3">
-                                            <div class="cliente-info">
-                                                <div class="fw-semibold mb-1">@pedido.NombreCliente</div>
-                                                <small class="text-muted">@pedido.EmailCliente</small>
+                                        }
+                                        else
+                                        {
+                                            <div class="small text-warning-emphasis mt-1">
+                                                <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Sin comprobante
                                             </div>
-                                        </td>
-                                        <td class="py-3">
-                                            <div>
-                                                <div class="fw-semibold mb-1">@pedido.FechaPedido.ToString("dd/MM/yyyy")</div>
-                                                <small class="text-muted">@pedido.FechaPedido.ToString("HH:mm")</small>
-                                            </div>
-                                        </td>
-                                        <td class="py-3">
-                                            @if (pedido.FechaEntrega.HasValue)
+                                        }
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge text-bg-@colorEstado">@estadoPedido.GetDisplayName()</span>
+                                </td>
+                                <td class="text-end pe-3">
+                                    <div class="d-flex justify-content-end gap-1">
+                                        <a asp-controller="Pedidos" asp-action="Detalles" asp-route-id="@pedido.PedidoId"
+                                           class="btn btn-outline-secondary btn-sm" data-bs-toggle="tooltip" data-bs-placement="top" title="Ver detalle">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </a>
+                                        @if (pedido.EstadoId == (int)EstadoPedido.Nuevo)
+                                        {
+                                            @if (pedido.MetodoPagoId == (int)MetodoPago.Transferencia && pedido.TieneComprobante)
                                             {
-                                                <div class="fecha-info">
-                                                    <div class="fw-semibold">@pedido.FechaEntrega.Value.ToString("dd/MM/yyyy")</div>
-                                                    <small class="text-muted">@pedido.FechaEntrega.Value.ToString("HH:mm")</small>
-                                                </div>
-                                            }
-                                            else
-                                            {
-                                                <span class="text-muted">Sin fecha</span>
-                                            }
-                                        </td>
-                                        <td class="py-3">
-                                            <div class="fw-bold text-success">@pedido.Total.ToString("C0")</div>
-                                        </td>
-                                        <td class="py-3">
-                                            @{
-                                                // Extraemos solo lo que cambia (Color e Ícono)
-                                                var (color, icono) = (EstadoPago)pedido.EstadoPagoId switch
-                                                {
-                                                    EstadoPago.Aprobado   => ("success", "bi-check-circle"),
-                                                    EstadoPago.Rechazado  => ("danger",  "bi-x-circle"),
-                                                    EstadoPago.Reembolsado => ("info",    "bi-arrow-left"),
-                                                    _                       => ("warning", "bi-clock") // Pendiente por defecto
-                                                };
-    
-                                                // Obtenemos el texto una sola vez
-                                                var texto = ((EstadoPago)pedido.EstadoPagoId).GetDisplayName();
+                                                <button type="button"
+                                                        class="btn btn-outline-primary btn-sm btn-cambio-estado"
+                                                        data-id="@pedido.PedidoId"
+                                                        data-accion="aprobarPago"
+                                                        data-bs-toggle="tooltip"
+                                                        data-bs-placement="top"
+                                                        title="Aprobar pago (transferencia)">
+                                                    <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                                                </button>
+
+                                                <button type="button"
+                                                        class="btn btn-outline-danger btn-sm btn-cambio-estado"
+                                                        data-id="@pedido.PedidoId"
+                                                        data-accion="rechazarComprobante"
+                                                        data-bs-toggle="tooltip"
+                                                        data-bs-placement="top"
+                                                        title="Rechazar comprobante y cancelar pedido">
+                                                    <i class="bi bi-file-x" aria-hidden="true"></i>
+                                                </button>
                                             }
 
-                                            <span class="badge rounded-2 fw-semibold text-uppercase px-3 py-2 
-                                                         bg-@color bg-opacity-10 text-@color 
-                                                         border border-@color border-opacity-25"
-                                                  style="font-size: 0.8rem; letter-spacing: 0.5px;">
-                                                <i class="bi @icono me-1"></i>
-                                                @texto
-                                            </span>
-                                            @if (pedido.MetodoPagoId == (int)MetodoPago.Transferencia && pedido.EstadoId == (int)EstadoPedido.Nuevo)
-                                            {
-                                                @if (pedido.TieneComprobante)
-                                                {
-                                                    <small class="d-block text-muted mt-1"><i class="bi bi-paperclip me-1"></i>Comprobante adjunto</small>
-                                                }
-                                                else
-                                                {
-                                                    <small class="d-block text-warning mt-1"><i class="bi bi-hourglass-split me-1"></i>Sin comprobante</small>
-                                                }
-                                            }
-                                        </td>
-                                        <td class="py-3">
-                                            @{
-                                                // Definimos la configuración para cada Estado del Pedido
-                                                var conf = (EstadoPedido)pedido.EstadoId switch
-                                                {
-                                                    EstadoPedido.Nuevo         => new { Bg = "info",    Txt = "warning", Icon = "bi-clock" },
-                                                    EstadoPedido.EnPreparacion => new { Bg = "warning", Txt = "warning", Icon = "bi-clock" },
-                                                    EstadoPedido.Enviado       => new { Bg = "success-subtle", Txt = "info", Icon = "bi-truck" },
-                                                    EstadoPedido.Entregado     => new { Bg = "success", Txt = "success", Icon = "bi-check-circle" },
-                                                    EstadoPedido.Cancelado     => new { Bg = "danger",  Txt = "danger",  Icon = "bi-x-circle" },
-                                                    _                            => new { Bg = "secondary", Txt = "secondary", Icon = "bi-question" }
-                                                };
+                                            <button type="button"
+                                                    class="btn btn-outline-danger btn-sm btn-cambio-estado"
+                                                    data-id="@pedido.PedidoId"
+                                                    data-accion="cancelar"
+                                                    data-bs-toggle="tooltip"
+                                                    data-bs-placement="top"
+                                                    title="Cancelar pedido">
+                                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                        else if (pedido.EstadoId == (int)EstadoPedido.EnPreparacion)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-outline-success btn-sm btn-cambio-estado"
+                                                    data-id="@pedido.PedidoId"
+                                                    data-accion="enviar"
+                                                    data-bs-toggle="tooltip"
+                                                    data-bs-placement="top"
+                                                    title="Marcar como enviado">
+                                                <i class="bi bi-truck" aria-hidden="true"></i>
+                                            </button>
 
-                                                var nombreEstado = ((EstadoPedido)pedido.EstadoId).GetDisplayName();
-                                            }
-
-                                            <span class="badge rounded-2 fw-semibold text-uppercase px-3 py-2 
-                                                         bg-@conf.Bg bg-opacity-10 text-@conf.Txt 
-                                                         border border-@conf.Txt border-opacity-25"
-                                                  style="font-size: 0.8rem; letter-spacing: 0.5px;">
-                                                <i class="@conf.Icon me-1"></i>
-                                                @nombreEstado
-                                            </span>
-                                        </td>
-                                        <td class="py-3">
-                                            <div class="d-flex justify-content-center gap-1">
-                                                <a asp-controller="Pedidos" asp-action="Detalles" asp-route-id="@pedido.PedidoId"
-                                                   class="btn btn-outline-info btn-sm rounded-2 shadow-sm" data-bs-toggle="tooltip" data-bs-placement="top" title="Ver detalle">
-                                                    <i class="bi bi-eye"></i>
-                                                </a>
-                                                @if (pedido.EstadoId == (int)EstadoPedido.Nuevo)
-                                                {
-                                                    @if (pedido.MetodoPagoId == (int)MetodoPago.Transferencia && pedido.TieneComprobante)
-                                                    {
-                                                        <button type="button"
-                                                                class="btn btn-outline-primary btn-sm rounded-2 shadow-sm btn-cambio-estado"
-                                                                data-id="@pedido.PedidoId"
-                                                                data-accion="aprobarPago"
-                                                                data-bs-toggle="tooltip"
-                                                                data-bs-placement="top"
-                                                                title="Aprobar pago (transferencia)">
-                                                            <i class="bi bi-cash-coin"></i>
-                                                        </button>
-
-                                                        <button type="button"
-                                                                class="btn btn-outline-danger btn-sm rounded-2 shadow-sm btn-cambio-estado"
-                                                                data-id="@pedido.PedidoId"
-                                                                data-accion="rechazarComprobante"
-                                                                data-bs-toggle="tooltip"
-                                                                data-bs-placement="top"
-                                                                title="Rechazar comprobante y cancelar pedido">
-                                                            <i class="bi bi-file-x"></i>
-                                                        </button>
-                                                    }
-
-                                                    <button type="button"
-                                                            class="btn btn-outline-danger btn-sm rounded-2 shadow-sm btn-cambio-estado"
-                                                            data-id="@pedido.PedidoId"
-                                                            data-accion="cancelar"
-                                                            data-bs-toggle="tooltip"
-                                                            data-bs-placement="top"
-                                                            title="Cancelar pedido">
-                                                        <i class="bi bi-x-circle"></i>
-                                                    </button>
-                                                }
-                                                else if (pedido.EstadoId == (int)EstadoPedido.EnPreparacion)
-                                                {
-                                                    <button type="button"
-                                                            class="btn btn-outline-success btn-sm rounded-2 shadow-sm btn-cambio-estado"
-                                                            data-id="@pedido.PedidoId"
-                                                            data-accion="enviar"
-                                                            data-bs-toggle="tooltip"
-                                                            data-bs-placement="top"
-                                                            title="Marcar como enviado">
-                                                        <i class="bi bi-truck"></i>
-                                                    </button>
-
-                                                    @* EnPreparacion siempre implica pago aprobado: cancelar acá reembolsa. *@
-                                                    <button type="button"
-                                                            class="btn btn-outline-danger btn-sm rounded-2 shadow-sm btn-cambio-estado"
-                                                            data-id="@pedido.PedidoId"
-                                                            data-accion="cancelar"
-                                                            data-cobrado="true"
-                                                            data-bs-toggle="tooltip"
-                                                            data-bs-placement="top"
-                                                            title="Cancelar pedido y reembolsar">
-                                                        <i class="bi bi-x-circle"></i>
-                                                    </button>
-                                                }
-                                                else if (pedido.EstadoId == (int)EstadoPedido.Enviado)
-                                                {
-                                                    <button type="button"
-                                                            class="btn btn-outline-success btn-sm rounded-2 shadow-sm btn-cambio-estado"
-                                                            data-id="@pedido.PedidoId"
-                                                            data-accion="entregar"
-                                                            data-bs-toggle="tooltip"
-                                                            data-bs-placement="top"
-                                                            title="Marcar como entregado">
-                                                        <i class="bi bi-check-circle"></i>
-                                                    </button>
-                                                }
-                                            </div>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                                            @* EnPreparacion siempre implica pago aprobado: cancelar acá reembolsa. *@
+                                            <button type="button"
+                                                    class="btn btn-outline-danger btn-sm btn-cambio-estado"
+                                                    data-id="@pedido.PedidoId"
+                                                    data-accion="cancelar"
+                                                    data-cobrado="true"
+                                                    data-bs-toggle="tooltip"
+                                                    data-bs-placement="top"
+                                                    title="Cancelar pedido y reembolsar">
+                                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                        else if (pedido.EstadoId == (int)EstadoPedido.Enviado)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-outline-success btn-sm btn-cambio-estado"
+                                                    data-id="@pedido.PedidoId"
+                                                    data-accion="entregar"
+                                                    data-bs-toggle="tooltip"
+                                                    data-bs-placement="top"
+                                                    title="Marcar como entregado">
+                                                <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
     <!-- Paginación -->
-    <partial name="_Paginacion" model="@(new PaginacionViewModel { 
-        PaginaActual = Model.PedidosPaginados.PaginaActual, 
+    <partial name="_Paginacion" model="@(new PaginacionViewModel {
+        PaginaActual = Model.PedidosPaginados.PaginaActual,
         TotalPaginas = Model.PedidosPaginados.TotalPaginas,
         Accion = "Listado"
     })" />
@@ -386,7 +296,7 @@
 <partial name="_ModalCambiarEstado" />
 
 <!-- Formularios Ocultos -->
-<div style="display: none;">
+<div class="d-none">
     @foreach (var pedido in Model.PedidosPaginados.Items)
     {
         <form id="enviarPedido@(pedido.PedidoId)" asp-action="Enviar" method="post">
