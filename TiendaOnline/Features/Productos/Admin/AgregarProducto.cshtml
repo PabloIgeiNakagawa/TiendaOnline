@@ -4,274 +4,179 @@
 @{
     ViewData[ViewDataKeys.Title] = "Agregar Producto";
 }
-@section Styles{
-    <style>
-        .image-upload-container {
-            position: relative;
-            border: 2px dashed #dee2e6;
-            border-radius: 8px;
-            padding: 2rem;
-            text-align: center;
-            transition: all 0.3s ease;
-            cursor: pointer;
-        }
-
-            .image-upload-container:hover {
-                border-color: var(--bs-primary);
-            }
-
-            .image-upload-container.dragover {
-                border-color: #198754;
-                background: #d1e7dd;
-            }
-
-        .loading-spinner {
-            display: none;
-        }
-
-        .progress-container {
-            display: none;
-            margin-top: 1rem;
-        }
-    </style>
-}
 
 <div>
-    <!-- Breadcrumb -->
-    <nav aria-label="breadcrumb" class="mb-4">
-        <ol class="breadcrumb">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small mb-0">
             <li class="breadcrumb-item">
-                <a asp-controller="HomeAdmin" asp-action="Index" class="text-decoration-none">
-                    <i class="bi bi-house-door"></i> Inicio
-                </a>
+                <a asp-controller="HomeAdmin" asp-action="Index" class="text-decoration-none">Inicio</a>
             </li>
             <li class="breadcrumb-item">
                 <a asp-action="Catalogo" class="text-decoration-none">Productos</a>
             </li>
-            <li class="breadcrumb-item active" aria-current="page">Agregar Producto</li>
+            <li class="breadcrumb-item active" aria-current="page">Agregar producto</li>
         </ol>
     </nav>
 
     <partial name="_TituloSeccion" model='("Agregar producto", "Completá el formulario para registrar un nuevo artículo en el sistema.")' />
 
-    <div class="mx-auto rounded-3 border border-1 overflow-hidden" style="max-width: 800px;">
-        <!-- Formulario -->
-        <div class="p-4">
-            <form asp-action="AgregarProducto" method="post" enctype="multipart/form-data" id="formProducto" novalidate>
-                @Html.AntiForgeryToken()
+    <div class="row justify-content-center">
+        <div class="col-12 col-xl-10 col-xxl-9">
+            <div class="card bg-body-tertiary">
+                <div class="card-body p-3 p-md-4">
+                    <form asp-action="AgregarProducto" method="post" enctype="multipart/form-data" id="formProducto" novalidate>
+                        @Html.AntiForgeryToken()
 
-                <!-- Información básica -->
-                <div class="row mb-4">
-                    <div class="col-12">
-                        <h5 class="text-primary mb-3">
-                            <i class="bi bi-info-circle me-2"></i>
-                            Información Básica
-                        </h5>
-                    </div>
-                </div>
-                <div class="row g-3">
-                    <div class="col-12 col-md-6">
-                        <!-- Nombre -->
-                        <div class="form-floating mb-4">
-                            <input asp-for="Nombre"
-                                   class="form-control"
-                                   id="nombre"
-                                   placeholder="Nombre del producto"
-                                   maxlength="50"
-                                   required />
-                            <label for="nombre">
-                                <i class="bi bi-box me-1"></i>Nombre del Producto
-                            </label>
-                            <span asp-validation-for="Nombre" class="invalid-feedback"></span>
-                            <div class="form-text">
-                                <span id="nombreContador">0</span>/50 caracteres
+                        <h2 class="h6 fw-semibold mb-3">Información básica</h2>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="nombre" class="form-label small fw-medium">Nombre del producto</label>
+                                <input asp-for="Nombre"
+                                       class="form-control"
+                                       id="nombre"
+                                       placeholder="Nombre del producto"
+                                       maxlength="50"
+                                       required />
+                                <span asp-validation-for="Nombre" class="invalid-feedback"></span>
+                                <div class="form-text"><span id="nombreContador">0</span>/50 caracteres</div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="categoria" class="form-label small fw-medium">Categoría</label>
+                                <select asp-for="CategoriaId"
+                                        asp-items="Model.Categorias"
+                                        class="form-select"
+                                        id="categoria"
+                                        required>
+                                    <option value="">Seleccione una categoría</option>
+                                </select>
+                                <span asp-validation-for="CategoriaId" class="invalid-feedback"></span>
+                            </div>
+
+                            <div class="col-12">
+                                <label for="descripcion" class="form-label small fw-medium">Descripción</label>
+                                <textarea asp-for="Descripcion"
+                                          class="form-control"
+                                          id="descripcion"
+                                          placeholder="Descripción"
+                                          rows="4"></textarea>
+                                <span asp-validation-for="Descripcion" class="invalid-feedback"></span>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="col-12 col-md-6">
-                        <!-- Categoria -->
-                        <div class="form-floating mb-4">
-                            <select asp-for="CategoriaId"
-                                    asp-items="Model.Categorias"
-                                    class="form-select"
-                                    id="categoria"
-                                    required>
-                                <option value="">Seleccione una categoría</option>
-                            </select>
-                            <label for="categoria">
-                                <i class="bi bi-tag me-1"></i>Categoría
-                            </label>
-                            <span asp-validation-for="CategoriaId" class="invalid-feedback"></span>
-                        </div>
-                    </div>
-
-                    <div class="col-12">
-                        <!-- Descripción -->
-                        <div class="form-floating mb-4">
-                            <textarea asp-for="Descripcion"
-                                      class="form-control"
-                                      id="descripcion"
-                                      placeholder="Descripción"
-                                      style="height: 100px"></textarea>
-                            <label for="descripcion">Descripción</label>
-                            <span asp-validation-for="Descripcion" class="text-danger"></span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Especificaciones: campos definidos por categoría (admin/caracteristicas) -->
-                <div class="row mb-4">
-                    <div class="col-12">
-                        <h5 class="text-primary mb-3">
-                            <i class="bi bi-list-columns me-2"></i>
-                            Especificaciones
-                        </h5>
-                        <p class="text-muted small mb-3">
+                        <h2 class="h6 fw-semibold mt-4 mb-1">Especificaciones</h2>
+                        <p class="small text-body-secondary mb-3">
                             Opcionales. Los campos se definen por categoría en
                             <a asp-controller="Caracteristicas" asp-action="Index" target="_blank" class="fw-semibold">Características</a>.
                         </p>
                         <div id="contenedorCaracteristicas"
                              data-url="@Url.Action("PorCategoria", "Caracteristicas")"
                              data-valores-iniciales="@JsonSerializer.Serialize(Model.Caracteristicas, JsonSerializerOptions.Web)">
-                            <span class="text-muted small">Elegí una categoría para ver sus campos.</span>
+                            <span class="small text-body-secondary">Elegí una categoría para ver sus campos.</span>
                         </div>
-                        <input type="hidden" name="CaracteristicasCargadas" id="caracteristicasCargadas" value="false" />
-                    </div>
-                </div>
+                        <div class="d-none">
+                            <input type="hidden" name="CaracteristicasCargadas" id="caracteristicasCargadas" value="false" />
+                        </div>
 
-                <!-- Precio y Stock -->
-                <div class="row mb-4">
-                    <div class="col-12">
-                        <h5 class="text-primary mb-3">
-                            <i class="bi bi-currency-dollar me-2"></i>
-                            Precio y Inventario
-                        </h5>
-                    </div>
-                </div>
+                        <h2 class="h6 fw-semibold mt-4 mb-3">Precio y stock</h2>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="precio" class="form-label small fw-medium">Precio (ARS)</label>
+                                <input asp-for="Precio"
+                                       type="number"
+                                       step="0.01"
+                                       min="0"
+                                       class="form-control"
+                                       id="precio"
+                                       placeholder="0.00"
+                                       required />
+                                <span asp-validation-for="Precio" class="invalid-feedback"></span>
+                                <div class="form-text">Precio en pesos argentinos</div>
+                            </div>
 
-                <div class="row col-md-12 g-3">
-                    <div class="col-12 col-md-6">
-                        <div class="form-floating mb-4">
-                            <input asp-for="Precio"
-                                   type="number"
-                                   step="0.01"
-                                   min="0"
-                                   class="form-control"
-                                   id="precio"
-                                   placeholder="0.00"
-                                   required />
-                            <label for="precio">
-                                <i class="bi bi-currency-dollar me-1"></i>Precio (ARS)
-                            </label>
-                            <span asp-validation-for="Precio" class="invalid-feedback"></span>
-                            <div class="form-text">
-                                Precio en pesos argentinos
+                            <div class="col-12 col-md-6">
+                                <label for="stock" class="form-label small fw-medium">Stock inicial</label>
+                                <input asp-for="Stock"
+                                       type="number"
+                                       min="0"
+                                       class="form-control"
+                                       id="stock"
+                                       placeholder="0"
+                                       required />
+                                <span asp-validation-for="Stock" class="invalid-feedback"></span>
+                                <div class="form-text">Cantidad disponible en inventario</div>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="col-12 col-md-6">
-                        <div class="form-floating mb-4">
-                            <input asp-for="Stock"
-                                   type="number"
-                                   min="0"
-                                   class="form-control"
-                                   id="stock"
-                                   placeholder="0"
+                        <h2 class="h6 fw-semibold mt-4 mb-3">Imagen del producto</h2>
+                        <div class="image-upload-container border border-2 rounded-3 p-4 text-center bg-body">
+                            <input type="file" asp-for="ImagenArchivo"
+                                   name="ImagenArchivo"
+                                   id="imagenArchivo"
+                                   class="d-none"
+                                   accept="image/*"
                                    required />
-                            <label for="stock">
-                                <i class="bi bi-boxes me-1"></i>Stock Inicial
-                            </label>
-                            <span asp-validation-for="Stock" class="invalid-feedback"></span>
-                            <div class="form-text">
-                                Cantidad disponible en inventario
+
+                            <div id="uploadPlaceholder">
+                                <i class="bi bi-cloud-upload fs-1 text-body-secondary d-block mb-2" aria-hidden="true"></i>
+                                <div class="fw-medium">Hacé clic para seleccionar una imagen</div>
+                                <p class="small text-body-secondary mb-0">o arrastrá y soltala acá</p>
+                                <small class="text-body-secondary">PNG, JPG, JPEG hasta 5 MB</small>
+                            </div>
+
+                            <div class="d-flex justify-content-center">
+                                <img id="imagePreview"
+                                     class="d-none my-3 rounded-3 img-thumbnail object-fit-cover"
+                                     width="200"
+                                     height="200"
+                                     alt="Vista previa" />
+                            </div>
+
+                            <div id="fileInfo" class="d-none mt-3 p-2 bg-primary-subtle rounded-2 small">
+                                <i class="bi bi-file-image me-1" aria-hidden="true"></i>
+                                <span id="fileName"></span>
+                                <button type="button" class="btn btn-sm btn-outline-danger ms-2" title="Quitar imagen" aria-label="Quitar imagen">
+                                    <i class="bi bi-x" aria-hidden="true"></i>
+                                </button>
                             </div>
                         </div>
-                    </div>
-                </div>
 
-                <!-- Imagen -->
-                <div class="row mb-4">
-                    <div class="col-12">
-                        <h5 class="text-primary mb-3">
-                            <i class="bi bi-image me-2"></i>
-                            Imagen del Producto
-                        </h5>
-                    </div>
-                </div>
+                        <div class="mt-4">
+                            <label for="imagenesAdicionales" class="form-label small fw-medium">Imágenes adicionales (opcional)</label>
+                            <input type="file" asp-for="ImagenesAdicionales"
+                                   name="ImagenesAdicionales"
+                                   id="imagenesAdicionales"
+                                   class="form-control"
+                                   accept="image/*"
+                                   multiple />
+                            <div class="form-text">
+                                Hasta 5 imágenes más (6 en total con la principal). Aparecen en el visor de la ficha, después de la principal.
+                            </div>
+                            <div id="previewsAdicionales" class="d-flex gap-2 mt-3 flex-wrap"></div>
+                        </div>
 
-                <div class="image-upload-container">
-                    <input type="file" asp-for="ImagenArchivo"
-                           name="ImagenArchivo"
-                           id="imagenArchivo"
-                           class="d-none"
-                           accept="image/*"
-                           required />
+                        <div class="progress-container d-none mt-3">
+                            <div class="progress" role="progressbar" aria-label="Progreso de subida" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar"></div>
+                            </div>
+                        </div>
 
-                    <div id="uploadPlaceholder">
-                        <i class="bi bi-cloud-upload fs-1 text-secondary mb-3"></i>
-                        <h6>Haga clic para seleccionar una imagen</h6>
-                        <p class="text-muted mb-0">o arrastre y suelte aquí</p>
-                        <small class="text-muted">PNG, JPG, JPEG hasta 5MB</small>
-                    </div>
-
-                    <img id="imagePreview"
-                         class="d-none mx-auto my-3 rounded-3 shadow-sm img-thumbnail object-fit-cover"
-                         style="max-width: 200px; max-height: 200px;"
-                         alt="Vista previa" />
-
-                    <div id="fileInfo" class="d-none mt-3 p-3 bg-primary-subtle border-start border-4 border-primary rounded-2 shadow-sm">
-                        <i class="bi bi-file-image me-2"></i>
-                        <span id="fileName"></span>
-                        <button type="button" class="btn btn-sm btn-outline-danger ms-2">
-                            <i class="bi bi-x"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Imágenes adicionales de la galería -->
-                <div class="mt-4">
-                    <label for="imagenesAdicionales" class="form-label fw-semibold">
-                        <i class="bi bi-images me-1"></i>Imágenes adicionales (opcional)
-                    </label>
-                    <input type="file" asp-for="ImagenesAdicionales"
-                           name="ImagenesAdicionales"
-                           id="imagenesAdicionales"
-                           class="form-control"
-                           accept="image/*"
-                           multiple />
-                    <div class="form-text">
-                        Hasta 5 imágenes más (6 en total con la principal). Aparecen en el visor de la ficha, después de la principal.
-                    </div>
-                    <div id="previewsAdicionales" class="d-flex gap-2 mt-3 flex-wrap"></div>
-                </div>
-
-                <div class="progress-container">
-                    <div class="progress">
-                        <div class="progress-bar" role="progressbar" style="width: 0%"></div>
-                    </div>
-                </div>
-
-                <!-- Botones -->
-                <div class="row mt-5">
-                    <div class="col-12">
-                        <div class="d-flex gap-3 justify-content-end">
+                        <div class="d-flex flex-column flex-sm-row justify-content-end gap-2 mt-4 pt-4 border-top">
                             <a asp-action="Catalogo" class="btn btn-outline-secondary">
-                                <i class="bi bi-arrow-left me-2"></i>Cancelar
+                                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Cancelar
                             </a>
                             <button type="submit" class="btn btn-primary" id="btnSubmit">
                                 <span class="btn-text">
-                                    <i class="bi bi-plus-circle me-2"></i>Agregar Producto
+                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Agregar producto
                                 </span>
-                                <span class="loading-spinner">
-                                    <i class="bi bi-arrow-repeat spin me-2"></i>Guardando...
+                                <span class="loading-spinner d-none">
+                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Guardando...
                                 </span>
                             </button>
                         </div>
-                    </div>
+                    </form>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
 </div>

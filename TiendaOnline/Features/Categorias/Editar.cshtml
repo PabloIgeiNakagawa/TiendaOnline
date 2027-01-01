@@ -4,63 +4,43 @@
 }
 
 <div>
-    <partial name="_TituloSeccion" model='("Editar Categoría", "Cambie el nombre o la posición jerárquica en el catálogo")' />
+    <partial name="_TituloSeccion" model='("Editar categoría", "Cambiá el nombre o la posición jerárquica en el catálogo")' />
     <div class="row justify-content-center">
-        <div class="col-lg-8 col-xl-6">
-
-            <div class="card">
-                <div class="card-body p-5">
+        <div class="col-12 col-lg-8 col-xl-6">
+            <div class="card bg-body-tertiary">
+                <div class="card-body p-3 p-md-4">
                     <form asp-action="Editar" asp-route-id="@Model.CategoriaId" method="post" id="formularioCategoria">
                         @Html.AntiForgeryToken()
 
-                        @* Resumen de errores (Aquí aparecerá el error si hay bucles infinitos) *@
-                        <div asp-validation-summary="ModelOnly" class="alert alert-danger border-0 small"></div>
+                        @if (ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+                        {
+                            @* Resumen de errores (Aquí aparecerá el error si hay bucles infinitos) *@
+                            <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+                        }
 
-                        <div class="seccion-formulario mb-4">
-                            <h6 class="titulo-seccion mb-3">
-                                <i class="bi bi-info-circle me-2"></i>Detalles Principales
-                            </h6>
-                            <div class="row g-3">
-                                <div class="col-12">
-                                    <div class="form-floating">
-                                        <input asp-for="Nombre" class="form-control" id="campoNombre" placeholder="Nombre de la categoría" required />
-                                        <label for="campoNombre">
-                                            <i class="bi bi-alphabet me-1"></i>Nombre de la Categoría
-                                        </label>
-                                        <span asp-validation-for="Nombre" class="text-danger small"></span>
-                                    </div>
-                                </div>
-                            </div>
+                        <h2 class="h6 fw-semibold mb-3">Detalles principales</h2>
+                        <div class="mb-3">
+                            <label for="campoNombre" class="form-label small fw-medium">Nombre de la categoría</label>
+                            <input asp-for="Nombre" class="form-control" id="campoNombre" placeholder="Nombre de la categoría" required />
+                            <span asp-validation-for="Nombre" class="text-danger small"></span>
                         </div>
 
-                        <div class="seccion-formulario mb-4">
-                            <h6 class="titulo-seccion mb-3">
-                                <i class="bi bi-diagram-3 me-2"></i>Categoría Padre
-                            </h6>
-                            <div class="row g-3">
-                                <div class="col-12">
-                                    <div class="form-floating">
-                                        <select asp-for="CategoriaPadreId" class="form-select" id="campoPadre" asp-items="ViewBag.Categorias">
-                                            <option value="">Elegir categoría superior</option>
-                                        </select>
-                                        <label for="campoPadre">
-                                            <i class="bi bi-layers me-1"></i>Categoría Superior (Opcional)
-                                        </label>
-                                        <span asp-validation-for="CategoriaPadreId" class="text-danger small"></span>
-                                    </div>
-                                </div>
-                            </div>
+                        <div class="mb-3">
+                            <label for="campoPadre" class="form-label small fw-medium">Categoría superior (opcional)</label>
+                            <select asp-for="CategoriaPadreId" class="form-select" id="campoPadre" asp-items="ViewBag.Categorias">
+                                <option value="">Elegir categoría superior</option>
+                            </select>
+                            <span asp-validation-for="CategoriaPadreId" class="text-danger small"></span>
+                            <div class="form-text">No podés mover una categoría dentro de una de sus subcategorías.</div>
                         </div>
 
-                        <div class="d-flex justify-content-end align-items-center pt-3 border-top">
-                            <div class="d-flex gap-2">
-                                <a asp-controller="Categorias" asp-action="Listado" class="btn btn-outline-secondary btn-lg px-4">
-                                    <i class="bi bi-arrow-left me-2"></i>Volver
-                                </a>
-                                <button type="submit" class="btn btn-primary btn-lg px-4">
-                                    <i class="bi bi-check-circle me-2"></i>Guardar Cambios
-                                </button>
-                            </div>
+                        <div class="d-flex flex-column flex-sm-row justify-content-end gap-2 pt-3 mt-4 border-top">
+                            <a asp-controller="Categorias" asp-action="Listado" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Guardar Cambios
+                            </button>
                         </div>
                     </form>
                 </div>

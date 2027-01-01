@@ -10,11 +10,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 const reader = new FileReader();
                 reader.onload = function (e) {
                     imagePreview.src = e.target.result;
-                    imagePreview.style.display = 'block';
+                    imagePreview.classList.remove('d-none');
                 };
                 reader.readAsDataURL(file);
             } else {
-                imagePreview.style.display = 'none';
+                imagePreview.classList.add('d-none');
             }
         });
     }
@@ -45,10 +45,9 @@ document.addEventListener('DOMContentLoaded', function () {
             col.className = 'position-relative';
 
             const thumb = document.createElement('img');
-            thumb.className = 'rounded border';
-            thumb.style.width = '72px';
-            thumb.style.height = '72px';
-            thumb.style.objectFit = 'cover';
+            thumb.className = 'rounded border object-fit-cover';
+            thumb.width = 72;
+            thumb.height = 72;
             thumb.alt = 'Vista previa';
             // data: y no blob: — el CSP del sitio permite img-src data: pero
             // no blob:, y el preview principal ya usa este mismo mecanismo

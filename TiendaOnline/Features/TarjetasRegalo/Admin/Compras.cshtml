@@ -25,14 +25,14 @@
 }
 
 <div>
-    <div class="d-md-flex justify-content-md-between align-items-md-center">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
         <partial name="_TituloSeccion" model='("Compras de tarjetas de regalo", "Aprobación o rechazo de compras pagadas por transferencia")' />
-        <div class="d-flex flex-wrap gap-2 mt-3 mt-md-0">
-            <a asp-action="Listado" class="btn btn-outline-secondary rounded-3">
-                <i class="bi bi-arrow-left me-1"></i> Volver al listado
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Listado" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver al listado
             </a>
-            <a asp-action="Montos" class="btn btn-outline-primary rounded-3">
-                <i class="bi bi-tags me-1"></i> Denominaciones
+            <a asp-action="Montos" class="btn btn-outline-primary">
+                <i class="bi bi-tags me-1" aria-hidden="true"></i>Denominaciones
             </a>
         </div>
     </div>
@@ -42,26 +42,26 @@
         {
             var activo = estadoActual == chip.Valor;
             <a asp-action="Compras" asp-route-estado="@chip.Valor"
-               class="btn btn-sm rounded-pill px-3 fw-semibold @(activo ? "btn-primary" : "btn-outline-primary")"
+               class="btn btn-sm @(activo ? "btn-primary" : "btn-outline-secondary")"
                aria-pressed="@(activo ? "true" : "false")">
                 @chip.Texto
             </a>
         }
     </div>
 
-    <div class="card rounded-3 border border-1">
-        <div class="card-body">
+    <div class="card bg-body-tertiary">
+        <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0">
                     <thead>
-                        <tr>
-                            <th>Compra</th>
-                            <th>Comprador</th>
-                            <th>Destinatario</th>
-                            <th>Total</th>
-                            <th>Método</th>
-                            <th>Estado</th>
-                            <th class="text-end">Acciones</th>
+                        <tr class="small text-body-secondary">
+                            <th class="fw-medium ps-3">Compra</th>
+                            <th class="fw-medium">Comprador</th>
+                            <th class="fw-medium">Destinatario</th>
+                            <th class="fw-medium">Total</th>
+                            <th class="fw-medium">Método</th>
+                            <th class="fw-medium">Estado</th>
+                            <th class="fw-medium text-end pe-3">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -69,39 +69,40 @@
                         {
                             <tr>
                                 <td colspan="7" class="text-center text-body-secondary py-4">
-                                    <i class="bi bi-bag fs-4 d-block mb-1"></i>
                                     No hay compras de tarjetas de regalo para mostrar.
                                 </td>
                             </tr>
                         }
                         @foreach (var compra in Model.Compras)
                         {
-                            var clase = ClaseEstado(compra.Estado);
                             <tr>
-                                <td>
-                                    <div class="fw-semibold">#@compra.CompraTarjetaRegaloId.ToString("D6")</div>
-                                    <small class="text-body-secondary">@compra.FechaCompra.ToString("dd/MM/yyyy HH:mm")</small>
+                                <td class="ps-3">
+                                    <div class="fw-medium">#@compra.CompraTarjetaRegaloId.ToString("D6")</div>
+                                    <small class="text-body-secondary text-nowrap">@compra.FechaCompra.ToString("dd/MM/yyyy HH:mm")</small>
                                 </td>
                                 <td>
-                                    <div class="fw-semibold">@compra.CompradorNombre</div>
+                                    <div class="fw-medium">@compra.CompradorNombre</div>
                                     <small class="text-body-secondary">@compra.CompradorEmail</small>
                                 </td>
                                 <td class="small">@compra.DestinatarioEmail</td>
                                 <td>
-                                    <div class="fw-semibold">@compra.Total.ToString("C")</div>
-                                    <small class="text-body-secondary">@compra.Cantidad @(compra.Cantidad == 1 ? "tarjeta" : "tarjetas")</small>
+                                    <div class="fw-medium text-nowrap">@compra.Total.ToString("C")</div>
+                                    <small class="text-body-secondary text-nowrap">@compra.Cantidad @(compra.Cantidad == 1 ? "tarjeta" : "tarjetas")</small>
                                 </td>
-                                <td class="small">@compra.MetodoPago.GetDisplayName()</td>
+                                <td class="small text-nowrap">@compra.MetodoPago.GetDisplayName()</td>
                                 <td>
-                                    <span class="badge rounded-pill border bg-@clase-subtle text-@clase-emphasis border-@clase-subtle px-2 py-1">
+                                    <span class="badge text-bg-@ClaseEstado(compra.Estado)">
                                         @compra.Estado.GetDisplayName()
                                     </span>
                                 </td>
-                                <td class="text-end">
+                                <td class="text-end pe-3 text-nowrap">
                                     @if (!string.IsNullOrEmpty(compra.ComprobanteUrl))
                                     {
-                                        <a href="@compra.ComprobanteUrl" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Ver comprobante">
-                                            <i class="bi bi-paperclip"></i>
+                                        <a href="@compra.ComprobanteUrl" target="_blank" rel="noopener"
+                                           class="btn btn-sm btn-outline-secondary"
+                                           data-bs-toggle="tooltip" data-bs-placement="top" title="Ver comprobante"
+                                           aria-label="Ver comprobante">
+                                            <i class="bi bi-paperclip" aria-hidden="true"></i>
                                         </a>
                                     }
                                     @if (compra.Estado == EstadoCompraTarjetaRegalo.Pendiente && compra.MetodoPago == MetodoPago.Transferencia)
@@ -111,21 +112,21 @@
                                             <form asp-action="AprobarCompra" asp-route-id="@compra.CompraTarjetaRegaloId" method="post" class="d-inline"
                                                   data-confirmar="¿Aprobar la compra #@compra.CompraTarjetaRegaloId.ToString("D6") y emitir las tarjetas?">
                                                 @Html.AntiForgeryToken()
-                                                <button type="submit" class="btn btn-sm btn-success">
-                                                    <i class="bi bi-check-lg me-1"></i> Aprobar
+                                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Aprobar
                                                 </button>
                                             </form>
                                         }
                                         else
                                         {
-                                            <span class="small text-body-secondary d-block">Sin comprobante</span>
+                                            <span class="small text-body-secondary">Sin comprobante</span>
                                         }
                                         <form asp-action="RechazarCompra" asp-route-id="@compra.CompraTarjetaRegaloId" method="post" class="d-inline"
                                               data-confirmar="¿Rechazar la compra #@compra.CompraTarjetaRegaloId.ToString("D6")?">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="motivo" value="Comprobante rechazado por el administrador." />
                                             <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                <i class="bi bi-x-lg me-1"></i> Rechazar
+                                                <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Rechazar
                                             </button>
                                         </form>
                                     }

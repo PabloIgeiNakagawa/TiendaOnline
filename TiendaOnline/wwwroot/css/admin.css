@@ -48,6 +48,11 @@
     max-width: 90px;
 }
 
+/* Bootstrap no trae utilidad de cursor: el dropzone de imagen de producto se comporta como botón. */
+.image-upload-container {
+    cursor: pointer;
+}
+
 @media (min-width: 768px) {
     .sidebar {
         transition: margin-left 0.25s ease;

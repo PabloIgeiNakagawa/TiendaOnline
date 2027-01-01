@@ -53,10 +53,9 @@ document.addEventListener('DOMContentLoaded', function () {
             col.className = 'position-relative';
 
             const thumb = document.createElement('img');
-            thumb.className = 'rounded border';
-            thumb.style.width = '72px';
-            thumb.style.height = '72px';
-            thumb.style.objectFit = 'cover';
+            thumb.className = 'rounded border object-fit-cover';
+            thumb.width = 72;
+            thumb.height = 72;
             thumb.alt = 'Vista previa';
             // data: y no blob: — el CSP del sitio permite img-src data: pero
             // no blob:, y el preview principal ya usa este mismo mecanismo
@@ -222,30 +221,35 @@ document.addEventListener('DOMContentLoaded', function () {
         reader.onload = function (e) {
             imagePreview.src = e.target.result;
             imagePreview.classList.remove('d-none');
-            imagePreview.style.display = 'block';
-            uploadPlaceholder.style.display = 'none';
+            uploadPlaceholder.classList.add('d-none');
             fileInfo.classList.remove('d-none');
-            fileInfo.style.display = 'block';
             fileName.textContent = file.name;
             uploadContainer.classList.add('has-image');
         };
         reader.readAsDataURL(file);
     }
 
+    function marcarArrastre(activo) {
+        uploadContainer.classList.toggle('dragover', activo);
+        uploadContainer.classList.toggle('border-success', activo);
+        uploadContainer.classList.toggle('bg-body', !activo);
+        uploadContainer.classList.toggle('bg-success-subtle', activo);
+    }
+
     function setupDragAndDrop() {
         uploadContainer.addEventListener('dragover', function (e) {
             e.preventDefault();
-            this.classList.add('dragover');
+            marcarArrastre(true);
         });
 
         uploadContainer.addEventListener('dragleave', function (e) {
             e.preventDefault();
-            this.classList.remove('dragover');
+            marcarArrastre(false);
         });
 
         uploadContainer.addEventListener('drop', function (e) {
             e.preventDefault();
-            this.classList.remove('dragover');
+            marcarArrastre(false);
 
             const files = e.dataTransfer.files;
             if (files.length > 0) {
@@ -277,8 +281,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (isFormValid) {
             // Mostrar loading
             btnSubmit.disabled = true;
-            btnText.style.display = 'none';
-            loadingSpinner.style.display = 'inline';
+            btnText.classList.add('d-none');
+            loadingSpinner.classList.remove('d-none');
 
             // Enviar formulario
             form.submit();
@@ -296,23 +300,9 @@ document.addEventListener('DOMContentLoaded', function () {
     window.removeImage = function (e) {
         e.stopPropagation();
         imagenInput.value = '';
-        imagePreview.style.display = 'none';
-        uploadPlaceholder.style.display = 'block';
-        fileInfo.style.display = 'none';
+        imagePreview.classList.add('d-none');
+        uploadPlaceholder.classList.remove('d-none');
+        fileInfo.classList.add('d-none');
         uploadContainer.classList.remove('has-image');
     };
 });
-
-// Animación de spin
-const style = document.createElement('style');
-style.textContent = `
-                .spin {
-                    animation: spin 1s linear infinite;
-                }
-
-            @keyframes spin {
-                    from { transform: rotate(0deg); }
-                    to { transform: rotate(360deg); }
-                }
-            `;
-document.head.appendChild(style);

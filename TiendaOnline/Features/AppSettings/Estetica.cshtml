@@ -5,27 +5,27 @@
 }
 
 <div>
-    <partial name="_TituloSeccion" model='("Apariencia de la Tienda", "Configura la apariencia de tu tienda")' />
+    <partial name="_TituloSeccion" model='("Apariencia de la tienda", "Configurá la apariencia de tu tienda")' />
 
     <form asp-controller="AppSettings" asp-action="GuardarEstetica" method="post" enctype="multipart/form-data">
         @Html.AntiForgeryToken()
-        <div class="row">
-            <div class="col-md-6 mb-4">
-                <div class="card border-secondary h-100">
-                    <div class="card-header bg-transparent border-secondary"><h5 class="mb-0">Identidad</h5></div>
-                    <div class="card-body">
+        <div class="row g-4">
+            <div class="col-12 col-md-6">
+                <div class="card bg-body-tertiary h-100">
+                    <div class="card-body p-3 p-md-4">
+                        <h2 class="h6 fw-semibold mb-3">Identidad</h2>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Nombre del Sitio</label>
+                            <label asp-for="NombreDelSitio" class="form-label small fw-medium">Nombre del sitio</label>
                             <input asp-for="NombreDelSitio" class="form-control" placeholder="Mi Tienda Online" />
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Logo de la Tienda</label>
+                            <label asp-for="LogoFile" class="form-label small fw-medium">Logo de la tienda</label>
                             @if (!string.IsNullOrEmpty(Model.LogoUrl))
                             {
                                 <div class="mb-2">
-                                    <img src="@Model.LogoUrl" alt="Logo actual" style="max-height: 60px; object-fit: contain;" />
+                                    <img src="@Model.LogoUrl" alt="Logo actual" height="60" class="d-block mw-100 object-fit-contain" />
                                 </div>
                             }
                             <input asp-for="LogoFile" type="file" class="form-control" accept="image/*" />
@@ -33,29 +33,28 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Favicon (Ícono pestaña)</label>
+                            <label asp-for="FavIconFile" class="form-label small fw-medium">Favicon (ícono de pestaña)</label>
                             @if (!string.IsNullOrEmpty(Model.FavIconUrl))
                             {
                                 <div class="mb-2">
-                                    <img src="@Model.FavIconUrl" alt="Favicon actual" style="max-height: 32px;" />
+                                    <img src="@Model.FavIconUrl" alt="Favicon actual" height="32" class="d-block mw-100 object-fit-contain" />
                                 </div>
                             }
                             <input asp-for="FavIconFile" type="file" class="form-control" accept="image/png, image/x-icon" />
                             <input type="hidden" asp-for="FavIconUrl" />
                         </div>
-
                     </div>
                 </div>
             </div>
 
-            <div class="col-md-6 mb-4">
-                <div class="card border-secondary h-100">
-                    <div class="card-header bg-transparent border-secondary"><h5 class="mb-0">Tipografía</h5></div>
-                    <div class="card-body">
+            <div class="col-12 col-md-6">
+                <div class="card bg-body-tertiary h-100">
+                    <div class="card-body p-3 p-md-4">
+                        <h2 class="h6 fw-semibold mb-3">Tipografía</h2>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Fuente para Títulos</label>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label asp-for="FuenteTitulo" class="form-label small fw-medium">Fuente para títulos</label>
                                 <select asp-for="FuenteTitulo" class="form-select">
                                     <optgroup label="Modernas">
                                         <option value="Poppins">Poppins (Recomendada)</option>
@@ -73,8 +72,8 @@
                                 </select>
                             </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Fuente para Textos</label>
+                            <div class="col-12 col-md-6">
+                                <label asp-for="FuenteBody" class="form-label small fw-medium">Fuente para textos</label>
                                 <select asp-for="FuenteBody" class="form-select">
                                     <option value="Inter">Inter (Ultra legible)</option>
                                     <option value="Roboto">Roboto</option>
@@ -84,15 +83,14 @@
                                 </select>
                             </div>
                         </div>
-
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="text-end mt-3">
-            <button type="submit" class="btn btn-primary px-5 py-2">
-                <i class="bi bi-save me-2"></i> Guardar Apariencia
+        <div class="d-flex justify-content-end mt-4">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save me-1" aria-hidden="true"></i>Guardar apariencia
             </button>
         </div>
     </form>
