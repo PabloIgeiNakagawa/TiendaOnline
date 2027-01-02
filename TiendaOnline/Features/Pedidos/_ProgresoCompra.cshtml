@@ -3,71 +3,55 @@
    El checkout es un wizard de una sola página: entrega y pago quedaron fundidos
    en el paso 2, así que el pago directo pasa a ser el paso final. *@
 
-<div class="mb-5 px-3">
-    <div class="d-flex align-items-center justify-content-between position-relative">
-
+<nav aria-label="Progreso de la compra" class="mb-4">
+    <ol class="list-unstyled d-flex flex-wrap align-items-center justify-content-center gap-2 gap-sm-3 small mb-0">
         @* PASO 1: CARRITO *@
-        <div class="text-center" style="z-index: 2;">
-            <div class="rounded-circle mx-auto mb-2 d-flex align-items-center justify-content-center shadow-sm
-                        @(Model > 1 ? "bg-success text-white" : "bg-primary text-white")"
-                 style="width:2.8rem; height:2.8rem;">
-                @if (Model > 1)
-                {
-                    <i class="bi bi-check-lg"></i>
-                }
-                else
-                {
-
-                    <span class="fw-bold">1</span>
-                }
-            </div>
-            <h6 class="m-0 small @(Model == 1 ? "fw-bold text-primary" : "fw-semibold text-muted")">Carrito</h6>
-        </div>
-
-        @* LÍNEA 1 *@
-        <div class="flex-grow-1 border-top mx-2 @(Model > 1 ? "border-success" : "border-secondary-subtle")"
-             style="margin-top: -20px; border-width: 2px !important;"></div>
+        <li class="d-flex align-items-center gap-2" aria-current="@(Model == 1 ? "step" : null)">
+            @if (Model > 1)
+            {
+                <span class="badge text-bg-success" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+                <span class="text-body-secondary">Carrito</span>
+            }
+            else
+            {
+                <span class="badge text-bg-primary">1</span>
+                <span class="fw-semibold text-body-emphasis">Carrito</span>
+            }
+        </li>
+        <li class="text-body-tertiary" aria-hidden="true"><i class="bi bi-chevron-right"></i></li>
 
         @* PASO 2: CHECKOUT (entrega + pago en una sola página) *@
-        <div class="text-center" style="z-index: 2;">
-            <div class="rounded-circle mx-auto mb-2 d-flex align-items-center justify-content-center shadow-sm
-                        @(Model > 2 ? "bg-success text-white" :
-                                           Model == 2 ? "bg-primary text-white" : "bg-body-secondary text-secondary")"
-                 style="width:2.8rem; height:2.8rem;">
-                @if (Model > 2)
-                {
-                    <i class="bi bi-check-lg"></i>
-                }
-                else
-                {
-
-                    <span class="fw-bold">2</span>
-                }
-            </div>
-            <h6 class="m-0 small @(Model == 2 ? "fw-bold text-primary" : "fw-semibold text-muted")">Checkout</h6>
-        </div>
-
-        @* LÍNEA 2 *@
-        <div class="flex-grow-1 border-top mx-2 @(Model > 2 ? "border-success" : "border-secondary-subtle")"
-             style="margin-top: -20px; border-width: 2px !important;"></div>
+        <li class="d-flex align-items-center gap-2" aria-current="@(Model == 2 ? "step" : null)">
+            @if (Model > 2)
+            {
+                <span class="badge text-bg-success" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+                <span class="text-body-secondary">Checkout</span>
+            }
+            else if (Model == 2)
+            {
+                <span class="badge text-bg-primary">2</span>
+                <span class="fw-semibold text-body-emphasis">Checkout</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary-subtle text-secondary-emphasis">2</span>
+                <span class="text-body-secondary">Checkout</span>
+            }
+        </li>
+        <li class="text-body-tertiary" aria-hidden="true"><i class="bi bi-chevron-right"></i></li>
 
         @* PASO 3: PAGO *@
-        <div class="text-center" style="z-index: 2;">
-            <div class="rounded-circle mx-auto mb-2 d-flex align-items-center justify-content-center shadow-sm
-                        @(Model == 3 ? "bg-success text-white shadow" : "bg-body-secondary text-secondary")"
-                 style="width:2.8rem; height:2.8rem;">
-                @if (Model == 3)
-                {
-                    <i class="bi bi-credit-card"></i>
-                }
-                else
-                {
-
-                    <span class="fw-bold">3</span>
-                }
-            </div>
-            <h6 class="m-0 small @(Model == 3 ? "fw-bold text-success" : "fw-semibold text-muted")">Pago</h6>
-        </div>
-
-    </div>
-</div>
+        <li class="d-flex align-items-center gap-2" aria-current="@(Model == 3 ? "step" : null)">
+            @if (Model == 3)
+            {
+                <span class="badge text-bg-success" aria-hidden="true"><i class="bi bi-credit-card"></i></span>
+                <span class="fw-semibold text-body-emphasis">Pago</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary-subtle text-secondary-emphasis">3</span>
+                <span class="text-body-secondary">Pago</span>
+            }
+        </li>
+    </ol>
+</nav>

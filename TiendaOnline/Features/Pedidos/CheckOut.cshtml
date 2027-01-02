@@ -1,175 +1,179 @@
-﻿@using TiendaOnline.Domain.Entities
+﻿@using System.Globalization
+@using TiendaOnline.Domain.Entities
 @using TiendaOnline.Enums
 @model TiendaOnline.Features.Pedidos.CheckOutViewModel
+@{
+    var cultura = CultureInfo.GetCultureInfo("es-AR");
+    string FormatearMonto(decimal monto) => monto.ToString(monto % 1m == 0m ? "N0" : "N2", cultura);
+}
 
 @* Wizard de una sola página: entrega y pago en un acordeón, un único POST a
    FinalizarCompra (el paso de Confirmación desapareció). El resumen se mantiene
-   visible a la derecha con el total en vivo (cotización de envío del server). *@
+   visible al costado con el total en vivo (cotización de envío del server). *@
 
-<div class="container my-5">
+<div class="py-3 py-lg-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item">
+                <a asp-controller="Home" asp-action="Index" class="text-decoration-none">Inicio</a>
+            </li>
+            <li class="breadcrumb-item">
+                <a asp-controller="Carritos" asp-action="Index" class="text-decoration-none">Carrito</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">Checkout</li>
+        </ol>
+    </nav>
+
+    <header class="mb-3">
+        <h1 class="h2 fw-bold text-body-emphasis mb-1">Finalizá tu compra</h1>
+        <p class="text-body-secondary mb-0">Elegí cómo querés recibir tu pedido y el método de pago.</p>
+    </header>
 
     <partial name="_ProgresoCompra" model="2" />
 
     <form asp-action="FinalizarCompra" method="post" id="formFinalizarCompra">
         @Html.AntiForgeryToken()
         @* Errores de ModelState a nivel form: dirección faltante, pago faltante o zona de envío deshabilitada. *@
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger border-0"></div>
-        <div class="row">
-            <div class="col-md-8">
-                <div class="accordion shadow-sm rounded-3 border" id="acordeonCheckout">
+        @if (ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+        {
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+        }
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="accordion" id="acordeonCheckout">
 
                     @* PASO 1: ENTREGA *@
                     <div class="accordion-item">
                         <h2 class="accordion-header">
                             <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#panelEntrega" aria-expanded="true">
-                                <i class="bi bi-truck me-2"></i>
-                                <span class="fw-bold">1 · Método de entrega</span>
+                                <span class="fw-semibold">1 · Método de entrega</span>
                             </button>
                         </h2>
                         <div id="panelEntrega" class="accordion-collapse collapse show" data-bs-parent="#acordeonCheckout">
                             <div class="accordion-body">
-                                <div class="row g-3" role="group" aria-label="Selección de método de entrega">
+                                <div class="row g-2" role="group" aria-label="Selección de método de entrega">
                                     <div class="col-sm-6">
                                         <input type="radio" class="btn-check" asp-for="MetodoEntrega" value="@MetodoEntrega.RetiroLocal" id="radioLocal" autocomplete="off">
-                                        <label class="btn btn-outline-primary card h-100 p-3 transition-hover d-flex flex-column align-items-center justify-content-center" for="radioLocal">
-                                            <i class="bi bi-shop fs-3 mb-2"></i>
-                                            <span class="fw-bold text-uppercase small">Retiro en el local</span>
+                                        <label class="btn btn-outline-primary w-100 py-3" for="radioLocal">
+                                            <i class="bi bi-shop me-2" aria-hidden="true"></i>Retiro en el local
                                         </label>
                                     </div>
 
                                     <div class="col-sm-6">
                                         <input type="radio" class="btn-check" asp-for="MetodoEntrega" value="@MetodoEntrega.EnvioDomicilio" id="radioEnvio" autocomplete="off">
-                                        <label class="btn btn-outline-primary card h-100 p-3 transition-hover d-flex flex-column align-items-center justify-content-center" for="radioEnvio">
-                                            <i class="bi bi-house-door fs-3 mb-2"></i>
-                                            <span class="fw-bold text-uppercase small">Envío a Domicilio</span>
+                                        <label class="btn btn-outline-primary w-100 py-3" for="radioEnvio">
+                                            <i class="bi bi-house-door me-2" aria-hidden="true"></i>Envío a domicilio
                                         </label>
                                     </div>
                                 </div>
 
                                 @* Lo que la página de confirmación mostraba para retiro: dónde retirar. *@
-                                <div id="infoRetiro" class="d-none alert alert-info border-0 shadow-sm d-flex align-items-center mt-4 mb-0" role="alert">
-                                    <i class="bi bi-info-circle-fill fs-4 me-3"></i>
-                                    <span>Te esperamos en nuestra sucursal, <b>@AppSettings.GetValue(AppSettingsKeys.UbicacionDireccion), @AppSettings.GetValue(AppSettingsKeys.UbicacionCiudad), @AppSettings.GetValue(AppSettingsKeys.UbicacionProvincia)</b></span>
+                                <div id="infoRetiro" class="d-none alert alert-info d-flex align-items-center mt-3 mb-0" role="alert">
+                                    <i class="bi bi-info-circle me-2" aria-hidden="true"></i>
+                                    <span>Te esperamos en nuestra sucursal: <strong>@AppSettings.GetValue(AppSettingsKeys.UbicacionDireccion), @AppSettings.GetValue(AppSettingsKeys.UbicacionCiudad), @AppSettings.GetValue(AppSettingsKeys.UbicacionProvincia)</strong></span>
                                 </div>
 
-                                <div id="seccionDireccion" class="d-none mt-4 border-top pt-3">
-                                    <h5 class="mb-3 text-secondary-emphasis">Datos de Envío</h5>
+                                <div id="seccionDireccion" class="d-none mt-4 border-top pt-4">
+                                    <h3 class="h6 fw-semibold text-body-emphasis mb-3">Datos de envío</h3>
 
-                                    <div class="card border-0 mb-4">
-                                        <div class="card-body p-3">
-                                            <label class="form-label fw-bold text-primary">
-                                                <i class="bi bi-bookmark-check me-2"></i>Elegir dirección guardada
-                                            </label>
-
-                                            <select asp-for="DireccionSeleccionadaId"
-                                                    class="form-select shadow-sm"
-                                                    disabled="@(!Model.DireccionesGuardadas.Any() ? "disabled" : null)">
-
-                                                @if (!Model.DireccionesGuardadas.Any())
-                                                {
-                                                    <option value="">-- No posee direcciones guardadas --</option>
-                                                }
-                                                else
-                                                {
-                                                    <option value="">-- Cargar una nueva dirección --</option>
-                                                    @foreach (var dir in Model.DireccionesGuardadas)
-                                                    {
-                                                        <option value="@dir.DireccionId" data-provincia="@dir.Provincia">@dir.Etiqueta (@dir.Calle @dir.Numero)</option>
-                                                    }
-                                                }
-                                            </select>
-
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-medium" for="DireccionSeleccionadaId">Elegir dirección guardada</label>
+                                        <select asp-for="DireccionSeleccionadaId"
+                                                class="form-select"
+                                                disabled="@(!Model.DireccionesGuardadas.Any())">
                                             @if (!Model.DireccionesGuardadas.Any())
                                             {
-                                                <div class="form-text mt-2 italic">
-                                                    <i class="bi bi-info-circle small me-1"></i> Podés registrar una nueva debajo.
-                                                </div>
+                                                <option value="">-- No posee direcciones guardadas --</option>
                                             }
-                                        </div>
+                                            else
+                                            {
+                                                <option value="">-- Cargar una nueva dirección --</option>
+                                                @foreach (var dir in Model.DireccionesGuardadas)
+                                                {
+                                                    <option value="@dir.DireccionId" data-provincia="@dir.Provincia">@dir.Etiqueta (@dir.Calle @dir.Numero)</option>
+                                                }
+                                            }
+                                        </select>
+                                        @if (!Model.DireccionesGuardadas.Any())
+                                        {
+                                            <div class="form-text">Podés registrar una nueva dirección debajo.</div>
+                                        }
                                     </div>
 
                                     <div id="bloqueNuevaDireccion">
-                                        <div class="d-flex align-items-center my-4 opacity-75">
-                                            <hr class="flex-grow-1">
-                                            <span class="mx-3 small text-uppercase fw-bold text-muted">Datos de nueva dirección</span>
-                                            <hr class="flex-grow-1">
+                                        <h4 class="h6 fw-semibold text-body-emphasis mt-4 mb-3">Datos de nueva dirección</h4>
+
+                                        <div class="alert alert-warning small py-2" role="alert">
+                                            Esta dirección se guardará en tu perfil automáticamente.
                                         </div>
 
-                                        <div class="alert alert-warning border-0 shadow-sm d-flex align-items-center py-2" role="alert">
-                                            <i class="bi bi-info-circle-fill fs-5 me-2"></i>
-                                            <div class="small">
-                                                Esta dirección se guardará en tu perfil automáticamente.
+                                        <div class="row g-3">
+                                            <div class="col-12">
+                                                <label asp-for="NuevaDireccion.Etiqueta" class="form-label small fw-medium"></label>
+                                                <input asp-for="NuevaDireccion.Etiqueta" class="form-control" placeholder="Ej: Mi Casa, Oficina..." />
+                                                <span asp-validation-for="NuevaDireccion.Etiqueta" class="text-danger small"></span>
                                             </div>
-                                        </div>
 
-                                        <div class="mb-3">
-                                            <label asp-for="NuevaDireccion.Etiqueta" class="form-label"></label>
-                                            <input asp-for="NuevaDireccion.Etiqueta" class="form-control" placeholder="Ej: Mi Casa, Oficina..." />
-                                            <span asp-validation-for="NuevaDireccion.Etiqueta" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="row">
-                                            <div class="col-md-5 mb-3">
-                                                <label asp-for="NuevaDireccion.Provincia" class="form-label">Provincia</label>
+                                            <div class="col-md-5">
+                                                <label class="form-label small fw-medium" for="selectProvincia">Provincia</label>
                                                 <select id="selectProvincia" asp-for="NuevaDireccion.Provincia" class="form-select">
-                                                    <option value="">Seleccione una provincia...</option>
+                                                    <option value="">Seleccioná una provincia...</option>
                                                 </select>
                                                 <span asp-validation-for="NuevaDireccion.Provincia" class="text-danger small"></span>
                                             </div>
 
-                                            <div class="col-md-4 mb-3">
-                                                <label asp-for="NuevaDireccion.Localidad" class="form-label">Localidad</label>
+                                            <div class="col-md-4">
+                                                <label class="form-label small fw-medium" for="selectLocalidad">Localidad</label>
                                                 <select id="selectLocalidad" asp-for="NuevaDireccion.Localidad" class="form-select" disabled>
-                                                    <option value="">Primero elija una provincia...</option>
+                                                    <option value="">Primero elegí una provincia...</option>
                                                 </select>
                                                 <span asp-validation-for="NuevaDireccion.Localidad" class="text-danger small"></span>
                                             </div>
-                                            <div class="col-md-3 mb-3">
-                                                <label asp-for="NuevaDireccion.CodigoPostal" class="form-label"></label>
+
+                                            <div class="col-md-3">
+                                                <label asp-for="NuevaDireccion.CodigoPostal" class="form-label small fw-medium"></label>
                                                 <input asp-for="NuevaDireccion.CodigoPostal" class="form-control" />
                                                 <span asp-validation-for="NuevaDireccion.CodigoPostal" class="text-danger small"></span>
                                             </div>
-                                        </div>
 
-                                        <div class="row">
-                                            <div class="col-md-8 mb-3">
-                                                <label asp-for="NuevaDireccion.Calle" class="form-label"></label>
+                                            <div class="col-md-8">
+                                                <label asp-for="NuevaDireccion.Calle" class="form-label small fw-medium"></label>
                                                 <input asp-for="NuevaDireccion.Calle" class="form-control" />
                                                 <span asp-validation-for="NuevaDireccion.Calle" class="text-danger small"></span>
                                             </div>
-                                            <div class="col-md-4 mb-3">
-                                                <label asp-for="NuevaDireccion.Numero" class="form-label"></label>
+
+                                            <div class="col-md-4">
+                                                <label asp-for="NuevaDireccion.Numero" class="form-label small fw-medium"></label>
                                                 <input asp-for="NuevaDireccion.Numero" class="form-control" />
                                                 <span asp-validation-for="NuevaDireccion.Numero" class="text-danger small"></span>
                                             </div>
-                                        </div>
 
-                                        <div class="row">
-                                            <div class="col-md-6 mb-3">
-                                                <label asp-for="NuevaDireccion.Piso" class="form-label"></label>
+                                            <div class="col-md-6">
+                                                <label asp-for="NuevaDireccion.Piso" class="form-label small fw-medium"></label>
                                                 <input asp-for="NuevaDireccion.Piso" class="form-control" />
                                                 <span asp-validation-for="NuevaDireccion.Piso" class="text-danger small"></span>
                                             </div>
-                                            <div class="col-md-6 mb-3">
-                                                <label asp-for="NuevaDireccion.Departamento" class="form-label"></label>
+
+                                            <div class="col-md-6">
+                                                <label asp-for="NuevaDireccion.Departamento" class="form-label small fw-medium"></label>
                                                 <input asp-for="NuevaDireccion.Departamento" class="form-control" />
                                                 <span asp-validation-for="NuevaDireccion.Departamento" class="text-danger small"></span>
                                             </div>
-                                        </div>
-                                    </div>
 
-                                    <div class="mb-3">
-                                        <label asp-for="NuevaDireccion.Observaciones" class="form-label"></label>
-                                        <textarea asp-for="NuevaDireccion.Observaciones" class="form-control" rows="3"
-                                                  placeholder="Ej: Portón blanco, el timbre no funciona, entregar a portería..."></textarea>
-                                        <span asp-validation-for="NuevaDireccion.Observaciones" class="text-danger small"></span>
+                                            <div class="col-12">
+                                                <label asp-for="NuevaDireccion.Observaciones" class="form-label small fw-medium"></label>
+                                                <textarea asp-for="NuevaDireccion.Observaciones" class="form-control" rows="3"
+                                                          placeholder="Ej: Portón blanco, el timbre no funciona, entregar a portería..."></textarea>
+                                                <span asp-validation-for="NuevaDireccion.Observaciones" class="text-danger small"></span>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div class="text-end mt-4">
-                                    <button type="button" id="btnContinuarAlPago" class="btn btn-primary px-4" disabled
+                                <div class="d-flex justify-content-end mt-4">
+                                    <button type="button" id="btnContinuarAlPago" class="btn btn-primary" disabled
                                             data-bs-toggle="collapse" data-bs-target="#panelPago">
-                                        Continuar al pago <i class="bi bi-arrow-right ms-1"></i>
+                                        Continuar al pago <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
                                     </button>
                                 </div>
                             </div>
@@ -180,8 +184,7 @@
                     <div class="accordion-item">
                         <h2 class="accordion-header">
                             <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#panelPago" aria-expanded="false">
-                                <i class="bi bi-credit-card me-2"></i>
-                                <span class="fw-bold">2 · Método de pago</span>
+                                <span class="fw-semibold">2 · Método de pago</span>
                             </button>
                         </h2>
                         <div id="panelPago" class="accordion-collapse collapse" data-bs-parent="#acordeonCheckout">
@@ -197,7 +200,7 @@
                                                    value="@MetodoPago.MercadoPago" id="metodoMp" />
                                             <label class="form-check-label fw-semibold" for="metodoMp">
                                                 Mercado Pago
-                                                <small class="d-block text-muted fw-normal">Tarjeta, d&eacute;bito y cuotas con proceso autom&aacute;tico</small>
+                                                <small class="d-block text-body-secondary fw-normal">Tarjeta, débito y cuotas con proceso automático</small>
                                             </label>
                                         </div>
                                     </div>
@@ -207,7 +210,7 @@
                                                    value="@MetodoPago.Transferencia" id="metodoTransferencia" />
                                             <label class="form-check-label fw-semibold" for="metodoTransferencia">
                                                 Transferencia bancaria
-                                                <small class="d-block text-muted fw-normal">Te mostramos el CBU y sub&iacute;s el comprobante</small>
+                                                <small class="d-block text-body-secondary fw-normal">Te mostramos el CBU y subís el comprobante</small>
                                             </label>
                                         </div>
                                     </div>
@@ -216,9 +219,7 @@
                                 @* Canje de tarjeta de regalo: opcional, una por pedido. El monto lo
                                    calcula el server contra el total real (incluido envío). *@
                                 <div class="bg-body-tertiary rounded-2 p-3 mt-3">
-                                    <label asp-for="CodigoTarjetaRegalo" class="form-label fw-semibold small text-uppercase text-secondary mb-2">
-                                        <i class="bi bi-gift me-1"></i> Tarjeta de regalo (opcional)
-                                    </label>
+                                    <label asp-for="CodigoTarjetaRegalo" class="form-label small fw-medium mb-2">Tarjeta de regalo (opcional)</label>
                                     <div class="input-group">
                                         <input asp-for="CodigoTarjetaRegalo"
                                                class="form-control"
@@ -232,8 +233,7 @@
                                     <div id="mensajeTarjetaRegalo" class="form-text" aria-live="polite"></div>
                                 </div>
 
-                                <button type="submit" id="btnConfirmarCompra" class="btn btn-success w-100 mt-4 fw-semibold" disabled>
-                                    <i class="bi bi-check2-circle me-2 fs-5"></i>
+                                <button type="submit" id="btnConfirmarCompra" class="btn btn-primary w-100 mt-4 fw-semibold" disabled>
                                     Confirmar compra
                                 </button>
                             </div>
@@ -243,53 +243,55 @@
                 </div>
             </div>
 
-            <div class="col-md-4">
+            <div class="col-lg-4">
                 @* data-subtotal y data-envio-gratis-desde alimentan el total y el aviso en vivo del JS
                    (siempre formato invariant: el JS no depende de la cultura del server). *@
-                <div class="bg-body-tertiary rounded-3 shadow-sm p-4 border"
-                     data-subtotal="@Model.SubTotal.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
-                     data-envio-gratis-desde="@Model.EnvioGratisDesde.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">
-                    <h3 class="h5 fw-semibold pb-3 border-bottom">Resumen del pedido</h3>
-                    <div class="card-body">
+                <aside class="card bg-body-tertiary"
+                       data-subtotal="@Model.SubTotal.ToString("0.##", CultureInfo.InvariantCulture)"
+                       data-envio-gratis-desde="@Model.EnvioGratisDesde.ToString("0.##", CultureInfo.InvariantCulture)">
+                    <div class="card-body p-3 p-md-4">
+                        <h2 class="h5 fw-semibold pb-3 border-bottom">Resumen del pedido</h2>
+
                         @foreach (var item in Model.Items)
                         {
-                            <div class="d-flex align-items-center mb-3 py-3 border-bottom">
+                            <div class="d-flex align-items-center py-3 border-bottom">
                                 <div class="flex-shrink-0">
-                                    <img src="@item.ImagenUrl" alt="@item.Nombre"
-                                         class="rounded border shadow-sm"
-                                         style="width: 50px; height: 50px; object-fit: cover;">
+                                    @if (!string.IsNullOrEmpty(item.ImagenUrl))
+                                    {
+                                        <img src="@item.ImagenUrl" alt="@item.Nombre"
+                                             width="48" height="48" class="rounded object-fit-cover" />
+                                    }
+                                    else
+                                    {
+                                        <span class="d-inline-flex align-items-center justify-content-center text-body-tertiary" aria-hidden="true">
+                                            <i class="bi bi-box-seam fs-4"></i>
+                                        </span>
+                                    }
                                 </div>
 
                                 <div class="flex-grow-1 ms-3 overflow-hidden">
-                                    <h6 class="mb-0 text-truncate fw-bold" style="font-size: 0.9rem;">
-                                        @item.Nombre
-                                    </h6>
-                                    <small class="text-muted">
+                                    <div class="fw-semibold text-truncate small">@item.Nombre</div>
+                                    <div class="small text-body-secondary">
                                         x <span class="fw-semibold">@item.Cantidad</span>
-                                    </small>
+                                    </div>
                                 </div>
 
                                 <div class="text-end ms-2 flex-shrink-0">
-                                    <span class="fw-bold text-nowrap" style="font-size: 1rem; display: block;">
-                                        @((item.Precio * item.Cantidad).ToString("C0"))
-                                    </span>
-                                    <small class="text-nowrap" style="font-size: 0.75rem; display: block;">
-                                        @item.Precio.ToString("C0") c/u
-                                    </small>
+                                    <div class="fw-semibold text-nowrap small">$@FormatearMonto(item.Precio * item.Cantidad)</div>
+                                    <div class="small text-body-secondary text-nowrap">$@FormatearMonto(item.Precio) c/u</div>
                                     @if (item.PrecioLista > item.Precio)
                                     {
                                         var descuento = Math.Round(100m - (item.Precio / item.PrecioLista) * 100m, 0, MidpointRounding.AwayFromZero);
-                                        var promo = descuento > 0 ? $"{descuento:0}% OFF" : "EN OFERTA";
-                                        <small class="text-danger text-nowrap fw-bold" style="font-size: 0.75rem; display: block;">
-                                            <i class="bi bi-tag-fill me-1"></i>@promo (antes @item.PrecioLista.ToString("C0"))
-                                        </small>
+                                        var promo = descuento > 0 ? $"{descuento:0}% OFF" : "En oferta";
+                                        <div class="small text-danger text-nowrap fw-semibold">@promo (antes $@FormatearMonto(item.PrecioLista))</div>
                                     }
                                 </div>
                             </div>
                         }
-                        <div class="d-flex justify-content-between">
+
+                        <div class="d-flex justify-content-between pt-3">
                             <span>Subtotal</span>
-                            <strong>@Model.SubTotal.ToString("C0")</strong>
+                            <strong>$@FormatearMonto(Model.SubTotal)</strong>
                         </div>
                         <div class="d-flex justify-content-between mt-2">
                             <span>Envío</span>
@@ -301,33 +303,24 @@
                             <strong id="textoTarjetaRegalo" class="text-success">-$0</strong>
                         </div>
                         <hr />
-                        <div class="d-flex justify-content-between fs-5 text-primary">
+                        <div class="d-flex justify-content-between fs-5 fw-bold text-body-emphasis">
                             <span>Total</span>
-                            <strong id="textoTotal">@Model.Total.ToString("C0")</strong>
+                            <strong id="textoTotal">$@FormatearMonto(Model.Total)</strong>
+                        </div>
+
+                        <div class="border-top pt-3 mt-4">
+                            <p class="small text-body-secondary text-center mb-2">Pagás de forma segura con:</p>
+                            <div class="d-flex flex-wrap gap-3 justify-content-center align-items-center">
+                                <img src="~/img/logos/visa_logo.svg" alt="Visa" height="24" class="mw-100" />
+                                <img src="~/img/logos/mastercard_logo.svg" alt="MasterCard" height="24" class="mw-100" />
+                                <img src="~/img/logos/mercado_pago_logo_horizontal.svg" alt="Mercado Pago" height="24" class="mw-100" />
+                                <span class="small text-body-secondary d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-bank" aria-hidden="true"></i>Transferencia
+                                </span>
+                            </div>
                         </div>
                     </div>
-
-                    <h6 class="card-subtitle mt-4 mb-3 text-secondary fw-bold text-uppercase text-center" style="letter-spacing: 1px; font-size: 0.75rem;">
-                        Pagás de forma segura con:
-                    </h6>
-                    <div class="d-flex flex-wrap gap-2 justify-content-center align-items-center">
-                        <div class="bg-body-tertiary rounded-2 p-2 d-flex align-items-center justify-content-center" style="width: 55px; height: 40px;">
-                            <img src="~/img/logos/visa_logo.svg" alt="Visa" class="img-fluid grayscale-filter">
-                        </div>
-
-                        <div class="bg-body-tertiary rounded-2 p-2 d-flex align-items-center justify-content-center" style="width: 55px; height: 40px;">
-                            <img src="~/img/logos/mastercard_logo.svg" alt="MasterCard" class="img-fluid grayscale-filter">
-                        </div>
-
-                        <div class="bg-body-tertiary rounded-2 d-flex align-items-center justify-content-center" style="width: 75px; height: 40px;">
-                            <img src="~/img/logos/mercado_pago_logo_horizontal.svg" alt="Mercado Pago" class="img-fluid grayscale-filter">
-                        </div>
-
-                        <div class="bg-body-tertiary rounded-2 p-2 d-flex align-items-center justify-content-center text-muted" style="width: 55px; height: 40px;">
-                            <i class="bi bi-bank fs-5"></i>
-                        </div>
-                    </div>
-                </div>
+                </aside>
             </div>
 
         </div>
